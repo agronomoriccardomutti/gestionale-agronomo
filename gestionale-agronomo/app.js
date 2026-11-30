@@ -2804,7 +2804,14 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  function setStatus(txt, title) { const el = document.getElementById('sync'); if (el) { el.textContent = txt; el.title = title || ''; } }
+  const APP_VERSION = 'v84';
+  function showVer() {
+    const el = document.getElementById('ver'); if (!el) return;
+    const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');
+    el.replaceChildren(h('b', {}, APP_VERSION), h('span', {}, t ? f(t.getDate()) + '/' + f(t.getMonth() + 1) + ' ' + f(t.getHours()) + ':' + f(t.getMinutes()) : 'mai sincr.'));
+    el.title = 'Versione app ' + APP_VERSION + (t ? ' · ultima versione del database sincronizzata il ' + t.toLocaleString('it-IT') : ' · database non ancora sincronizzato');
+  }
+  function setStatus(txt, title) { const el = document.getElementById('sync'); if (el) { el.textContent = txt; el.title = title || ''; } showVer(); }
   const toSession = (j, email) => ({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email: email || (j.user && j.user.email) || '' });
   async function authFetch(path, body) {
     const res = await fetch(cfg.supabaseUrl + path, { method: 'POST', headers: { apikey: cfg.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

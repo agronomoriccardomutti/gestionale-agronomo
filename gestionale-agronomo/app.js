@@ -2313,7 +2313,7 @@
     }
     const classeNome = (c) => rows('classi').find((x) => normCl(x.nome) === normCl(c));
     const meta = metaLoad();
-    const sito = (APPUNTI_SITO.list || []).map((p, i) => ({ id: 'sito' + i, titolo: p.titolo, argomento: p.argomento, materia: p.materia, tipo: p.tipo, data: (meta[pageKey(p.link)] || {}).data || p.data, link: p.link, nota: (meta[pageKey(p.link)] || {}).nota, note: p.note, classe: (classeNome(p.classe) || {}).id, classeTxt: p.classe, sito: true }));
+    const sito = (APPUNTI_SITO.list || []).map((p, i) => ({ id: 'sito' + i, titolo: p.titolo, argomento: p.argomento, materia: p.materia, tipo: p.tipo, data: (meta[pageKey(p.link)] || {}).data || p.data, link: p.link, agg: p.aggiornato ? 'v' + (p.rev || 1) + ' · agg. ' + p.aggiornato.slice(8, 10) + '/' + p.aggiornato.slice(5, 7) + ' ' + p.aggiornato.slice(11) : '', nota: (meta[pageKey(p.link)] || {}).nota, note: p.note, classe: (classeNome(p.classe) || {}).id, classeTxt: p.classe, sito: true }));
     const all = rows('appunti').concat(sito).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
     const g = ui.apg || 'classe', nz = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const classeOf = (r) => (r.classe && lab('classi', r.classe)) || r.classeTxt || 'Senza classe', matOf = (r) => (r.materia || '').trim() || 'Senza materia';
@@ -2343,7 +2343,7 @@
     };
     const open = (r) => { if (r.link) window.open(r.link, '_blank', 'noopener'); else openForm('appunti', r); };
     const rowOf = (r) => h('div', { class: 'row', tabindex: '0', onclick: () => open(r), onkeydown: (e) => { if (e.key === 'Enter') open(r); } },
-      h('span', { class: 't' }, r.titolo || r.argomento || 'Appunti', h('div', { class: 'note' }, [r.argomento && r.titolo ? r.argomento : '', g !== 'classe' ? (r.classe || r.classeTxt ? classeOf(r) : '') : '', g !== 'materia' ? r.materia : '', r.tipo, r.data ? L.fmtDate(r.data) : '', verN(r) ? '🎯 ' + verN(r) + ' per la verifica' : ''].filter(Boolean).join(' · ')), r.sito && r.nota ? h('div', { class: 'note' }, '📝 ' + r.nota) : null),
+      h('span', { class: 't' }, r.titolo || r.argomento || 'Appunti', h('div', { class: 'note' }, [r.argomento && r.titolo ? r.argomento : '', g !== 'classe' ? (r.classe || r.classeTxt ? classeOf(r) : '') : '', g !== 'materia' ? r.materia : '', r.tipo, r.data ? L.fmtDate(r.data) : '', r.agg ? '🔄 ' + r.agg : '', verN(r) ? '🎯 ' + verN(r) + ' per la verifica' : ''].filter(Boolean).join(' · ')), r.sito && r.nota ? h('div', { class: 'note' }, '📝 ' + r.nota) : null),
       r.link ? h('a', { href: r.link, target: '_blank', rel: 'noopener', onclick: (e) => e.stopPropagation() }, '📖 Apri') : h('span', { class: 'tag' }, 'senza link'),
       r.sito ? h('button', { type: 'button', class: 'gz', title: 'Data e nota (pagina pubblicata 🌐)', onclick: (e) => { e.stopPropagation(); editSito(r); } }, '✏️') : h('button', { type: 'button', class: 'gz', title: 'Modifica', onclick: (e) => { e.stopPropagation(); openForm('appunti', r); } }, '✏️'));
     const draw = () => {

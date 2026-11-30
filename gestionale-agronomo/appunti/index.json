@@ -28,7 +28,10 @@
     "id": "excel",
     "titolo": "5. Foglio Excel di conversione"
    }
-  ]
+  ],
+  "hash": "d5b0a68b89",
+  "rev": 1,
+  "aggiornato": "2026-11-30 15:19"
  },
  {
   "titolo": "A2 – Le funzioni goniometriche",
@@ -71,6 +74,9 @@
     "id": "riassunto",
     "titolo": "9. Riassumendo (pp. 35–36 del libro)"
    }
-  ]
+  ],
+  "hash": "9720a508bc",
+  "rev": 1,
+  "aggiornato": "2026-11-30 15:19"
  }
 ]

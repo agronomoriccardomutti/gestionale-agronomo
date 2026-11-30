@@ -427,7 +427,7 @@ details.more{position:relative;display:inline-block}details.more>summary{list-st
 .more-l{position:absolute;z-index:5;margin-top:6px;min-width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
 .more-l .btn,.more-l button{width:100%;text-align:left}
 .cor-f{margin:12px 0 8px;align-items:center}
-button.acc{display:block;margin:4px auto 0;padding:1px 8px;font-size:11px;border-radius:999px;border:1px dashed var(--bd);background:transparent;color:var(--mut);cursor:pointer}
+button.hl{display:block;margin:4px auto 0;padding:1px 8px;font-size:11px;border-radius:999px;border:1px dashed var(--bd);background:transparent;color:var(--mut);cursor:pointer}
 button.acc:hover{color:var(--pri);border-color:var(--pri)}
 table.cor tr[hidden]{display:none}
 
@@ -486,3 +486,33 @@ table.cor select.auto{font-style:italic;color:var(--mut);border-style:dashed}
 .ver{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:.62rem;line-height:1.15;color:var(--mut);white-space:nowrap}
 .ver b{font-weight:700}
 .ver+.sync{margin-left:8px}
+/* Pratica: intestazioni di sezione e righe con più tasti */
+.pr-sec .az-h .bar{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.pr .row .t{min-width:0;flex:1 1 0}
+.pr .row .pr-act .btn,.pr .row .pr-act .btnlink,.pr .row .pr-act button{margin:0}
+@media(max-width:560px){.pr-sec .az-h{align-items:flex-start}.pr-sec .az-h h3{flex:1 1 100%}.pr-sec .az-h .bar{justify-content:flex-start;flex:1 1 100%}}
+/* Pratica v85: pulizia visuale — sezioni a scheda, un solo tasto primario, colori coerenti */
+.pr .az-act{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.pr .az-act>*{text-align:center;justify-content:center;margin:0}
+.pr .az-act .pri{grid-column:1/-1}
+@media(min-width:700px){.pr .az-act .pri{grid-column:auto}}
+.pr .tiles{grid-template-columns:repeat(2,1fr)}
+@media(min-width:700px){.pr .tiles{grid-template-columns:repeat(4,1fr)}}
+.pr .tile span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.pr .tiles .tile:nth-child(3) b{color:#2f7d4a}
+.pr.res-dev .tiles .tile:nth-child(4){border-color:var(--warn);border-width:2px}.pr.res-dev .tiles .tile:nth-child(4) b{color:var(--warn)}
+.pr.res-ok .tiles .tile:nth-child(4) b{color:#2f7d4a}
+.pr.res-ecc .tiles .tile:nth-child(4) b{color:#2b6cb0}
+.pr-sec{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:4px 14px 12px;margin:0 0 12px;box-shadow:var(--sh,none)}
+.pr-sec .az-h{padding:10px 0 6px;border-bottom:1px solid var(--bd);margin-bottom:6px}
+.pr-sec .az-h h3{margin:0;font-size:14px;letter-spacing:.02em}
+.pr-sec .az-h .bar{gap:6px}
+.pr-sec .row{box-shadow:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:transparent;padding:10px 0}
+.pr-sec .row:last-child{border-bottom:0}
+.pr-sec .row .date{flex:none;min-width:4.6rem;color:var(--mut);font-size:13px}
+.pr-sec .row .t{font-weight:600}.pr-sec .row .t .note{font-weight:400}
+.pr-sec .row b{flex:none;margin-left:auto}
+.pr-sec .note{margin:6px 0 0}
+button.prx{background:color-mix(in srgb,var(--pri) 12%,var(--card));border-color:color-mix(in srgb,var(--pri) 40%,var(--bd));color:var(--pri);font-weight:600}
+.pr .pr-act{margin-top:4px}
+@media(max-width:560px){.pr-sec .az-h{flex-direction:column;align-items:stretch;gap:8px}.pr-sec .az-h .bar{justify-content:flex-start}.pr-sec .row .date{min-width:4.2rem}}

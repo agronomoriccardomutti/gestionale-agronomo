@@ -2600,7 +2600,7 @@
     const side = (title, content) => h('section', { class: 'az-side' }, h('div', { class: 'az-h' }, h('h3', {}, title)), content);
     const cli = cl ? [line('👤', 'Cliente', ENT.clienti.title(cl)), line('✉️', 'Email', cl.email, 'mailto:'), line('📱', 'Telefono', cl.telefono, 'tel:')].filter(Boolean) : [];
     const dati = [line('📞', 'Ultimo contatto', ultimo ? L.fmtDate(ultimo.data) + (ultimo.canale ? ' · ' + ultimo.canale : '') : ''), line('📅', 'Scadenza', p.scadenza ? L.fmtDate(p.scadenza) : ''), line('📝', 'Descrizione', p.descrizione), isApi && line('🐝', 'Codice apistico', cl && cl.codApistico), line('📬', 'Cartella cloud', (doc.find((x) => x.tipo === 'Cartella cloud') || {}).titolo)].filter(Boolean);
-    return h('div', { class: 'az pr' }, h('p', {}, h('a', { href: '#/professione/pratiche' }, '← Pratiche')),
+    return h('div', { class: 'az pr ' + (e.residuo > 0 ? 'res-dev' : e.residuo < 0 ? 'res-ecc' : 'res-ok') }, h('p', {}, h('a', { href: '#/professione/pratiche' }, '← Pratiche')),
       h('div', { class: 'az-top' }, h('div', {}, h('h2', {}, '📁 ' + (p.tipo || 'Pratica')), h('div', { class: 'vtags' }, tag(p.stato || 'Da avviare', PCL[p.stato] || ''), cl && h('span', { class: 'pill' }, ENT.clienti.title(cl)), p.scadenza && tag('scade ' + L.fmtDate(p.scadenza), !done && p.scadenza < T ? 'warn' : ''), ultimo && tag('contattato il ' + L.fmtDate(ultimo.data), ''))),
         h('div', { class: 'bar' }, btn('✏️ Modifica', () => openForm('pratiche', p), ''))),
       h('div', { class: 'bar az-act' }, done ? btn('↩ Riapri', () => { p.stato = 'In corso'; p.updated = NOW(); save(); route(); }, '') : btn('✓ Consegnata', () => { p.stato = 'Consegnata'; p.updated = NOW(); save(); route(); }, 'pri'),
@@ -2612,11 +2612,11 @@
       h('div', { class: 'az-cols' },
         h('div', { class: 'az-main' },
           isApi ? apiSec() : null,
-          sec('Pagamenti', pag.length, [btn('+ Acconto', () => prePag('Acconto'), ''), btn('+ Parziale', () => prePag('Pagamento parziale'), ''), btn('+ Saldo', () => prePag('Saldo', e.residuo), 'pri')], pagList),
-          sec('Contatti col cliente', con.length, [btn('📞 Contattato oggi', () => openForm('contatti', null, { pratica: id }), 'pri'), btn('+ Altra data', () => openForm('contatti', null, { pratica: id, data: '' }), '')], conList),
+          sec('Pagamenti', pag.length, [btn('+ Acconto', () => prePag('Acconto'), ''), btn('+ Parziale', () => prePag('Pagamento parziale'), ''), btn('+ Saldo', () => prePag('Saldo', e.residuo), 'sm prx')], pagList),
+          sec('Contatti col cliente', con.length, [btn('📞 Contattato oggi', () => openForm('contatti', null, { pratica: id }), 'sm prx'), btn('+ Altra data', () => openForm('contatti', null, { pratica: id, data: '' }), '')], conList),
           sec('Spese', spe.length, btn('+ Spesa', () => openForm('spesePratica', null, { pratica: id }), ''), speList),
           sec('Preventivi', prev.length, btn('+ Preventivo', () => openForm('preventivi', null, { pratica: id }), ''), preList),
-          sec('Documenti e cartelle cloud', doc.length, [btn('📁 Collega cartella', () => openForm('documenti', null, { pratica: id, tipo: 'Cartella cloud' }), 'pri'), btn('+ Documento', () => openForm('documenti', null, { pratica: id, tipo: 'Documento' }), '')], docList)),
+          sec('Documenti e cartelle cloud', doc.length, [btn('📁 Collega cartella', () => openForm('documenti', null, { pratica: id, tipo: 'Cartella cloud' }), 'sm prx'), btn('+ Documento', () => openForm('documenti', null, { pratica: id, tipo: 'Documento' }), '')], docList)),
         h('aside', { class: 'az-aside' }, cli.length ? side('Cliente', h('div', { class: 'az-card' }, cli)) : null, dati.length ? side('Dati pratica', h('div', { class: 'az-card' }, dati)) : null, p.note ? side('Note', h('p', { class: 'az-note' }, p.note)) : null)));
   }
 
@@ -2804,7 +2804,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v84';
+  const APP_VERSION = 'v85';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

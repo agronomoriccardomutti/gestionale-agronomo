@@ -424,7 +424,7 @@ table.cor input.score.vuoto,table.cor select.vuoto{border:1.5px solid #d64545;ba
 
 /* correzione: azioni secondarie, filtro, accetta voto */
 details.more{position:relative;display:inline-block}details.more>summary{list-style:none;cursor:pointer}details.more>summary::-webkit-details-marker{display:none}
-.more-l{position:absolute;z-index:5;margin-top:6px;min-width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--card,#fff);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.more-l{position:absolute;z-index:5;margin-top:6px;min-width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
 .more-l .btn,.more-l button{width:100%;text-align:left}
 .cor-f{margin:12px 0 8px;align-items:center}
 button.acc{display:block;margin:4px auto 0;padding:1px 8px;font-size:11px;border-radius:999px;border:1px dashed var(--bd);background:transparent;color:var(--mut);cursor:pointer}
@@ -470,3 +470,15 @@ table.cor tr[hidden]{display:none}
 .corp table.cor th{top:calc(52px + env(safe-area-inset-top));z-index:4;box-shadow:0 1px 0 var(--bd),0 4px 8px -6px rgba(0,0,0,.25)}
 table.cor select.auto{font-style:italic;color:var(--mut);border-style:dashed}
 @supports (overflow:clip){html,body{overflow-x:clip}}
+
+/* Calendario scuola */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+.cal-h{font-size:.72rem;font-weight:600;color:var(--mut);text-align:center;padding:2px 0}
+.cal-d{min-height:64px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden}
+.cal-d.off{background:transparent;border-color:transparent;cursor:default}
+.cal-d.today{outline:2px solid var(--pri)}
+.cal-d b{font-size:.74rem;font-weight:600}
+.cal-e{font-size:.62rem;line-height:1.15;border-radius:4px;padding:1px 3px;background:var(--chip);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-e.v{background:var(--pri);color:var(--pri-ink)}
+.cal-d small{font-size:.6rem;color:var(--mut)}
+.cal-m{min-width:8.5em;text-align:center;text-transform:capitalize}

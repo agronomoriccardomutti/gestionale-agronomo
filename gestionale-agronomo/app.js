@@ -671,6 +671,7 @@
         { k: 'tag', l: 'H / DSA', t: 'select', opts: ['H', 'DSA'] }],
       title: (r) => r.nome, cols: ['classe', 'tag'],
     },
+    calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
       label: 'Verifiche', one: 'verifica', order: { k: 'data', dir: -1 },
       fields: [
@@ -729,7 +730,7 @@
     { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
-    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre'] },
+    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre'] },
     { id: 'figlie', label: 'Figlie', icon: '👧', ents: ['diario', 'figlie'] },
     { id: 'spese', label: 'Spese', icon: '💶', ents: ['movimenti', 'ricorrenti'] },
     { id: 'promemoria', label: 'Promemoria', icon: '🔔', ents: ['promemoria'] },
@@ -1210,6 +1211,87 @@
       h('p', { class: 'note' }, 'I PDF restano salvati solo su questo dispositivo (non nel backup né nella sincronizzazione): tieni una copia anche su cloud e, se vuoi, incolla il link nel versamento. Il totale per gruppo (Contributi / Imposte / Altre spese) è dedotto dal nome della categoria.'));
   }
 
+  /* ---------- Calendario scuola + Google Calendar (due vie) ---------- */
+  const G_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.calendarlist.readonly', G_NAME = 'Verifiche classi';
+  let gTok = null;
+  function gToken() {
+    const cid = (db.settings.gClientId || '').trim(); if (!cid) return Promise.reject(new Error('manca il Client ID Google'));
+    if (gTok && gTok.exp > Date.now() + 30000) return Promise.resolve(gTok.t);
+    const load = window.google && google.accounts && google.accounts.oauth2 ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = res; sc.onerror = () => rej(new Error('Google non raggiungibile (sei online?)')); document.head.append(sc); });
+    return load.then(() => new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: G_SCOPE, callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); gTok = { t: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 }; res(gTok.t); }, error_callback: (e) => rej(new Error((e && (e.message || e.type)) || 'accesso annullato')) });
+      tc.requestAccessToken({ prompt: db.settings.gOk ? '' : 'consent' });
+    }));
+  }
+  async function gApi(path, method, body) {
+    const t = await gToken();
+    const r = await fetch('https://www.googleapis.com/calendar/v3' + path, { method: method || 'GET', headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 204 || r.status === 410) return {};
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && (j.error.message || j.error.status)) || ('errore ' + r.status)); return j;
+  }
+  async function gSync() {
+    const GC = window.GCal; if (!GC) throw new Error('modulo calendario non caricato');
+    await gToken(); db.settings.gOk = 1;
+    let calId = db.settings.gCalId;
+    if (calId) { try { await gApi('/calendars/' + encodeURIComponent(calId)); } catch (e) { calId = ''; } }
+    if (!calId) {
+      const l = await gApi('/users/me/calendarList?minAccessRole=owner&maxResults=250');
+      const f = (l.items || []).find((c) => c.summary === G_NAME);
+      calId = f ? f.id : (await gApi('/calendars', 'POST', { summary: G_NAME, timeZone: GC.TZ, description: 'Verifiche e impegni di classe – sincronizzato con Gestionale Agronomo' })).id;
+      db.settings.gCalId = calId;
+    }
+    const base = '/calendars/' + encodeURIComponent(calId) + '/events', ev = []; let pt = '';
+    const t0 = new Date(Date.now() - 150 * 864e5).toISOString(), t1 = new Date(Date.now() + 500 * 864e5).toISOString();
+    do { const j = await gApi(base + '?singleEvents=true&showDeleted=true&maxResults=250&timeMin=' + encodeURIComponent(t0) + '&timeMax=' + encodeURIComponent(t1) + (pt ? '&pageToken=' + pt : '')); ev.push(...(j.items || [])); pt = j.nextPageToken || ''; } while (pt);
+    const items = GC.localItems({ classi: rows('classi'), verifiche: rows('verifiche'), impegni: rows('impegni') }), ops = GC.plan(items, ev, db.meta.deleted);
+    const rec = (it) => byId(it.ek, it.id), mark = (it, e) => { const r = rec(it); if (r) { r.gcalId = e.id; r.gsync = e.updated || ''; r.gat = NOW(); } };
+    const c = { su: 0, giu: 0, nuove: 0, tolte: 0 };
+    for (const it of ops.create) { const e = await gApi(base, 'POST', GC.eventBody(it)); mark(it, e); c.su++; }
+    for (const { it, e } of ops.link) mark(it, e);
+    for (const { it, e } of ops.push) { const r = await gApi(base + '/' + encodeURIComponent(e.id), 'PATCH', GC.eventBody(it)); mark(it, r); c.su++; }
+    for (const { it, e } of ops.pull) {
+      const r = rec(it); if (!r) continue; r.data = e.data; if (it.ek === 'impegni') { r.ora = e.ora; if (e.summary) r.titolo = e.summary; } r.updated = NOW(); r.gcalId = e.id; r.gsync = e.updated; r.gat = r.updated; c.giu++;
+    }
+    for (const it of ops.delLocal) { const r = rec(it); if (!r) continue; if (it.ek === 'verifiche') { r.data = ''; r.updated = NOW(); delete r.gcalId; delete r.gsync; delete r.gat; } else { tombstone('impegni', r.id); db.data.impegni = rows('impegni').filter((x) => x.id !== r.id); } c.tolte++; }
+    for (const e of ops.delRemote) await gApi(base + '/' + encodeURIComponent(e.id), 'DELETE');
+    for (const e of ops.importNew) {
+      const r = { id: uid(), titolo: e.summary || 'Verifica', tipo: 'Verifica', classe: GC.matchClasse(e.summary, rows('classi')), data: e.data, ora: e.ora, stato: 'Da fare', note: e.description && e.description !== 'Gestionale Agronomo' ? e.description : '', updated: NOW() };
+      rows('impegni').push(r);
+      const u = await gApi(base + '/' + encodeURIComponent(e.id), 'PATCH', { extendedProperties: { private: { [GC.KEY]: 'impegni:' + r.id } } }); r.gcalId = e.id; r.gsync = u.updated || e.updated; r.gat = NOW(); c.nuove++;
+    }
+    db.settings.gLast = NOW(); save(); route();
+    toast('Google Calendar: ' + c.su + ' inviate · ' + c.giu + ' aggiornate da Google · ' + c.nuove + ' nuove da Google' + (c.tolte ? ' · ' + c.tolte + ' tolte' : ''));
+  }
+  function viewCalendario() {
+    if (!ui.cm) ui.cm = L.today().slice(0, 7);
+    const [Y, Mo] = ui.cm.split('-').map(Number), first = new Date(Y, Mo - 1, 1), nDays = new Date(Y, Mo, 0).getDate(), lead = (first.getDay() + 6) % 7;
+    const pad2 = (x) => String(x).padStart(2, '0'), key = (d) => ui.cm + '-' + pad2(d);
+    const evs = [];
+    for (const r of rows('verifiche')) if (r.data) evs.push({ ek: 'verifiche', r, d: r.data, t: (r.titolo || 'Verifica') + (r.classe ? ' ' + lab('classi', r.classe).split(' – ')[0] : ''), v: 1 });
+    for (const r of rows('impegni')) if (r.data) evs.push({ ek: 'impegni', r, d: r.data, t: (r.ora ? r.ora + ' ' : '') + r.titolo, v: /verific/i.test(r.tipo || '') });
+    const inMonth = evs.filter((e) => e.d.startsWith(ui.cm)).sort((a, b) => a.d.localeCompare(b.d));
+    const nav = (n) => { const d = new Date(Y, Mo - 1 + n, 1); ui.cm = d.getFullYear() + '-' + pad2(d.getMonth() + 1); route(); };
+    const cells = [...Array.from({ length: lead }, () => h('div', { class: 'cal-d off' }))];
+    for (let d = 1; d <= nDays; d++) {
+      const day = inMonth.filter((e) => e.d === key(d));
+      cells.push(h('div', { class: 'cal-d' + (key(d) === L.today() ? ' today' : ''), onclick: () => { if (!day.length) openForm('verifiche', null, { data: key(d) }); } }, h('b', {}, d),
+        day.slice(0, 3).map((e) => h('span', { class: 'cal-e' + (e.v ? ' v' : ''), title: e.t, onclick: (ev) => { ev.stopPropagation(); openForm(e.ek, e.r); } }, e.t)), day.length > 3 ? h('small', {}, '+' + (day.length - 3)) : null));
+    }
+    const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' }).format(first);
+    const cid = h('input', { type: 'text', placeholder: 'xxxxxxxx.apps.googleusercontent.com', value: db.settings.gClientId || '', 'aria-label': 'Client ID Google', onchange: (e) => { db.settings.gClientId = e.target.value.trim(); db.settings.gOk = 0; gTok = null; save(); route(); } });
+    const busy = { v: 0 };
+    const syncBtn = btn('🔄 Sincronizza con Google', () => { if (busy.v) return; busy.v = 1; toast('Sincronizzo con Google…'); gSync().catch((e) => toast('Google: ' + (e.message || e))).finally(() => { busy.v = 0; }); }, db.settings.gClientId ? 'pri' : '');
+    return h('div', {}, h('div', { class: 'bar' }, btn('‹', () => nav(-1), ''), h('b', { class: 'cal-m' }, mese), btn('›', () => nav(1), ''), btn('Oggi', () => { ui.cm = L.today().slice(0, 7); route(); }, ''), btn('+ Verifica', () => openForm('verifiche', null), 'pri'), db.settings.gClientId ? syncBtn : null),
+      h('div', { class: 'cal' }, ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((x) => h('div', { class: 'cal-h' }, x)), cells),
+      h('p', { class: 'note' }, 'Evidenziate in verde le verifiche (vanno su Google Calendar); in grigio gli altri impegni. Tocca un giorno vuoto per aggiungere una verifica.'),
+      inMonth.length ? h('div', { class: 'list' }, inMonth.map((e) => h('article', { class: 'card', tabindex: '0', onclick: () => openForm(e.ek, e.r) }, h('div', { class: 'card-t' }, h('span', {}, e.t)), h('div', { class: 'card-m' }, L.fmtDate(e.d) + (e.ek === 'verifiche' ? ' · verifica' : e.r.tipo ? ' · ' + e.r.tipo : '') + (e.r.gcalId ? ' · 📆 su Google' : '')))))
+        : h('div', { class: 'empty' }, 'Nessuna verifica o impegno questo mese.'),
+      h('details', { class: 'more', open: !db.settings.gClientId }, h('summary', {}, '📆 Google Calendar' + (db.settings.gLast ? ' – ultima sincronizzazione ' + L.fmtDate(db.settings.gLast.slice(0, 10)) : '')),
+        h('p', { class: 'note' }, 'Il gestionale crea in Google il calendario “' + G_NAME + '” e lo tiene allineato in entrambe le direzioni: le verifiche (e gli impegni di tipo Verifica) vanno su Google; gli eventi che aggiungi o sposti in quel calendario (anche da telefono) arrivano qui come impegni. Si aggiorna quando premi “Sincronizza”.'),
+        h('ol', { class: 'note' }, h('li', {}, 'console.cloud.google.com › nuovo progetto › “API e servizi” › abilita Google Calendar API.'), h('li', {}, 'Schermata consenso OAuth: tipo Esterno, aggiungi il tuo account Google come utente di test.'), h('li', {}, 'Credenziali › ID client OAuth › Applicazione web › origine JavaScript autorizzata: https://agronomoriccardomutti.github.io'), h('li', {}, 'Incolla qui sotto l\'ID client (finisce con .apps.googleusercontent.com), poi premi Sincronizza.')),
+        cid, db.settings.gClientId ? null : syncBtn));
+  }
+
   /* ---------- Quaderno di campagna ---------- */
   const qcData = () => ({ azienda: rows('qcAzienda')[0], campi: rows('qcCampi'), prodotti: rows('qcProdotti'), acquisti: rows('qcAcquisti'), trattamenti: rows('qcTrattamenti'), semine: rows('qcSemine'), operazioni: rows('qcOperazioni') });
   const QC_KEYS = ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
@@ -1261,7 +1343,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;

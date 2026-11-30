@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -94,7 +94,7 @@
   }
   const vsGruppo = (c) => (/epap|inps|contribut|previdenz|cassa/i.test(c || '') ? 'Contributi' : /imposta|irpef|f24|\biva\b|tasse|acconto fiscale|sostitutiva/i.test(c || '') ? 'Imposte' : 'Spese');
   const vsAnno = (r) => String(r.anno || (r.data || '').slice(0, 4) || '');
-  const PRAT_FIGLI = ['pagamenti', 'spesePratica', 'preventivi', 'documenti', 'denunce'];
+  const PRAT_FIGLI = ['pagamenti', 'spesePratica', 'preventivi', 'documenti', 'denunce', 'contatti'];
   const pratEco = (p) => {
     const sum = (ek, f) => rows(ek).filter((x) => x.pratica === p.id && (!f || f(x))).reduce((t, x) => t + (+x.importo || 0), 0);
     const compenso = +p.compenso || 0, speseR = sum('spesePratica', (x) => x.rimborsabile), speseC = sum('spesePratica', (x) => !x.rimborsabile), incassato = sum('pagamenti');
@@ -478,6 +478,20 @@
         { k: 'nota', l: 'Nota', t: 'textarea' }],
       title: (r) => 'Preventivo ' + (r.numero || '') + ' – ' + lab('pratiche', r.pratica), cols: ['data', 'importo', 'stato'],
       dlg: { name: () => 'preventivo', hide: ['pratica'], chips: ['stato'], rows: [['numero', 'data'], ['importo', 'stato']], focus: 'numero' },
+    },
+    contatti: {
+      label: 'Contatti pratica', one: 'contatto', order: { k: 'data', dir: -1 },
+      fields: [
+        { k: 'pratica', l: 'Pratica', t: 'ref', to: 'pratiche' },
+        { k: 'data', l: 'Contattato in data', t: 'date', def: 'today', req: 1 },
+        { k: 'canale', l: 'Come', t: 'select', opts: ['Telefono', 'Email', 'WhatsApp', 'Di persona', 'Altro'], def: 'Telefono' },
+        { k: 'nota', l: 'Esito / cosa ci siamo detti', t: 'textarea' },
+        { k: 'prossimo', l: 'Da ricontattare il', t: 'date' },
+        { k: 'fatto', l: 'Ricontatto già fatto', t: 'checkbox' }],
+      title: (r) => 'Contatto ' + (r.data ? L.fmtDate(r.data) : '') + ' – ' + lab('pratiche', r.pratica), cols: ['data', 'canale', 'prossimo'],
+      isDone: (r) => !!r.fatto,
+      events: (r) => (r.prossimo && !r.fatto ? [{ date: r.prossimo, title: 'Ricontattare – ' + lab('pratiche', r.pratica), description: r.nota }] : []),
+      dlg: { name: () => 'contatto', hide: ['pratica'], chips: ['canale'], rows: [['data', 'canale'], ['prossimo', 'fatto']], focus: 'nota' },
     },
     documenti: {
       label: 'Documenti e cartelle', one: 'documento / cartella', order: { k: 'titolo', dir: 1 },
@@ -2562,6 +2576,8 @@
     const preList = prev.length ? h('div', {}, prev.map((x) => rowOf('preventivi', x, x.data, (x.numero || 'Preventivo') + '  ', x.nota, x.importo, h('div', { class: 'pr-act' }, tag(x.stato || 'Bozza', { Accettato: 'ok', Inviato: 'info', Rifiutato: 'warn' }[x.stato] || ''),
       x.url && h('a', { class: 'btnlink', href: linkOf(x.url), target: '_blank', rel: 'noopener', onclick: (ev) => ev.stopPropagation() }, '📄 Apri'),
       x.stato === 'Accettato' && +x.importo > 0 && +p.compenso !== +x.importo && btn('Usa come compenso', (ev) => { ev.stopPropagation(); p.compenso = +x.importo; p.updated = NOW(); save(); route(); toast('Compenso aggiornato'); }, 'sm'))))) : h('p', { class: 'note' }, 'Nessun preventivo.');
+    const con = mine('contatti').sort(byData), ultimo = con[0];
+    const conList = con.length ? h('div', {}, con.map((x) => rowOf('contatti', x, x.data, x.canale || 'Contatto', x.nota, null, x.prossimo ? h('div', { class: 'pr-act' }, tag((x.fatto ? 'ricontatto fatto ' : 'ricontattare il ') + L.fmtDate(x.prossimo), x.fatto ? 'ok' : x.prossimo < T ? 'warn' : 'info'), !x.fatto && btn('✓ Fatto', (ev) => { ev.stopPropagation(); x.fatto = true; x.updated = NOW(); save(); route(); }, 'sm')) : null))) : h('p', { class: 'note' }, 'Nessun contatto registrato. Segna quando hai sentito o scritto al cliente.');
     const docList = doc.length ? h('div', {}, doc.map((x) => h('div', { class: 'row', tabindex: '0', onclick: () => (x.url ? window.open(linkOf(x.url), '_blank', 'noopener') : openForm('documenti', x)) },
       h('span', { class: 'date' }, x.tipo === 'Cartella cloud' ? '📁' : '📄'), h('span', { class: 't' }, x.titolo || x.tipo || 'Documento', h('div', { class: 'note' }, [x.tipo, provider(x.url), x.nota].filter(Boolean).join(' · '))),
       btn('✏️', (ev) => { ev.stopPropagation(); openForm('documenti', x); }, 'sm')))) : h('p', { class: 'note' }, 'Collega la cartella della pratica sul cloud (Drive, iCloud, Dropbox…) e i documenti importanti.');
@@ -2583,9 +2599,9 @@
     };
     const side = (title, content) => h('section', { class: 'az-side' }, h('div', { class: 'az-h' }, h('h3', {}, title)), content);
     const cli = cl ? [line('👤', 'Cliente', ENT.clienti.title(cl)), line('✉️', 'Email', cl.email, 'mailto:'), line('📱', 'Telefono', cl.telefono, 'tel:')].filter(Boolean) : [];
-    const dati = [line('📅', 'Scadenza', p.scadenza ? L.fmtDate(p.scadenza) : ''), line('📝', 'Descrizione', p.descrizione), isApi && line('🐝', 'Codice apistico', cl && cl.codApistico), line('📬', 'Cartella cloud', (doc.find((x) => x.tipo === 'Cartella cloud') || {}).titolo)].filter(Boolean);
+    const dati = [line('📞', 'Ultimo contatto', ultimo ? L.fmtDate(ultimo.data) + (ultimo.canale ? ' · ' + ultimo.canale : '') : ''), line('📅', 'Scadenza', p.scadenza ? L.fmtDate(p.scadenza) : ''), line('📝', 'Descrizione', p.descrizione), isApi && line('🐝', 'Codice apistico', cl && cl.codApistico), line('📬', 'Cartella cloud', (doc.find((x) => x.tipo === 'Cartella cloud') || {}).titolo)].filter(Boolean);
     return h('div', { class: 'az pr' }, h('p', {}, h('a', { href: '#/professione/pratiche' }, '← Pratiche')),
-      h('div', { class: 'az-top' }, h('div', {}, h('h2', {}, '📁 ' + (p.tipo || 'Pratica')), h('div', { class: 'vtags' }, tag(p.stato || 'Da avviare', PCL[p.stato] || ''), cl && h('span', { class: 'pill' }, ENT.clienti.title(cl)), p.scadenza && tag('scade ' + L.fmtDate(p.scadenza), !done && p.scadenza < T ? 'warn' : ''))),
+      h('div', { class: 'az-top' }, h('div', {}, h('h2', {}, '📁 ' + (p.tipo || 'Pratica')), h('div', { class: 'vtags' }, tag(p.stato || 'Da avviare', PCL[p.stato] || ''), cl && h('span', { class: 'pill' }, ENT.clienti.title(cl)), p.scadenza && tag('scade ' + L.fmtDate(p.scadenza), !done && p.scadenza < T ? 'warn' : ''), ultimo && tag('contattato il ' + L.fmtDate(ultimo.data), ''))),
         h('div', { class: 'bar' }, btn('✏️ Modifica', () => openForm('pratiche', p), ''))),
       h('div', { class: 'bar az-act' }, done ? btn('↩ Riapri', () => { p.stato = 'In corso'; p.updated = NOW(); save(); route(); }, '') : btn('✓ Consegnata', () => { p.stato = 'Consegnata'; p.updated = NOW(); save(); route(); }, 'pri'),
         btn('⧉ Duplica', () => duplicaPratica(p), ''),
@@ -2597,6 +2613,7 @@
         h('div', { class: 'az-main' },
           isApi ? apiSec() : null,
           sec('Pagamenti', pag.length, [btn('+ Acconto', () => prePag('Acconto'), ''), btn('+ Parziale', () => prePag('Pagamento parziale'), ''), btn('+ Saldo', () => prePag('Saldo', e.residuo), 'pri')], pagList),
+          sec('Contatti col cliente', con.length, [btn('📞 Contattato oggi', () => openForm('contatti', null, { pratica: id }), 'pri'), btn('+ Altra data', () => openForm('contatti', null, { pratica: id, data: '' }), '')], conList),
           sec('Spese', spe.length, btn('+ Spesa', () => openForm('spesePratica', null, { pratica: id }), ''), speList),
           sec('Preventivi', prev.length, btn('+ Preventivo', () => openForm('preventivi', null, { pratica: id }), ''), preList),
           sec('Documenti e cartelle cloud', doc.length, [btn('📁 Collega cartella', () => openForm('documenti', null, { pratica: id, tipo: 'Cartella cloud' }), 'pri'), btn('+ Documento', () => openForm('documenti', null, { pratica: id, tipo: 'Documento' }), '')], docList)),

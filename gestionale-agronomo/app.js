@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -685,6 +685,17 @@
         { k: 'tag', l: 'H / DSA', t: 'select', opts: ['H', 'DSA'] }],
       title: (r) => r.nome, cols: ['classe', 'tag'],
     },
+    oreExtra: {
+      label: '⏱️ Ore extra', one: 'attività oltre orario', order: { k: 'data', dir: -1 },
+      fields: [
+        { k: 'data', l: 'Data', t: 'date', def: 'today', req: 1 },
+        { k: 'dalle', l: 'Dalle ore', t: 'time', req: 1 },
+        { k: 'alle', l: 'Alle ore', t: 'time', req: 1 },
+        { k: 'attivita', l: 'Attività svolta', t: 'text', req: 1, list: ['Corso di recupero', 'Sportello didattico', 'Accompagnamento uscita didattica', 'Riunione', 'Progetto'], learn: 1 },
+        { k: 'progetto', l: 'Incarico per progetto', t: 'text', learn: 1, hint: 'Compare nell\'intestazione del time sheet.' }],
+      dlg: { name: () => 'attività oltre orario', focus: 'attivita', rows: [['data'], ['dalle', 'alle']], sections: { data: 'Quando', attivita: 'Cosa' } },
+      title: (r) => (r.attivita || 'Attività') + (r.data ? ' – ' + L.fmtDate(r.data) : ''), cols: ['data', 'dalle', 'alle'],
+    },
     calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
       label: 'Verifiche', one: 'verifica', order: { k: 'data', dir: -1 },
@@ -744,7 +755,7 @@
     { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
-    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre'] },
+    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
     { id: 'figlie', label: 'Figlie', icon: '👧', ents: ['diario', 'figlie'] },
     { id: 'spese', label: 'Spese', icon: '💶', ents: ['movimenti', 'ricorrenti'] },
     { id: 'promemoria', label: 'Promemoria', icon: '🔔', ents: ['promemoria'] },
@@ -1276,6 +1287,46 @@
     db.settings.gLast = NOW(); save(); route();
     toast('Google Calendar: ' + c.su + ' inviate · ' + c.giu + ' aggiornate da Google · ' + c.nuove + ' nuove da Google' + (c.tolte ? ' · ' + c.tolte + ' tolte' : ''));
   }
+  /* ---------- Ore extra e time sheet (attività oltre orario d'obbligo) ---------- */
+  function viewOreExtra() {
+    const TS = window.TimeSheet; const all = rows('oreExtra');
+    const annoDi = (r) => (TS ? TS.annoScol(r.data) : '');
+    const anni = [...new Set(all.map(annoDi).filter(Boolean))].sort().reverse();
+    if (!ui.oeAnno || (anni.length && !anni.includes(ui.oeAnno))) ui.oeAnno = anni[0] || (L.today().slice(5, 7) >= '09' ? L.today().slice(0, 4) + '/' + (+L.today().slice(0, 4) + 1) : (+L.today().slice(0, 4) - 1) + '/' + L.today().slice(0, 4));
+    const progs = [...new Set(all.filter((r) => annoDi(r) === ui.oeAnno).map((r) => r.progetto || '').filter(Boolean))];
+    if (ui.oeProg && !progs.includes(ui.oeProg)) ui.oeProg = '';
+    const rr = all.filter((r) => annoDi(r) === ui.oeAnno && (!ui.oeProg || r.progetto === ui.oeProg)).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.dalle || '').localeCompare(a.dalle || ''));
+    const tot = TS ? TS.totMin(rr) : 0, st = db.settings;
+    const set = (k) => (ev) => { st[k] = ev.target.value; save(); };
+    const inp = (l, k, ph) => h('label', { class: 'nf' }, h('small', {}, l), h('input', { type: 'text', value: st[k] || '', placeholder: ph || '', onchange: set(k) }));
+    const pdf = async () => {
+      try {
+        toast('Preparo il time sheet…');
+        const need = (src, test) => test() ? 0 : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('file ' + src + ' non disponibile')); document.head.append(sc); });
+        await need('vendor/pdf-lib.min.js', () => window.PDFLib); await need('timesheet.js', () => window.TimeSheet);
+        if (!rr.length) return toast('Nessuna attività da inserire');
+        const prog = ui.oeProg || progs[0] || '';
+        const bytes = await window.TimeSheet.build({ anno: ui.oeAnno, cognome: st.tsCognome, nome: st.tsNome, progetto: prog, dirigente: st.tsDirigente, righe: rr }, window.PDFLib);
+        await deliver(bytes, 'Time-sheet-' + ui.oeAnno.replace('/', '-') + (prog ? '-' + prog.replace(/[^\w]+/g, '_').slice(0, 30) : '') + '.pdf', 'application/pdf');
+        toast('Time sheet pronto');
+      } catch (e) { toast('PDF non riuscito: ' + (e.message || e)); }
+    };
+    const chips = (items, cur, fn) => h('div', { class: 'chips' }, items.map(([k, l]) => h('a', { class: 'chip' + (cur === k ? ' on' : ''), href: 'javascript:void(0)', onclick: (ev) => { ev.preventDefault(); fn(k); route(); } }, l)));
+    const list = rr.length ? h('div', {}, rr.map((r) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('oreExtra', r), onkeydown: (ev) => { if (ev.key === 'Enter') openForm('oreExtra', r); } },
+      h('span', { class: 'date' }, r.data ? L.fmtDate(r.data) : '—'), h('span', { class: 't' }, r.attivita || 'Attività', h('div', { class: 'note' }, [(r.dalle || '?') + '–' + (r.alle || '?'), r.progetto].filter(Boolean).join(' · '))),
+      h('b', {}, TS ? TS.fmtOre(TS.minRiga(r)) : '')))) : h('p', { class: 'note' }, 'Nessuna attività per questo anno scolastico. Registra ogni attività oltre l\'orario d\'obbligo con data e orari.');
+    if (!TS) { const sc = document.createElement('script'); sc.src = 'timesheet.js'; sc.onload = () => route(); document.head.append(sc); }
+    return h('div', { class: 'pr' },
+      anni.length > 1 && chips(anni.map((a) => [a, 'A.S. ' + a]), ui.oeAnno, (k) => { ui.oeAnno = k; ui.oeProg = ''; }),
+      progs.length > 1 && chips([['', 'Tutti i progetti'], ...progs.map((x) => [x, x])], ui.oeProg || '', (k) => { ui.oeProg = k; }),
+      h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('b', {}, TS ? TS.fmtOre(tot) : '—'), h('span', {}, 'Totale ore · A.S. ' + ui.oeAnno)), h('div', { class: 'tile' }, h('b', {}, String(rr.length)), h('span', {}, 'Attività'))),
+      h('div', { class: 'bar az-act' }, btn('+ Attività', () => openForm('oreExtra', null, ui.oeProg ? { progetto: ui.oeProg } : (progs.length === 1 ? { progetto: progs[0] } : undefined)), 'pri'), btn('📄 Genera time sheet PDF', pdf, '')),
+      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Attività', h('span', { class: 'az-n' }, rr.length))), list),
+      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati per l\'intestazione')),
+        h('div', { class: 'api-top' }, inp('Cognome', 'tsCognome'), inp('Nome', 'tsNome'), inp('Dirigente scolastico', 'tsDirigente', 'Prof.ssa Nome Cognome')),
+        h('p', { class: 'note' }, 'Restano solo su questo dispositivo/database. Le firme si mettono a mano sul foglio stampato.')));
+  }
+
   function viewCalendario() {
     if (!ui.cm) ui.cm = L.today().slice(0, 7);
     const [Y, Mo] = ui.cm.split('-').map(Number), first = new Date(Y, Mo - 1, 1), nDays = new Date(Y, Mo, 0).getDate(), lead = (first.getDay() + 6) % 7;
@@ -1357,7 +1408,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -2804,7 +2855,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v85';
+  const APP_VERSION = 'v91';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

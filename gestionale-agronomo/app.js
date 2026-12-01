@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -721,6 +721,19 @@
       dlg: { name: () => 'prodotto', focus: 'nome', rows: [['carbo', 'zuccheri'], ['fibre', 'nutri']] },
       title: (r) => (r.nome || 'Prodotto') + (r.marca ? ' – ' + r.marca : ''), cols: ['barcode', 'carbo', 'zuccheri'],
     },
+    dispensa: {
+      label: '🥫 Dispensa', one: 'articolo in dispensa', order: { k: 'scadenza', dir: 1 },
+      fields: [
+        { k: 'nome', l: 'Articolo', t: 'text', req: 1 },
+        { k: 'luogo', l: 'Dove', t: 'select', opts: ['Dispensa', 'Frigo', 'Freezer'], def: 'Dispensa', req: 1 },
+        { k: 'quantita', l: 'Quantità (pezzi/confezioni)', t: 'number', step: '1', def: 1, req: 1 },
+        { k: 'scadenza', l: 'Scadenza', t: 'date' },
+        { k: 'categoria', l: 'Reparto', t: 'select', opts: ['Verdura', 'Legumi', 'Proteine', 'Latticini', 'Cereali e pane', 'Frutta', 'Frutta secca e semi', 'Condimenti', 'Altro'], def: 'Altro' },
+        { k: 'barcode', l: 'Codice a barre', t: 'text' },
+        { k: 'nota', l: 'Nota', t: 'text' }],
+      dlg: { name: () => 'articolo in dispensa', focus: 'nome', rows: [['luogo', 'quantita'], ['scadenza', 'categoria']] },
+      title: (r) => r.nome || 'Articolo', cols: ['luogo', 'quantita', 'scadenza'],
+    },
     calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
       label: 'Verifiche', one: 'verifica', order: { k: 'data', dir: -1 },
@@ -777,7 +790,7 @@
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
     { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
-    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'spesaArt', 'prodotti'] },
+    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
     { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
@@ -1365,7 +1378,7 @@
     ['Condimenti', [['Olio extravergine', 'g'], ['Aceto', 'g'], ['Spezie ed erbe', 'g'], ['Cacao amaro', 'g'], ['Cioccolato fondente ≥85%', 'm']]],
   ];
   /* ---------- Scansione codice a barre ---------- */
-  function openScan(onDone) {
+  function openScan(mode) {
     const dlg = document.getElementById('dlg'); dlg.replaceChildren();
     let stream = null, stop = false, reader = null;
     const B = () => window.Barcode;
@@ -1379,6 +1392,13 @@
     const finestra = (p, noto) => {
       const sem = B().semaforo(p), [ic, tx] = B().SEM[sem];
       const val = (l, v) => (v === '' || v == null ? l + ' n.d.' : l + ' ' + v + ' g');
+      const inDisp = p.barcode && rows('dispensa').find((x) => x.barcode === p.barcode);
+      const scad = h('input', { type: 'date', 'aria-label': 'Scadenza' });
+      const addDisp = () => {
+        if (inDisp) { inDisp.quantita = (+inDisp.quantita || 0) + 1; if (scad.value) inDisp.scadenza = scad.value; inDisp.updated = NOW(); }
+        else rows('dispensa').push({ id: uid(), nome: p.nome + (p.marca ? ' – ' + p.marca : ''), luogo: 'Dispensa', quantita: 1, scadenza: scad.value || '', categoria: 'Altro', barcode: p.barcode, sem, updated: NOW() });
+        save(); close(); route(); toast(inDisp ? 'Quantità aumentata' : 'Aggiunto in dispensa');
+      };
       const add = (preso) => {
         const nota = [val('Carbo', p.carbo), val('Zuccheri', p.zuccheri)].join(' · ') + ' /100 g';
         rows('spesaArt').push({ id: uid(), nome: p.nome + (p.marca ? ' – ' + p.marca : ''), categoria: 'Altro', barcode: p.barcode, sem, nota, preso, updated: NOW() });
@@ -1388,7 +1408,8 @@
         h('div', { class: 'scan-sem' }, ic + ' ' + tx), h('b', {}, p.nome), p.marca && h('div', { class: 'note' }, p.marca),
         h('div', { class: 'note' }, [val('Carboidrati', p.carbo), val('di cui zuccheri', p.zuccheri), val('Fibre', p.fibre), p.nutri && 'Nutri-Score ' + p.nutri].filter(Boolean).join(' · ') + ' (per 100 g/ml)'),
         h('p', { class: 'note' }, 'Indicazione orientativa dall’etichetta, non è l’indice glicemico.' + (noto ? ' Dati salvati sul dispositivo.' : '')),
-        h('div', { class: 'dlg-btns' }, btn('✔ Già preso', () => add(true), 'pri'), btn('+ In lista', () => add(false), ''), btn('Scansiona altro', () => { out.replaceChildren(); msg.textContent = 'Inquadra il codice a barre.'; avvia(); }, ''))));
+        mode === 'dispensa' ? h('label', { class: 'nf' }, h('small', {}, 'Scadenza (facoltativa)'), scad) : (inDisp && h('p', { class: 'note' }, '🥫 Ne hai già ' + inDisp.quantita + ' in ' + (inDisp.luogo || 'dispensa').toLowerCase() + '.')),
+        h('div', { class: 'dlg-btns' }, mode === 'dispensa' ? btn(inDisp ? '+ 1 in dispensa' : '+ In dispensa', addDisp, 'pri') : [btn('✔ Già preso', () => add(true), 'pri'), btn('+ In lista', () => add(false), '')], btn('Scansiona altro', () => { out.replaceChildren(); msg.textContent = 'Inquadra il codice a barre.'; avvia(); }, ''))));
     };
     const cerca = async (code) => {
       halt(); code = String(code).replace(/\s+/g, '');
@@ -1428,6 +1449,39 @@
       h('h2', {}, '📷 Scansiona prodotto'), video, msg, h('div', { class: 'scan-man' }, man, btn('Cerca', () => man.value.trim() && cerca(man.value), '')), out,
       h('div', { class: 'dlg-btns' }, btn('Chiudi', close, ''))));
     dlg.showModal(); avvia();
+  }
+
+  /* ---------- Dispensa: cosa ho in casa ---------- */
+  function viewDispensa() {
+    const B = window.Barcode, T = L.today();
+    if (!B) { const sc = document.createElement('script'); sc.src = 'barcode.js'; sc.onload = () => route(); document.head.append(sc); }
+    const tutti = rows('dispensa').filter((x) => (+x.quantita || 0) > 0 || true);
+    const giorni = (r) => (r.scadenza ? Math.round((new Date(r.scadenza + 'T12:00:00') - new Date(T + 'T12:00:00')) / 864e5) : null);
+    const scad = tutti.filter((x) => giorni(x) != null && giorni(x) < 0), presto = tutti.filter((x) => giorni(x) != null && giorni(x) >= 0 && giorni(x) <= 7);
+    if (ui.dpSem == null) ui.dpSem = '';
+    const lista = tutti.filter((x) => !ui.dpSem || x.sem === ui.dpSem).sort((a, b) => (a.scadenza || '9999').localeCompare(b.scadenza || '9999') || (a.nome || '').localeCompare(b.nome || ''));
+    const cnt = (k) => tutti.filter((x) => x.sem === k).length;
+    const cambia = (r, d) => {
+      const q = (+r.quantita || 0) + d;
+      if (q > 0) { r.quantita = q; r.updated = NOW(); save(); return route(); }
+      if (confirm('“' + r.nome + '” è finito. Lo metto in lista della spesa?')) {
+        if (!rows('spesaArt').some((x) => (x.nome || '').toLowerCase() === (r.nome || '').toLowerCase() && !x.preso)) rows('spesaArt').push({ id: uid(), nome: r.nome, categoria: r.categoria || 'Altro', barcode: r.barcode || '', sem: r.sem || '', preso: false, updated: NOW() });
+      }
+      tombstone('dispensa', r.id); db.data.dispensa = rows('dispensa').filter((x) => x.id !== r.id); save(); route();
+    };
+    const badge = (r) => { const g = giorni(r); if (g == null) return null; const [cl, tx] = g < 0 ? ['dp-r', 'scaduto da ' + -g + ' g'] : g === 0 ? ['dp-r', 'scade oggi'] : g <= 7 ? ['dp-g', 'scade tra ' + g + ' g'] : ['dp-v', L.fmtDate(r.scadenza)]; return h('span', { class: 'dp-b ' + cl }, tx); };
+    const riga = (r) => h('div', { class: 'row dp-row', tabindex: '0', onclick: () => openForm('dispensa', r) },
+      h('span', { class: 't' }, (r.sem && B ? B.SEM[r.sem][0] + ' ' : '') + r.nome, h('div', { class: 'note' }, [badge(r), r.nota].filter(Boolean))),
+      h('span', { class: 'dp-q', onclick: (ev) => ev.stopPropagation() }, h('button', { class: 'sm', 'aria-label': 'Uno in meno', onclick: () => cambia(r, -1) }, '−'), h('b', {}, String(+r.quantita || 0)), h('button', { class: 'sm', 'aria-label': 'Uno in più', onclick: () => cambia(r, 1) }, '+')));
+    const luoghi = ['Frigo', 'Freezer', 'Dispensa'].filter((l) => lista.some((x) => (x.luogo || 'Dispensa') === l));
+    const chip = (k, l) => h('a', { class: 'chip' + (ui.dpSem === k ? ' on' : ''), href: 'javascript:void(0)', onclick: (ev) => { ev.preventDefault(); ui.dpSem = k; route(); } }, l);
+    return h('div', { class: 'pr' },
+      h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('b', {}, String(tutti.length)), h('span', {}, 'Articoli')), h('div', { class: 'tile' + (scad.length ? ' dp-alert' : '') }, h('b', {}, String(scad.length)), h('span', {}, 'Scaduti')), h('div', { class: 'tile' }, h('b', {}, String(presto.length)), h('span', {}, 'In scadenza (7 gg)'))),
+      h('div', { class: 'bar az-act' }, btn('📷 Scansiona e aggiungi', () => openScan('dispensa'), 'pri'), btn('+ A mano', () => openForm('dispensa', null), ''), btn('🛒 Vai alla spesa', () => { location.hash = '#/casa/spesaArt'; }, '')),
+      tutti.length > 0 && h('div', { class: 'chips' }, chip('', 'Tutti (' + tutti.length + ')'), chip('v', '🟢 Adatti (' + cnt('v') + ')'), chip('g', '🟡 Moderazione (' + cnt('g') + ')'), chip('r', '🔴 Da limitare (' + cnt('r') + ')')),
+      lista.length ? luoghi.map((l) => h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, l, h('span', { class: 'az-n' }, lista.filter((x) => (x.luogo || 'Dispensa') === l).length))), lista.filter((x) => (x.luogo || 'Dispensa') === l).map(riga)))
+        : h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, tutti.length ? 'Nessun articolo con questo filtro.' : 'Dispensa vuota. Scansiona i codici a barre di ciò che hai in casa (con la scadenza, se vuoi) oppure aggiungi gli articoli a mano. Il semaforo ti dice a colpo d’occhio cosa è adatto alla glicemia.')),
+      h('p', { class: 'note' }, 'Con − porti la quantità a zero: l’articolo esce dalla dispensa e puoi metterlo in lista della spesa.'));
   }
 
   function viewSpesaGlic() {
@@ -1542,7 +1596,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -2989,7 +3043,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v93';
+  const APP_VERSION = 'v94';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

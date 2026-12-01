@@ -531,3 +531,8 @@ details>summary.sp-rep{cursor:pointer;list-style:none}details>summary.sp-rep::be
 .scan-res{border:2px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0}
 .scan-res.scan-v{border-color:#2f7d4a}.scan-res.scan-r{border-color:#c0392b}.scan-res.scan-g{border-color:#d4a017}.scan-res.scan-n{border-color:var(--bd)}
 .scan-sem{font-size:18px;font-weight:700;margin-bottom:4px}
+/* Dispensa */
+.dp-row{align-items:center}.dp-q{display:flex;align-items:center;gap:10px;flex:none}.dp-q b{min-width:1.4em;text-align:center;font-size:17px}.dp-q .sm{min-width:38px;min-height:38px;font-size:18px}
+.dp-b{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;margin-right:6px}
+.dp-v{background:color-mix(in srgb,#2f7d4a 12%,var(--card));color:#2f7d4a}.dp-g{background:#fdf1cf;color:#8a6500}.dp-r{background:#fbe0dd;color:#b02a1c}
+.tile.dp-alert{border-color:#c0392b}.tile.dp-alert b{color:#c0392b}

@@ -516,3 +516,12 @@ table.cor select.auto{font-style:italic;color:var(--mut);border-style:dashed}
 button.prx{background:color-mix(in srgb,var(--pri) 12%,var(--card));border-color:color-mix(in srgb,var(--pri) 40%,var(--bd));color:var(--pri);font-weight:600}
 .pr .pr-act{margin-top:4px}
 @media(max-width:560px){.pr-sec .az-h{flex-direction:column;align-items:stretch;gap:8px}.pr-sec .az-h .bar{justify-content:flex-start}.pr-sec .row .date{min-width:4.2rem}}
+/* Spesa low-GI */
+.sp-rep{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:12px 0 4px;cursor:default}
+details>summary.sp-rep{cursor:pointer;list-style:none}details>summary.sp-rep::before{content:'▸ '}details[open]>summary.sp-rep::before{content:'▾ '}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.sp-chip{border:1px solid color-mix(in srgb,var(--pri) 45%,var(--bd));background:color-mix(in srgb,var(--pri) 10%,var(--card));color:var(--ink,inherit);border-radius:999px;padding:7px 12px;font-size:14px;min-height:36px}
+.sp-chip.m{border-style:dashed;background:var(--card)}
+.sp-chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.sp-art{align-items:center;cursor:pointer}.sp-art.done .t{text-decoration:line-through;opacity:.55}
+.sp-ck{font-size:20px;line-height:1;flex:none}

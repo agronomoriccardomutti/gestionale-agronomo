@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -696,6 +696,17 @@
       dlg: { name: () => 'attività oltre orario', focus: 'attivita', rows: [['data'], ['dalle', 'alle']], sections: { data: 'Quando', attivita: 'Cosa' } },
       title: (r) => (r.attivita || 'Attività') + (r.data ? ' – ' + L.fmtDate(r.data) : ''), cols: ['data', 'dalle', 'alle'],
     },
+    spesaArt: {
+      label: '🛒 Spesa low-GI', one: 'articolo della spesa', order: { k: 'categoria', dir: 1 },
+      fields: [
+        { k: 'nome', l: 'Articolo', t: 'text', req: 1 },
+        { k: 'categoria', l: 'Reparto', t: 'select', opts: ['Verdura', 'Legumi', 'Proteine', 'Latticini', 'Cereali e pane', 'Frutta', 'Frutta secca e semi', 'Condimenti', 'Altro'], def: 'Altro', req: 1 },
+        { k: 'quantita', l: 'Quantità', t: 'text' },
+        { k: 'preso', l: 'Già preso', t: 'checkbox' },
+        { k: 'nota', l: 'Nota', t: 'text' }],
+      dlg: { name: () => 'articolo', focus: 'nome', rows: [['categoria', 'quantita']] },
+      title: (r) => r.nome || 'Articolo', cols: ['categoria', 'quantita'], isDone: (r) => !!r.preso,
+    },
     calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
       label: 'Verifiche', one: 'verifica', order: { k: 'data', dir: -1 },
@@ -752,7 +763,7 @@
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
     { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
-    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni'] },
+    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'spesaArt'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
     { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
@@ -1327,6 +1338,49 @@
         h('p', { class: 'note' }, 'Restano solo su questo dispositivo/database. Le firme si mettono a mano sul foglio stampato.')));
   }
 
+  /* ---------- Spesa con alimenti a basso indice glicemico ---------- */
+  /* Elenco indicativo di alimenti generalmente adatti a tenere bassa la glicemia (g = molto adatti, m = da usare con porzioni misurate). */
+  const SPESA_GLIC = [
+    ['Verdura', [['Spinaci', 'g'], ['Zucchine', 'g'], ['Broccoli', 'g'], ['Cavolfiore', 'g'], ['Cavolo / verza', 'g'], ['Insalate e rucola', 'g'], ['Finocchi', 'g'], ['Peperoni', 'g'], ['Melanzane', 'g'], ['Pomodori', 'g'], ['Funghi', 'g'], ['Asparagi', 'g'], ['Carciofi', 'g'], ['Fagiolini', 'g'], ['Cetrioli', 'g'], ['Bietole', 'g']]],
+    ['Legumi', [['Lenticchie', 'g'], ['Ceci', 'g'], ['Fagioli', 'g'], ['Piselli', 'g'], ['Edamame / soia', 'g']]],
+    ['Proteine', [['Uova', 'g'], ['Pesce azzurro', 'g'], ['Salmone', 'g'], ['Tonno al naturale', 'g'], ['Pollo / tacchino', 'g'], ['Carne magra', 'g'], ['Tofu', 'g']]],
+    ['Latticini', [['Yogurt greco bianco', 'g'], ['Ricotta', 'g'], ['Mozzarella', 'g'], ['Parmigiano', 'g'], ['Kefir non zuccherato', 'g']]],
+    ['Cereali e pane', [['Farro', 'g'], ['Orzo perlato', 'g'], ['Fiocchi d’avena integrali', 'g'], ['Pasta integrale', 'm'], ['Quinoa', 'm'], ['Riso basmati / integrale', 'm'], ['Pane integrale o di segale', 'm']]],
+    ['Frutta', [['Frutti di bosco', 'g'], ['Fragole', 'g'], ['Mele', 'g'], ['Pere', 'g'], ['Agrumi', 'g'], ['Kiwi', 'g'], ['Pesche / albicocche', 'm'], ['Ciliegie', 'm']]],
+    ['Frutta secca e semi', [['Noci', 'g'], ['Mandorle', 'g'], ['Nocciole', 'g'], ['Semi di chia', 'g'], ['Semi di lino', 'g'], ['Semi di zucca', 'g']]],
+    ['Condimenti', [['Olio extravergine', 'g'], ['Aceto', 'g'], ['Spezie ed erbe', 'g'], ['Cacao amaro', 'g'], ['Cioccolato fondente ≥85%', 'm']]],
+  ];
+  function viewSpesaGlic() {
+    const lista = rows('spesaArt'), has = (n) => lista.some((x) => (x.nome || '').toLowerCase() === n.toLowerCase());
+    const add = (nome, cat) => { if (has(nome)) return toast(nome + ' è già in lista'); rows('spesaArt').push({ id: uid(), nome, categoria: cat, preso: false, updated: NOW() }); save(); route(); };
+    const toggle = (r) => { r.preso = !r.preso; r.updated = NOW(); save(); route(); };
+    const daPrendere = lista.filter((x) => !x.preso), presi = lista.filter((x) => x.preso);
+    const copia = async () => {
+      const t = ['Spesa:', ...daPrendere.map((x) => '- ' + x.nome + (x.quantita ? ' (' + x.quantita + ')' : ''))].join('\n');
+      try { await navigator.clipboard.writeText(t); toast('Lista copiata'); } catch (e) { toast('Copia non riuscita'); }
+    };
+    const togli = () => { if (!presi.length) return toast('Nessun articolo preso'); dropWhere('spesaArt', (x) => x.preso); save(); route(); toast('Tolti ' + presi.length + ' articoli presi'); };
+    const riga = (r) => h('div', { class: 'row sp-art' + (r.preso ? ' done' : ''), tabindex: '0', onclick: () => toggle(r), onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(r); } } },
+      h('span', { class: 'sp-ck' }, r.preso ? '☑' : '☐'), h('span', { class: 't' }, r.nome, (r.quantita || r.nota) && h('div', { class: 'note' }, [r.quantita, r.nota].filter(Boolean).join(' · '))),
+      h('button', { class: 'sm', title: 'Modifica', onclick: (ev) => { ev.stopPropagation(); openForm('spesaArt', r); } }, '✎'));
+    const reparti = [...new Set(daPrendere.map((x) => x.categoria || 'Altro'))];
+    const listaEl = lista.length ? h('div', {}, reparti.map((c) => h('div', {}, h('div', { class: 'sp-rep' }, c), daPrendere.filter((x) => (x.categoria || 'Altro') === c).map(riga))),
+      presi.length > 0 && h('div', {}, h('div', { class: 'sp-rep' }, 'Già presi'), presi.map(riga))) : h('p', { class: 'note' }, 'Lista vuota: tocca gli alimenti qui sotto per aggiungerli.');
+    const cat = h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Cosa comprare')),
+      SPESA_GLIC.map(([c, items], i) => h('details', { open: i < 2 }, h('summary', { class: 'sp-rep' }, c),
+        h('div', { class: 'sp-chips' }, items.map(([n, q]) => h('button', { class: 'sp-chip ' + q + (has(n) ? ' on' : ''), title: q === 'm' ? 'Con moderazione: porzioni misurate' : 'Molto adatto', onclick: () => add(n, c) }, (has(n) ? '✓ ' : '') + n + (q === 'm' ? ' •' : ''))))))
+      , h('p', { class: 'note' }, '• = con moderazione, porzioni misurate. Se manca un articolo usa “+ Altro articolo”.'));
+    const evita = h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Da evitare o limitare')),
+      h('p', { class: 'note' }, 'Zucchero e dolciumi, bibite e succhi (anche “100% frutta”), pane bianco e prodotti da forno raffinati, patate, riso brillato, cereali da colazione, miele e sciroppi, frutta molto matura o sciroppata (uva, cachi, fichi, banane mature, anguria), snack confezionati. Controlla in etichetta gli zuccheri aggiunti.'),
+      h('p', { class: 'note' }, 'Indicazioni generali: non sostituiscono il piano alimentare del tuo medico o dietista.'));
+    return h('div', { class: 'pr' },
+      h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('b', {}, String(daPrendere.length)), h('span', {}, 'Da prendere')), h('div', { class: 'tile' }, h('b', {}, String(presi.length)), h('span', {}, 'Già presi'))),
+      h('div', { class: 'bar az-act' }, btn('+ Altro articolo', () => openForm('spesaArt', null), 'pri'), btn('📋 Copia lista', copia, ''), btn('🧹 Togli i presi', togli, ''),
+        btn('💶 Registra la spesa', () => openForm('movimenti', null, { tipo: 'Uscita', data: L.today(), categoria: 'Spesa alimentare', descrizione: 'Spesa alimentare' }), '')),
+      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Lista della spesa', h('span', { class: 'az-n' }, lista.length))), listaEl),
+      cat, evita);
+  }
+
   function viewCalendario() {
     if (!ui.cm) ui.cm = L.today().slice(0, 7);
     const [Y, Mo] = ui.cm.split('-').map(Number), first = new Date(Y, Mo - 1, 1), nDays = new Date(Y, Mo, 0).getDate(), lead = (first.getDay() + 6) % 7;
@@ -1408,7 +1462,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -2855,7 +2909,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v91';
+  const APP_VERSION = 'v92';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -1,6 +1,6 @@
 /* Service worker: l'app funziona offline. Cambia CACHE quando pubblichi una nuova versione. */
-const CACHE = 'gestionale-v99';
-const ASSETS = ['./', 'index.html', 'style.css', 'lib.js', 'gcal.js', 'app.js', 'config.js', 'nota-template.js', 'quaderno.js', 'timesheet.js', 'barcode.js', 'vendor/pdf-lib.min.js', 'manifest.webmanifest',
+const CACHE = 'gestionale-v100';
+const ASSETS = ['./', 'index.html', 'style.css', 'lib.js', 'gcal.js', 'app.js', 'config.js', 'nota-template.js', 'dpi.js', 'quaderno.js', 'timesheet.js', 'barcode.js', 'vendor/pdf-lib.min.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

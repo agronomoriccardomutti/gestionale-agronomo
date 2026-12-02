@@ -4,6 +4,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Quaderno = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const DPI = (typeof module === 'object' && module.exports) ? require('./dpi.js') : (typeof self !== 'undefined' ? self.DPI : null);
   const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
   const fd = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return +d + ' ' + MESI[+m - 1] + ' ' + y; };
   const fdn = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
@@ -74,6 +75,7 @@
       const c = campi.find((x) => x.idc === t.campo), p = (d.prodotti || []).find((x) => x.nome === t.prodotto);
       if (c && p && +p.carenza > 0 && c.racc && t.data) { const gg = Math.round((new Date(c.racc) - new Date(t.data)) / 864e5); if (gg < +p.carenza) v('Trattamenti', w, 'Carenza ' + p.carenza + ' gg: raccolta prevista dopo soli ' + gg + ' giorni', { e: 'qcTrattamenti', r: t, f: 'data' }); }
     }
+    if (DPI) for (const x of DPI.controlla(d)) v('Disciplinare', (x.t.prodotto || '?') + ' del ' + fdn(x.t.data) + ' – ' + (x.t.campo || '?'), x.msg, { e: 'qcTrattamenti', r: x.t, f: x.f });
     for (const x of d.acquisti || []) if (!has(x.fattura)) m('Acquisti', (x.prodotto || '?') + ' del ' + fdn(x.data), 'Indicare il numero di fattura', { e: 'qcAcquisti', r: x, f: 'fattura' });
     for (const s of d.semine || []) if (!(+s.quantita > 0)) m('Semine', (s.prodotto || '?') + ' del ' + fdn(s.data), 'Indicare la quantità seminata', { e: 'qcSemine', r: s, f: 'quantita' });
     return out;

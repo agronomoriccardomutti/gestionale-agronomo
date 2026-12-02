@@ -972,6 +972,17 @@
     const set = (k, v, d) => { const f = Math.pow(10, d || 2); I[k].value = v == null || !isFinite(v) ? '' : String(Math.round(v * f) / f); };
     const hint = (k, t) => { const sm = I[k].closest('.fld') && I[k].closest('.fld').querySelector('small'); if (sm) sm.textContent = t || ''; };
     const nome = ev && ev.target && ev.target.name, prod = rows('qcProdotti').find((p) => p.nome === I.prodotto.value.trim()), campo = rows('qcCampi').find((c) => c.idc === I.campo.value.trim());
+    const dpiAgg = () => {
+      const fr = FITOREG[I.avversita.value];
+      const col = window.DPI && campo ? DPI.colturaDi(campo.coltura) : null;
+      if (col && (nome === 'campo' || !ev)) { /* avversità della coltura del campo in cima all'elenco */
+        const sel = I.avversita, g = [...sel.querySelectorAll('optgroup')].find((o) => o.label === col);
+        if (g) { g.label = '★ ' + col + ' (disciplinare)'; const primo = sel.querySelector('optgroup'); if (primo !== g) sel.insertBefore(g, primo); }
+      }
+      const dpiTxt = col && !fr ? DPI.aiuto(col, I.avversita.value) : '';
+      const dpiSa = col && !fr && prod && prod.sostanza && dpiTxt ? DPI.controlla({ campi: [{ idc: campo.idc, coltura: campo.coltura }], prodotti: [prod], trattamenti: [{ id: 'x', campo: campo.idc, data: I.data.value || L.today(), avversita: I.avversita.value, prodotto: prod.nome, fase: I.fase.value }] }).filter((x) => x.f !== 'avversita' && !/°/.test(x.msg)) : [];
+      hint('avversita', dpiTxt ? dpiTxt + (dpiSa.length ? '  ⚠ ' + dpiSa[0].msg.replace(/ \(ammesse:.*$/, '') : '') : (fr ? 'Fitoregolatore: sostanza attiva ammessa dal DPI 2026 → ' + fr.sa + (prod && prod.sostanza && !fr.re.test(prod.sostanza) ? '  ⚠ la sostanza attiva del prodotto (' + prod.sostanza + ') non risulta tra quelle ammesse' : '') : ''));
+    };
     ['doseHl', 'volume', 'quantita'].forEach((k) => { I[k].readOnly = true; I[k].classList.add('calc'); });
     if (nome === 'ha' || nome === 'doseHa' || nome === 'hlHa' || nome === 'carenza') I[nome].dataset.toccato = '1';
     if (!ev) { /* apertura: record già esistenti -> ricavo acqua/ha e superficie dai valori salvati */
@@ -981,7 +992,7 @@
       if (num('hlHa') == null) { const u = rows('qcTrattamenti').filter((t) => +t.hlHa > 0).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0]; set('hlHa', u ? u.hlHa : 10); }
       ['ha', 'hlHa', 'doseHa', 'carenza'].forEach((k) => { if (I[k].value !== '') I[k].dataset.toccato = '1'; });
       if (rec && rec.updated) { /* record esistente: non ricalcolo nulla finché non modifichi qualcosa */
-        const c0 = campo; hint('ha', c0 ? 'Campo ' + c0.idc + ': ' + c0.ha + ' ha' : ''); return;
+        const c0 = campo; hint('ha', c0 ? 'Campo ' + c0.idc + ': ' + c0.ha + ' ha' : ''); dpiAgg(); return;
       }
     }
     if (nome === 'campo' && campo && !I.ha.dataset.toccato) set('ha', campo.ha);
@@ -994,7 +1005,7 @@
     }
     if (nome === 'prodotto' && prod && +prod.carenza > 0 && !I.carenza.dataset.toccato) set('carenza', +prod.carenza);
     const fr = FITOREG[I.avversita.value];
-    hint('avversita', fr ? 'Fitoregolatore: sostanza attiva ammessa dal DPI 2026 → ' + fr.sa + (prod && prod.sostanza && !fr.re.test(prod.sostanza) ? '  ⚠ la sostanza attiva del prodotto (' + prod.sostanza + ') non risulta tra quelle ammesse' : '') : '');
+    dpiAgg();
     const ha = num('ha'), hl = num('hlHa'), dose = num('doseHa');
     hint('ha', campo ? 'Campo ' + campo.idc + ': ' + campo.ha + ' ha' : '');
     hint('hlHa', hl ? 'Volume miscela = ' + hl + ' hl × superficie' : '');
@@ -3218,7 +3229,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v99';
+  const APP_VERSION = 'v100';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -18,3 +18,9 @@ test('nessuna segnalazione con dati completi, segnala i mancanti', () => {
   assert.deepStrictEqual(Q.checks(x).map((c) => c.t), ['m', 'm']);
 });
 test('genera un PDF valido', async () => { const b = await Q.build(d, PDFLib); assert.strictEqual(Buffer.from(b.slice(0, 5)).toString(), '%PDF-'); const doc = await PDFLib.PDFDocument.load(b); assert.ok(doc.getPageCount() >= 8); });
+
+test('giacenza non gestita: usato senza carico risulta utilizzato, finale 0, nessun avviso', () => {
+  const d = { azienda: {}, campi: [], prodotti: [{ id: 's', nome: 'Sovescio', tipo: 'Semente / sovescio', unita: 'kg', giacMode: 'Non gestita (usato senza carico)' }, { id: 't', nome: 'Sovescio2', tipo: 'Semente / sovescio', unita: 'kg' }], acquisti: [], trattamenti: [], semine: [{ prodotto: 'Sovescio', quantita: 30, campi: 'X' }, { prodotto: 'Sovescio2', quantita: 30, campi: 'X' }], operazioni: [] };
+  const b = Q.bilancio(d, d.prodotti[0]); assert.equal(b.finale, 0); assert.equal(b.iniziale, 30); assert.equal(b.utilizzato, 30);
+  const c = Q.checks(d).filter((x) => x.doc === 'Fertilizzanti'); assert.equal(c.length, 1); assert.match(c[0].voce, /Sovescio2/);
+});

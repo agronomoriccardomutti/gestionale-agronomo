@@ -256,6 +256,7 @@
         { k: 'formulato', l: 'Formulazione', t: 'text' },
         { k: 'unita', l: 'Unità', t: 'select', opts: ['l', 'kg', 'g', 'ml'], req: 1 },
         { k: 'giacIniz', l: 'Giacenza iniziale', t: 'number', step: 'any' },
+        { k: 'giacMode', l: 'Gestione giacenza', t: 'select', opts: ['Gestita', 'Non gestita (usato senza carico)'], def: 'Gestita', hint: 'Se scegli «Non gestita», un prodotto usato senza acquisti o giacenza risulta semplicemente utilizzato (finale 0), senza avvisi.' },
         { k: 'doseHaEt', l: 'Dose di etichetta (kg-l/ha)', t: 'number', step: 'any', hint: 'Si propone da sola nei trattamenti (modificabile).' },
         { k: 'doseHlEt', l: 'oppure dose di etichetta (kg-l/hl)', t: 'number', step: 'any', hint: 'Usala se l’etichetta indica la dose per hl: l’app la porta ad ettaro con l’acqua impiegata.' },
         { k: 'carenza', l: 'Carenza (giorni)', t: 'number', step: '1' },
@@ -3344,7 +3345,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v105';
+  const APP_VERSION = 'v106';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

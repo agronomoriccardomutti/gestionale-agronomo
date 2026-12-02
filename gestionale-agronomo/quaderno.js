@@ -39,7 +39,10 @@
     const isF = (p.tipo || 'Fitosanitario') === 'Fitosanitario';
     const usi = isF ? (d.trattamenti || []).filter((t) => t.prodotto === p.nome) : (d.semine || []).filter((s) => s.prodotto === p.nome);
     const utilizzato = r2(usi.reduce((t, x) => t + (+x.quantita || 0), 0));
-    return { acq, acquistato, usi, utilizzato, iniziale: +p.giacIniz || 0, finale: r2((+p.giacIniz || 0) + acquistato - utilizzato) };
+    /* giacenza "non gestita": se l'utilizzo supera il carico, la differenza è considerata giacenza iniziale (consumato, finale 0) */
+    let iniziale = +p.giacIniz || 0; const manca = r2(utilizzato - (iniziale + acquistato));
+    if (/^non/i.test(p.giacMode || '') && manca > 0) iniziale = r2(iniziale + manca);
+    return { acq, acquistato, usi, utilizzato, iniziale, finale: r2(iniziale + acquistato - utilizzato) };
   }
 
   /* voci "da completare" (m) e "da verificare" (v) */

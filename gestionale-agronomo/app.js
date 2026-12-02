@@ -1690,9 +1690,10 @@
     const anno = ui.scAnno, inAnno = (d) => String(d || '').startsWith(anno);
     const sel = (v, opts, fn) => h('select', { onchange: (e) => fn(e.target.value) }, opts.map(([val, l]) => h('option', { value: val, selected: String(val) === String(v) }, l)));
     const vuoto = (v) => v === undefined || v === null || String(v).trim() === '';
+    const REQ_C = ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
     const campo = (k, l, type, extra) => {
-      const inp = h('input', Object.assign({ type, value: c[k] == null ? '' : c[k], class: vuoto(c[k]) ? 'sc-req' : '' }, extra || {}));
-      inp.addEventListener('change', () => { c[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; c.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(c[k])); toast('Salvato'); });
+      const inp = h('input', Object.assign({ type, 'data-k': k, value: c[k] == null ? '' : c[k], class: vuoto(c[k]) && REQ_C.includes(k) ? 'sc-req' : '' }, extra || {}));
+      inp.addEventListener('change', () => { c[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; c.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(c[k]) && REQ_C.includes(k)); toast('Salvato'); });
       return h('label', { class: 'sc-f' }, h('span', {}, l), inp);
     };
     const nota = h('textarea', { rows: '2' }); nota.value = c.note || '';
@@ -1705,8 +1706,22 @@
     const sez = (titolo, lista, ek, preset, render, vuotoTxt) => h('section', { class: 'pr-sec' },
       h('div', { class: 'az-h' }, h('h3', {}, titolo, h('span', { class: 'az-n' }, String(lista.length))), h('div', { class: 'bar' }, btn('+ Aggiungi', () => openForm(ek, null, preset), 'pri'))),
       lista.length ? h('div', {}, lista.map(render)) : h('p', { class: 'note' }, vuotoTxt));
+    /* avvisi dei dati mancanti di questo campo (in cima alla pagina) */
+    const avvisi = h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Controllo dati…'));
+    const riempi = (Q) => {
+      const d = qcData(+anno), ck = Q.checks(d), ids = (cc) => new Set([cc.id, ...rows('qcTrattamenti').filter((t) => t.campo === cc.idc && inAnno(t.data)).map((t) => t.id)]);
+      const di = (cc) => { const s = ids(cc); return ck.filter((x) => x.ref && x.ref.r && s.has(x.ref.r.id)); };
+      const mine = di(c), globali = ck.filter((x) => x.t === 'm' && ['Anagrafica', 'Autocertificazione', 'Magazzino', 'Schede di sicurezza', 'Acquisti'].includes(x.doc));
+      const vai = (x) => { const el = x.ref.e === 'qcCampi' && x.ref.f && document.querySelector('.sc-grid [data-k="' + x.ref.f + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else qcFix(x.ref); };
+      const altri = campi.filter((x) => x.id !== c.id).map((x) => [x, di(x).length]).filter(([, n]) => n);
+      avvisi.replaceChildren(h('div', { class: 'az-h' }, h('h3', {}, mine.length ? '⚠️ Da completare in ' + c.idc : '✅ ' + c.idc + ': dati completi', mine.length ? h('span', { class: 'az-n' }, String(mine.length)) : null)),
+        mine.length ? h('div', { class: 'list' }, mine.map((x) => h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: () => vai(x), onkeydown: (ev) => { if (ev.key === 'Enter') vai(x); } },
+          h('b', {}, x.voce), h('div', { class: 'note' }, x.doc + ' · ' + x.azione)))) : null,
+        (altri.length || globali.length) && h('p', { class: 'note' }, altri.length ? 'Altri campi da completare: ' : '', altri.map(([x, n]) => h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); ui.scCampo = x.id; route(); } }, x.idc + ' (' + n + ') ')), globali.length ? h('a', { href: '#/campagna/qcAzienda' }, ' · Dati azienda, prodotti e acquisti: ' + globali.length + ' da completare ›') : null));
+    };
+    if (window.Quaderno) riempi(window.Quaderno); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => riempi(window.Quaderno); sc.onerror = () => avvisi.replaceChildren(); document.head.append(sc); }
     const i = campi.indexOf(c), vai = (k) => { ui.scCampo = campi[(i + k + campi.length) % campi.length].id; route(); };
-    return h('div', { class: 'pr' },
+    return h('div', { class: 'pr' }, avvisi,
       h('section', { class: 'pr-sec' },
         h('div', { class: 'sc-top' }, h('label', { class: 'sc-f' }, h('span', {}, 'Campagna'), sel(anno, anni.map((a) => [String(a), String(a)]), (v) => { ui.scAnno = v; route(); })),
           h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
@@ -1714,7 +1729,7 @@
       h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
         h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
           campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), campo('racc', 'Data raccolta', 'date'), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
-        h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono vuoti. Si salva da solo quando esci dal campo.')),
+        h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.')),
       sez('Trattamenti fitosanitari ' + anno, tr, 'qcTrattamenti', { campo: c.idc, ha: c.ha, data: anno === T.slice(0, 4) ? T : anno + '-01-01' },
         (t) => riga('qcTrattamenti', t, (t.prodotto || '?') + (t.avversita ? ' – ' + t.avversita : ''), [t.fase, t.doseHa ? t.doseHa + ' /ha' : '', t.quantita ? 'tot. ' + L.num(t.quantita) : ''].filter(Boolean).join(' · '), manca(t)), 'Nessun trattamento in questa campagna.'),
       sez('Operazioni colturali ' + anno, op, 'qcOperazioni', { campi: c.idc }, (o) => riga('qcOperazioni', o, o.operazione || 'Operazione', o.note), 'Nessuna operazione (potatura, trinciatura, raccolta…).'),
@@ -1785,8 +1800,8 @@
   /* ---------- Quaderno di campagna ---------- */
   /* dati del quaderno per la campagna in corso: registri, trattamenti, semine e acquisti dell'anno; la giacenza iniziale del magazzino
      è quella finale delle campagne precedenti; le date di fioritura/raccolta di altri anni non vengono riportate */
-  const qcData = () => {
-    const az = rows('qcAzienda')[0], anno = +((az && az.campagna) || year()), yr = (d) => +String(d || '').slice(0, 4);
+  const qcData = (annoSel) => {
+    const az = rows('qcAzienda')[0], anno = +(annoSel || (az && az.campagna) || year()), yr = (d) => +String(d || '').slice(0, 4);
     const prima = (r) => yr(r.data) && yr(r.data) < anno, dentro = (r) => yr(r.data) === anno || !yr(r.data);
     const acq = rows('qcAcquisti'), tr = rows('qcTrattamenti'), se = rows('qcSemine');
     const prodotti = rows('qcProdotti').map((p) => {
@@ -3345,7 +3360,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v106';
+  const APP_VERSION = 'v108';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

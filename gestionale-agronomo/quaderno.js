@@ -57,6 +57,7 @@
     for (const c of campi) {
       if (!has(c.particelle)) m('Campi', c.idc + ': foglio e particelle', 'Indicare le particelle catastali', { e: 'qcCampi', r: c, f: 'particelle' });
       if (!(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari', { e: 'qcCampi', r: c, f: 'ha' });
+      if (c.tipologia === 'Fruttifero' && !has(c.fascicolo)) m('Campi', c.idc + ': superficie fascicolo aziendale', 'Indicare la superficie da fascicolo', { e: 'qcCampi', r: c, f: 'fascicolo' });
       if (c.tipologia === 'Fruttifero') [['fio1', 'Inizio fioritura'], ['fio2', 'Fine fioritura'], ['racc', 'Data di raccolta']].forEach(([k, l]) => { if (!has(c[k])) m('Fenologia', c.idc + ': ' + l.toLowerCase(), 'Inserire la data per la campagna ' + (d.anno || ''), { e: 'qcCampi', r: c, f: k }); });
       if (has(c.verifica)) v('Campi', c.idc, c.verifica, { e: 'qcCampi', r: c, f: 'verifica' });
       else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) v('Stima asporti', c.idc, 'Asporti unitari N / P2O5 / K2O mancanti', { e: 'qcCampi', r: c, f: 'asN' });

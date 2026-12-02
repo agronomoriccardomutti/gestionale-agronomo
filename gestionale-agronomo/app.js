@@ -1728,6 +1728,8 @@
           h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
           h('div', { class: 'bar' }, btn('◀', () => vai(-1), 'sm'), btn('▶', () => vai(1), 'sm'), btn('✎ Campo', () => openForm('qcCampi', c), 'sm')))),
       h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
+        h('label', { class: 'sc-f' }, h('span', {}, 'Coltura'), (() => { const COL = ['Pesco', 'Albicocco', 'Ciliegio', 'Uva da Tavola', 'Nocciolo', 'Prato', 'Seminativo']; const opts = c.coltura && !COL.includes(c.coltura) ? [c.coltura, ...COL] : COL;
+          return h('select', { onchange: (e) => { c.coltura = e.target.value; c.updated = NOW(); save(); route(); toast('Salvato'); } }, h('option', { value: '' }, '— scegli —'), opts.map((o) => h('option', { value: o, selected: o === c.coltura }, o))); })()),
         h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.allev, onchange: (e) => { c.allev = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
         h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
           ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), campo('racc', 'Data raccolta', 'date')]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
@@ -3362,7 +3364,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v109';
+  const APP_VERSION = 'v110';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

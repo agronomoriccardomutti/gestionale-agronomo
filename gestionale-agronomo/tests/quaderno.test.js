@@ -24,3 +24,9 @@ test('giacenza non gestita: usato senza carico risulta utilizzato, finale 0, nes
   const b = Q.bilancio(d, d.prodotti[0]); assert.equal(b.finale, 0); assert.equal(b.iniziale, 30); assert.equal(b.utilizzato, 30);
   const c = Q.checks(d).filter((x) => x.doc === 'Fertilizzanti'); assert.equal(c.length, 1); assert.match(c[0].voce, /Sovescio2/);
 });
+
+test('campo in allevamento: fioritura e raccolta non richieste', () => {
+  const d = { azienda: {}, campi: [{ id: 'a', idc: 'Nuovo', tipologia: 'Fruttifero', coltura: 'Pesco', particelle: 'X 1/2', ha: 1, fascicolo: 1, allev: true }], prodotti: [], acquisti: [], trattamenti: [], semine: [], operazioni: [] };
+  assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 0);
+  d.campi[0].allev = false; assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 3);
+});

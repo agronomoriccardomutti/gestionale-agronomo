@@ -237,6 +237,7 @@
         { k: 'particelle', l: 'Particelle (es. SSM 21/185, SSM 21/333)', t: 'text' },
         { k: 'ha', l: 'Superficie (ha)', t: 'number', step: 'any' },
         { k: 'fascicolo', l: 'Superficie fascicolo aziendale (ha)', t: 'number', step: 'any' },
+        { k: 'allev', l: 'Ancora in fase di allevamento (fioritura e raccolta non richieste)', t: 'checkbox' },
         { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' },
         { k: 'prodAttesa', l: 'Produzione attesa (q/ha)', t: 'number', step: 'any' },
         { k: 'asN', l: 'Asporto unitario N (kg/q)', t: 'number', step: 'any' }, { k: 'asP', l: 'Asporto unitario P2O5 (kg/q)', t: 'number', step: 'any' }, { k: 'asK', l: 'Asporto unitario K2O (kg/q)', t: 'number', step: 'any' },
@@ -1690,7 +1691,7 @@
     const anno = ui.scAnno, inAnno = (d) => String(d || '').startsWith(anno);
     const sel = (v, opts, fn) => h('select', { onchange: (e) => fn(e.target.value) }, opts.map(([val, l]) => h('option', { value: val, selected: String(val) === String(v) }, l)));
     const vuoto = (v) => v === undefined || v === null || String(v).trim() === '';
-    const REQ_C = ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
+    const REQ_C = c.allev ? ['ha', 'fascicolo'] : ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
     const campo = (k, l, type, extra) => {
       const inp = h('input', Object.assign({ type, 'data-k': k, value: c[k] == null ? '' : c[k], class: vuoto(c[k]) && REQ_C.includes(k) ? 'sc-req' : '' }, extra || {}));
       inp.addEventListener('change', () => { c[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; c.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(c[k]) && REQ_C.includes(k)); toast('Salvato'); });
@@ -1727,8 +1728,9 @@
           h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
           h('div', { class: 'bar' }, btn('◀', () => vai(-1), 'sm'), btn('▶', () => vai(1), 'sm'), btn('✎ Campo', () => openForm('qcCampi', c), 'sm')))),
       h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
+        h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.allev, onchange: (e) => { c.allev = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
         h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
-          campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), campo('racc', 'Data raccolta', 'date'), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
+          ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), campo('racc', 'Data raccolta', 'date')]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
         h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.')),
       sez('Trattamenti fitosanitari ' + anno, tr, 'qcTrattamenti', { campo: c.idc, ha: c.ha, data: anno === T.slice(0, 4) ? T : anno + '-01-01' },
         (t) => riga('qcTrattamenti', t, (t.prodotto || '?') + (t.avversita ? ' – ' + t.avversita : ''), [t.fase, t.doseHa ? t.doseHa + ' /ha' : '', t.quantita ? 'tot. ' + L.num(t.quantita) : ''].filter(Boolean).join(' · '), manca(t)), 'Nessun trattamento in questa campagna.'),
@@ -3360,7 +3362,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v108';
+  const APP_VERSION = 'v109';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

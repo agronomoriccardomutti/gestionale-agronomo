@@ -562,3 +562,11 @@ dialog.side{position:fixed;inset:0 0 0 auto;margin:0;width:min(520px,42vw)!impor
 body.has-side{padding-right:min(520px,42vw)}
 
 .sc-chk{display:flex;align-items:center;gap:.5rem;margin:0 0 .7rem;font-size:.95rem}.sc-chk input{width:1.15rem;height:1.15rem}
+
+/* scheda campo: avvisi compatti */
+.sc-chs{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0}
+.sc-pill{font:inherit;font-size:.9rem;display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .8rem;min-height:2.5rem;border-radius:999px;border:1px solid #cfd8d2;background:#fff;color:inherit;cursor:pointer;text-decoration:none;text-align:left}
+.sc-pill b{background:#e6efe9;border-radius:999px;padding:0 .45rem;font-size:.8rem}
+.sc-pill.warn{background:#fff4d6;border-color:#e3c36b}
+.sc-pill.link{color:#2a6b45;font-weight:600;border-style:dashed}
+.sc-alt{margin-top:.5rem;border-top:1px solid #e3eae5;padding-top:.5rem}

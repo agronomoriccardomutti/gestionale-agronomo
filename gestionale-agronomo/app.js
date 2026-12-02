@@ -1715,10 +1715,11 @@
       const mine = di(c), globali = ck.filter((x) => x.t === 'm' && ['Anagrafica', 'Autocertificazione', 'Magazzino', 'Schede di sicurezza', 'Acquisti'].includes(x.doc));
       const vai = (x) => { const el = x.ref.e === 'qcCampi' && x.ref.f && document.querySelector('.sc-grid [data-k="' + x.ref.f + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else qcFix(x.ref); };
       const altri = campi.filter((x) => x.id !== c.id).map((x) => [x, di(x).length]).filter(([, n]) => n);
+      const corto = (x) => String(x.voce).replace(new RegExp('^' + c.idc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*'), '').replace(/^./, (m) => m.toUpperCase());
       avvisi.replaceChildren(h('div', { class: 'az-h' }, h('h3', {}, mine.length ? '⚠️ Da completare in ' + c.idc : '✅ ' + c.idc + ': dati completi', mine.length ? h('span', { class: 'az-n' }, String(mine.length)) : null)),
-        mine.length ? h('div', { class: 'list' }, mine.map((x) => h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: () => vai(x), onkeydown: (ev) => { if (ev.key === 'Enter') vai(x); } },
-          h('b', {}, x.voce), h('div', { class: 'note' }, x.doc + ' · ' + x.azione)))) : null,
-        (altri.length || globali.length) && h('p', { class: 'note' }, altri.length ? 'Altri campi da completare: ' : '', altri.map(([x, n]) => h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); ui.scCampo = x.id; route(); } }, x.idc + ' (' + n + ') ')), globali.length ? h('a', { href: '#/campagna/qcAzienda' }, ' · Dati azienda, prodotti e acquisti: ' + globali.length + ' da completare ›') : null));
+        mine.length ? h('div', { class: 'sc-chs' }, mine.map((x) => h('button', { type: 'button', class: 'sc-pill warn', title: x.azione, onclick: () => vai(x) }, corto(x) + ' ›'))) : null,
+        altri.length ? h('div', { class: 'sc-alt' }, h('span', { class: 'note' }, 'Altri campi da completare'), h('div', { class: 'sc-chs' }, altri.map(([x, n]) => h('button', { type: 'button', class: 'sc-pill', onclick: () => { ui.scCampo = x.id; route(); } }, x.idc, h('b', {}, String(n)))))) : null,
+        globali.length ? h('div', { class: 'bar' }, h('a', { class: 'sc-pill link', href: '#/campagna/qcAzienda' }, 'Dati azienda, prodotti e acquisti: ' + globali.length + ' da completare ›')) : null);
     };
     if (window.Quaderno) riempi(window.Quaderno); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => riempi(window.Quaderno); sc.onerror = () => avvisi.replaceChildren(); document.head.append(sc); }
     const i = campi.indexOf(c), vai = (k) => { ui.scCampo = campi[(i + k + campi.length) % campi.length].id; route(); };
@@ -3364,7 +3365,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v110';
+  const APP_VERSION = 'v111';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

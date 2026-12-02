@@ -834,6 +834,18 @@
   ];
 
   /* ---------- Stato e persistenza ---------- */
+  /* Il database cloud vuole id in formato UUID: gli id fissi del quaderno ("qc-campo-01") vengono convertiti
+     in UUID stabili (stesso codice -> stesso UUID su ogni dispositivo, così non nascono duplicati). */
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function toUuid(s) {
+    s = String(s); if (UUID_RE.test(s)) return s;
+    let a = 1779033703, b = 3144134277, c = 1013904242, d = 2773480762; const t = 'gestionale-agronomo:' + s;
+    for (let i = 0; i < t.length; i++) { const k = t.charCodeAt(i); a = b ^ Math.imul(a ^ k, 597399067); b = c ^ Math.imul(b ^ k, 2869860233); c = d ^ Math.imul(c ^ k, 951274213); d = a ^ Math.imul(d ^ k, 2716044179); }
+    a = Math.imul(c ^ (a >>> 18), 597399067); b = Math.imul(d ^ (b >>> 22), 2869860233); c = Math.imul(a ^ (c >>> 17), 951274213); d = Math.imul(b ^ (d >>> 19), 2716044179);
+    const hx = [a ^ b ^ c ^ d, b ^ a, c ^ a, d ^ a].map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+    return hx.slice(0, 8) + '-' + hx.slice(8, 12) + '-5' + hx.slice(13, 16) + '-' + '89ab'[parseInt(hx[16], 16) & 3] + hx.slice(17, 20) + '-' + hx.slice(20, 32);
+  }
+  let idMigrati = false;
   function normalize(o) {
     o = o && typeof o === 'object' ? o : {};
     o.version = 1;
@@ -845,7 +857,7 @@
     const now = new Date().toISOString();
     for (const k of Object.keys(ENT)) {
       o.data[k] = Array.isArray(o.data[k]) ? o.data[k] : [];
-      for (const r of o.data[k]) if (!r.updated) r.updated = now;
+      for (const r of o.data[k]) { if (!r.updated) r.updated = now; if (/^qc-/.test(String(r.id || ''))) { r.id = toUuid(r.id); r.updated = now; idMigrati = true; } }
     }
     // spese e ricorrenti ora si sincronizzano: una tantum le segno come "da inviare" (altrimenti restano fuori dal primo invio)
     if (!o.meta.spSync) { o.meta.spSync = 1; for (const k of ['movimenti', 'ricorrenti']) for (const r of o.data[k]) r.updated = now; }
@@ -1652,7 +1664,7 @@
         if (rows('qcCampi').length && !confirm('Il quaderno contiene già dei dati: l\'importazione sovrascrive i record con lo stesso codice (le tue modifiche a quei record andranno perse). Continuo?')) return;
         const now = new Date().toISOString(); let n = 0;
         for (const ek of QC_KEYS) for (const it of (j[ek] || [])) {
-          const rec = Object.assign({}, it, { updated: now }), i = rows(ek).findIndex((x) => x.id === rec.id);
+          const rec = Object.assign({}, it, { updated: now, id: toUuid(it.id) }), i = rows(ek).findIndex((x) => x.id === rec.id);
           if (i >= 0) rows(ek)[i] = rec; else rows(ek).push(rec); n++;
         }
         save(); route(); toast(n + ' record importati nel quaderno');
@@ -3130,7 +3142,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v96';
+  const APP_VERSION = 'v97';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');
@@ -3277,6 +3289,7 @@
     }
   }
   document.getElementById('dlg').addEventListener('close', () => document.getElementById('dlg').classList.remove('wide'));
+  if (idMigrati) persist();
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
   route();
   startSync();

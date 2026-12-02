@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -734,6 +734,39 @@
       dlg: { name: () => 'articolo in dispensa', focus: 'nome', rows: [['luogo', 'quantita'], ['scadenza', 'categoria']] },
       title: (r) => r.nome || 'Articolo', cols: ['luogo', 'quantita', 'scadenza'],
     },
+    mezzi: {
+      label: '🔧 Mezzi', one: 'mezzo', order: { k: 'nome', dir: 1 },
+      fields: [
+        { k: 'nome', l: 'Nome del mezzo', t: 'text', req: 1 },
+        { k: 'tipo', l: 'Tipo', t: 'select', opts: ['Auto', 'Moto', 'Trattore', 'Macchina agricola', 'Bici', 'Altro'], def: 'Auto', req: 1 },
+        { k: 'marca', l: 'Marca e modello', t: 'text' },
+        { k: 'targa', l: 'Targa / telaio', t: 'text' },
+        { k: 'anno', l: 'Anno', t: 'number', step: '1' },
+        { k: 'misura', l: 'Si misura in', t: 'select', opts: ['km', 'ore'], def: 'km', req: 1 },
+        { k: 'attuale', l: 'Km / ore attuali', t: 'number', step: '1' },
+        { k: 'revisione', l: 'Scadenza revisione', t: 'date' },
+        { k: 'assicurazione', l: 'Scadenza assicurazione', t: 'date' },
+        { k: 'bollo', l: 'Scadenza bollo', t: 'date' },
+        { k: 'note', l: 'Note', t: 'textarea' }],
+      dlg: { name: () => 'mezzo', focus: 'nome', rows: [['tipo', 'misura'], ['marca', 'targa'], ['anno', 'attuale'], ['revisione', 'assicurazione']] },
+      title: (r) => r.nome || 'Mezzo', cols: ['tipo', 'attuale', 'revisione'],
+    },
+    interventi: {
+      label: '🧰 Registro interventi', one: 'intervento', order: { k: 'data', dir: -1 },
+      fields: [
+        { k: 'data', l: 'Data', t: 'date', def: 'today', req: 1 },
+        { k: 'mezzo', l: 'Mezzo', t: 'ref', to: 'mezzi', req: 1 },
+        { k: 'tipo', l: 'Intervento', t: 'select', opts: ['Tagliando', 'Cambio olio', 'Filtri', 'Gomme', 'Freni', 'Catena / trasmissione', 'Batteria', 'Revisione', 'Riparazione', 'Ingrassaggio', 'Controllo', 'Lavaggio', 'Altro'], def: 'Tagliando', req: 1 },
+        { k: 'descrizione', l: 'Cosa è stato fatto', t: 'text' },
+        { k: 'valore', l: 'Km / ore al momento', t: 'number', step: '1' },
+        { k: 'costo', l: 'Costo (€)', t: 'number', step: '0.01', fmt: 'eur' },
+        { k: 'officina', l: 'Officina / chi l’ha fatto', t: 'text' },
+        { k: 'prossimaData', l: 'Prossimo entro il', t: 'date' },
+        { k: 'prossimoValore', l: 'Prossimo a km / ore', t: 'number', step: '1' },
+        { k: 'note', l: 'Note', t: 'textarea' }],
+      dlg: { name: () => 'intervento', focus: 'tipo', rows: [['data', 'mezzo'], ['tipo', 'costo'], ['valore', 'officina'], ['prossimaData', 'prossimoValore']] },
+      title: (r) => (r.tipo || 'Intervento') + ((rows('mezzi').find((m) => m.id === r.mezzo) || {}).nome ? ' – ' + rows('mezzi').find((m) => m.id === r.mezzo).nome : ''), cols: ['data', 'mezzo', 'costo'],
+    },
     calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
       label: 'Verifiche', one: 'verifica', order: { k: 'data', dir: -1 },
@@ -790,7 +823,7 @@
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
     { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
-    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
+    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'mezzi', 'interventi', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
     { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
@@ -1484,6 +1517,54 @@
       h('p', { class: 'note' }, 'Con − porti la quantità a zero: l’articolo esce dalla dispensa e puoi metterlo in lista della spesa.'));
   }
 
+  /* ---------- Mezzi: scadenze e registro della manutenzione ---------- */
+  const MZ_ICO = { Auto: '🚗', Moto: '🏍️', Trattore: '🚜', 'Macchina agricola': '⚙️', Bici: '🚲', Altro: '🔧' };
+  function viewMezzi() {
+    const T = L.today(), mezzi = rows('mezzi').slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || '')), int = rows('interventi');
+    const giorni = (d) => (d ? Math.round((new Date(d + 'T12:00:00') - new Date(T + 'T12:00:00')) / 864e5) : null);
+    const attuale = (m) => Math.max(+m.attuale || 0, ...int.filter((i) => i.mezzo === m.id).map((i) => +i.valore || 0));
+    /* scadenze di un mezzo: documenti + ultimo intervento per tipo che indica "prossimo entro/a" */
+    const scad = (m) => {
+      const out = [], cur = attuale(m), u = m.misura === 'ore' ? ' h' : ' km';
+      [['Revisione', m.revisione], ['Assicurazione', m.assicurazione], ['Bollo', m.bollo]].forEach(([l, d]) => { if (d) out.push({ l, g: giorni(d), d }); });
+      const ultimi = {}; int.filter((i) => i.mezzo === m.id).sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach((i) => { ultimi[i.tipo] = i; });
+      Object.values(ultimi).forEach((i) => {
+        if (i.prossimaData) out.push({ l: 'Prossimo ' + i.tipo.toLowerCase(), g: giorni(i.prossimaData), d: i.prossimaData });
+        if (i.prossimoValore) { const r = +i.prossimoValore - cur; out.push({ l: 'Prossimo ' + i.tipo.toLowerCase(), g: null, v: r, txt: r <= 0 ? 'scaduto da ' + -r + u : 'tra ' + r + u }); }
+      });
+      return out;
+    };
+    const cls = (x) => (x.g != null ? (x.g < 0 ? 'dp-r' : x.g <= 30 ? 'dp-g' : 'dp-v') : x.v <= 0 ? 'dp-r' : x.v <= (x.v < 1000 ? 100 : 500) ? 'dp-g' : 'dp-v');
+    const txt = (x) => x.txt || (x.g < 0 ? 'scaduto da ' + -x.g + ' g' : x.g === 0 ? 'oggi' : x.g <= 60 ? 'tra ' + x.g + ' g' : L.fmtDate(x.d));
+    const tutte = mezzi.flatMap((m) => scad(m));
+    const urg = tutte.filter((x) => cls(x) !== 'dp-v').length;
+    const anno = T.slice(0, 4), spesa = int.filter((i) => (i.data || '').startsWith(anno)).reduce((t, i) => t + (+i.costo || 0), 0);
+    const aggiorna = (m) => { const v = prompt('Km / ore attuali di “' + m.nome + '”', attuale(m) || ''); if (v == null || v === '' || isNaN(+v)) return; m.attuale = +v; m.updated = NOW(); save(); route(); };
+    const carica = () => {
+      const tipo = (n) => (/trattore/i.test(n) ? 'Trattore' : /africa|moto/i.test(n) ? 'Moto' : /bici/i.test(n) ? 'Bici' : 'Auto');
+      SP_VEI.forEach((n) => { if (!mezzi.some((m) => m.nome === n)) rows('mezzi').push({ id: uid(), nome: n, tipo: tipo(n), misura: tipo(n) === 'Trattore' ? 'ore' : 'km', updated: NOW() }); });
+      save(); route();
+    };
+    const scheda = (m) => {
+      const aperto = ui.mzOpen === m.id, mine = int.filter((i) => i.mezzo === m.id).sort((a, b) => (b.data || '').localeCompare(a.data || '')), sc = scad(m);
+      const unit = m.misura === 'ore' ? ' h' : ' km', cur = attuale(m);
+      return h('section', { class: 'pr-sec mz' },
+        h('div', { class: 'az-h' }, h('h3', {}, (MZ_ICO[m.tipo] || '🔧') + ' ' + m.nome, m.targa && h('span', { class: 'az-n' }, m.targa)),
+          h('div', { class: 'bar' }, btn('✎', () => openForm('mezzi', m), 'sm'))),
+        h('p', { class: 'note' }, [m.marca, m.anno, cur ? cur.toLocaleString('it-IT') + unit : 'km/ore non indicati'].filter(Boolean).join(' · ')),
+        sc.length ? h('div', { class: 'mz-sc' }, sc.sort((a, b) => (a.g != null ? a.g : a.v) - (b.g != null ? b.g : b.v)).map((x) => h('span', { class: 'dp-b ' + cls(x) }, x.l + ': ' + txt(x)))) : h('p', { class: 'note' }, 'Nessuna scadenza impostata: aggiungi revisione, assicurazione, bollo o un “prossimo intervento”.'),
+        h('div', { class: 'bar az-act' }, btn('+ Intervento', () => openForm('interventi', null, { mezzo: m.id, valore: cur || undefined }), 'pri'), btn('📏 Aggiorna ' + (m.misura === 'ore' ? 'ore' : 'km'), () => aggiorna(m), ''),
+          btn(aperto ? 'Nascondi storico' : 'Storico (' + mine.length + ')', () => { ui.mzOpen = aperto ? '' : m.id; route(); }, '')),
+        aperto && (mine.length ? h('div', {}, mine.map((i) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('interventi', i) },
+          h('span', { class: 'date' }, L.fmtDate(i.data)), h('span', { class: 't' }, i.tipo + (i.descrizione ? ' – ' + i.descrizione : ''), h('div', { class: 'note' }, [i.valore ? Number(i.valore).toLocaleString('it-IT') + unit : '', i.officina].filter(Boolean).join(' · '))), i.costo ? h('b', {}, L.eur(+i.costo)) : null)),
+          h('p', { class: 'note' }, 'Totale speso: ' + L.eur(mine.reduce((t, i) => t + (+i.costo || 0), 0)))) : h('p', { class: 'note' }, 'Ancora nessun intervento registrato.')));
+    };
+    return h('div', { class: 'pr' },
+      h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('b', {}, String(mezzi.length)), h('span', {}, 'Mezzi')), h('div', { class: 'tile' + (urg ? ' dp-alert' : '') }, h('b', {}, String(urg)), h('span', {}, 'Scadenze vicine')), h('div', { class: 'tile' }, h('b', {}, L.eur(spesa)), h('span', {}, 'Manutenzione ' + anno))),
+      h('div', { class: 'bar az-act' }, btn('+ Mezzo', () => openForm('mezzi', null), 'pri'), !mezzi.length && btn('Precarica i miei mezzi', carica, '')),
+      mezzi.length ? mezzi.map(scheda) : h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Nessun mezzo. Aggiungi auto, moto, trattori, macchine e bici: per ognuno puoi registrare scadenze (revisione, assicurazione, bollo) e interventi con km/ore e costi.')));
+  }
+
   function viewSpesaGlic() {
     const lista = rows('spesaArt'), has = (n) => lista.some((x) => (x.nome || '').toLowerCase() === n.toLowerCase());
     const add = (nome, cat) => { if (has(nome)) return toast(nome + ' è già in lista'); rows('spesaArt').push({ id: uid(), nome, categoria: cat, preso: false, updated: NOW() }); save(); route(); };
@@ -1596,7 +1677,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -3043,7 +3124,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v94';
+  const APP_VERSION = 'v95';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

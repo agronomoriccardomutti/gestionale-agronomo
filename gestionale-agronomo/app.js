@@ -118,6 +118,19 @@
   const SP_CAT = ['Spesa alimentare','Carburante','Manutenzione veicoli','Assicurazione/Bollo','Casa/Utenze','Telefono/Internet','Farmacia','Salute','Abbigliamento','Bar','Ristoranti/Svago','Regali','Libri/Cultura','Amazon','Figlie','Abbonamenti','Rate/Finanziamenti','Tasse/Imposte','Altro'];
   const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti']);
   const SP_VEI = ['Nissan', 'Jeep Compass', 'Africa Twin', 'Trattore Landini'];
+  /* Elenchi a tendina del registro trattamenti (avversità e fasi fenologiche, scala BBCH). Voci già usate nei tuoi trattamenti si aggiungono da sole. */
+  const AVVERSITA = [ /* nomi dei Disciplinari di produzione integrata Piemonte 2026 (schede di difesa) */
+    ['Pesco', ['Bolla del pesco', 'Corineo', 'Mal bianco', 'Cancri rameali', 'Monilia', 'Nerume', 'Cancro batterico delle drupacee', 'Afide verde', 'Afide sigaraio', 'Afide farinoso', 'Cocciniglia di San José', 'Cocciniglia bianca', 'Cocciniglia cotonosa', 'Tripidi', 'Anarsia', 'Cidia (Cydia molesta)', 'Litocollete', 'Eulia', 'Miridi', 'Orgia', 'Nottue', 'Cicaline', 'Cimice asiatica', 'Ragnetto rosso', 'Eriofide', 'Mosca della frutta', 'Popillia japonica', 'Forficule', 'Nematodi galligeni']],
+    ['Albicocco', ['Monilia', 'Corineo', 'Mal bianco', 'Nerume', 'Apiognomonia', 'Batteriosi', 'Anarsia', 'Cocciniglia di San José', 'Tignola dei fruttiferi', 'Falena brumale', 'Tortrice delle gemme', 'Cidia (Cydia molesta)', 'Cocciniglia cotonosa', 'Cocciniglia del corniolo', 'Eulia', 'Afide farinoso', 'Nottue', 'Forficula', 'Drosophila suzukii', 'Acari', 'Cimice asiatica', 'Popillia japonica', 'Nematodi']],
+    ['Nocciolo', ['Gleosporiosi', 'Mal dello stacco e malattie del legno', 'Oidio', 'Nuovo oidio', 'Necrosi grigia', 'Moniliosi', 'Cancro batterico (moria)', 'Necrosi batterica', 'Acaro delle gemme (eriofide)', 'Acari', 'Cocciniglia', 'Balanino', 'Agrilo', 'Cimici', 'Cimice asiatica', 'Ifantria americana', 'Popillia japonica']],
+    ['Vite da vino', ['Peronospora', 'Oidio', 'Muffa grigia (botrite)', 'Marciume nero', 'Escoriosi', 'Mal dell’esca e malattie del legno', 'Tignoletta dell’uva', 'Tignola dell’uva', 'Eulia', 'Cicalina verde', 'Cicadella della flavescenza dorata', 'Cocciniglie', 'Drosophila suzukii', 'Nottue', 'Apate o bostrico', 'Tripide', 'Popillia japonica', 'Acariosi', 'Ragnetto giallo', 'Ragnetto rosso', 'Nematodi']],
+    ['Diserbo', ['Infestanti graminacee e dicotiledoni', 'Infestanti dicotiledoni', 'Infestanti graminacee']],
+    ['Altro', ['Carenza nutrizionale (trattamento fogliare)', 'Altro (specificare nelle note)']]];
+  const FASI = [
+    ['Fruttiferi (pesco, albicocco)', ['Riposo vegetativo - BBCH 00', 'Rigonfiamento gemme - BBCH 01-03', 'Gemme in schiusura - BBCH 07-09', 'Bottoni rosa - BBCH 55-57', 'Inizio fioritura - BBCH 60-61', 'Piena fioritura - BBCH 65', 'Caduta petali - BBCH 67-69', 'Allegagione - BBCH 71-72', 'Accrescimento frutto - BBCH 71-79', 'Indurimento nocciolo - BBCH 75-77', 'Invaiatura - BBCH 81-83', 'Maturazione - BBCH 85-89', 'Raccolta - BBCH 87-89', 'Post-raccolta - BBCH 91-92', 'Caduta foglie - BBCH 93-95']],
+    ['Nocciolo', ['Riposo vegetativo - BBCH 00', 'Fioritura maschile (amenti) - BBCH 61-65', 'Fioritura femminile - BBCH 61-65', 'Sviluppo frutti - BBCH 71-79', 'Maturazione - BBCH 85-89', 'Caduta foglie - BBCH 93-95']],
+    ['Vite', ['Germogliamento - BBCH 05-09', 'Foglie distese - BBCH 11-19', 'Grappoli visibili - BBCH 53', 'Fioritura - BBCH 61-69', 'Allegagione - BBCH 71', 'Chiusura grappolo - BBCH 77', 'Invaiatura - BBCH 81-83', 'Maturazione - BBCH 89']],
+    ['Altro', ['Non applicabile']]];
   const ENT = {
     parcelle: {
       label: 'Parcelle', one: 'parcella', order: { k: 'nome', dir: 1 },
@@ -229,6 +242,8 @@
         { k: 'formulato', l: 'Formulazione', t: 'text' },
         { k: 'unita', l: 'Unità', t: 'select', opts: ['l', 'kg', 'g', 'ml'], req: 1 },
         { k: 'giacIniz', l: 'Giacenza iniziale', t: 'number', step: 'any' },
+        { k: 'doseHaEt', l: 'Dose di etichetta (kg-l/ha)', t: 'number', step: 'any', hint: 'Si propone da sola nei trattamenti (modificabile).' },
+        { k: 'doseHlEt', l: 'oppure dose di etichetta (kg-l/hl)', t: 'number', step: 'any', hint: 'Usala se l’etichetta indica la dose per hl: l’app la porta ad ettaro con l’acqua impiegata.' },
         { k: 'carenza', l: 'Carenza (giorni)', t: 'number', step: '1' },
         { k: 'note', l: 'Note', t: 'textarea' }],
       title: (r) => r.nome, cols: ['tipo', 'sostanza', 'registrazione'],
@@ -248,11 +263,18 @@
       fields: [
         { k: 'data', l: 'Data', t: 'date', req: 1, def: 'today' },
         { k: 'campo', l: 'ID campo', t: 'text', req: 1, listFn: () => rows('qcCampi').map((x) => x.idc) },
+        { k: 'ha', l: 'Superficie trattata (ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'prodotto', l: 'Prodotto', t: 'text', req: 1, listFn: () => rows('qcProdotti').filter((x) => (x.tipo || 'Fitosanitario') === 'Fitosanitario').map((x) => x.nome) },
-        { k: 'avversita', l: 'Avversità / patogeno', t: 'text' }, { k: 'fase', l: 'Fase fenologica', t: 'text' },
-        { k: 'doseHa', l: 'Dose (kg-l/ha)', t: 'number', step: 'any' }, { k: 'doseHl', l: 'Dose (kg-l/hl)', t: 'number', step: 'any' },
-        { k: 'volume', l: 'Volume miscela (hl)', t: 'number', step: 'any' }, { k: 'quantita', l: 'Quantità totale (kg-l)', t: 'number', step: 'any' },
+        { k: 'avversita', l: 'Avversità / patogeno', t: 'select', groupsFn: () => AVVERSITA },
+        { k: 'fase', l: 'Fase fenologica', t: 'select', groupsFn: () => FASI },
+        { k: 'hlHa', l: 'Acqua impiegata (hl/ha)', t: 'number', step: 'any', hint: ' ' },
+        { k: 'doseHa', l: 'Dose (kg-l/ha)', t: 'number', step: 'any', hint: ' ' },
+        { k: 'doseHl', l: 'Dose (kg-l/hl) – calcolata', t: 'number', step: 'any' },
+        { k: 'volume', l: 'Volume miscela (hl) – calcolato', t: 'number', step: 'any' },
+        { k: 'quantita', l: 'Quantità totale (kg-l) – calcolata', t: 'number', step: 'any' },
         { k: 'carenza', l: 'Carenza (giorni)', t: 'number', step: '1' }, { k: 'note', l: 'Note', t: 'textarea' }],
+      dlg: { name: () => 'trattamento', focus: 'prodotto', rows: [['data', 'campo'], ['ha', 'hlHa'], ['doseHa', 'doseHl'], ['volume', 'quantita']] },
+      live: (I, ev, rec) => trattLive(I, ev, rec),
       title: (r) => (r.prodotto || 'Trattamento') + ' – ' + (r.campo || ''), cols: ['data', 'avversita', 'quantita'],
       extra: (r) => (+r.carenza > 0 && r.data ? ['Raccolta consentita dal ' + L.fmtDate(L.addDays(r.data, +r.carenza))] : []),
     },
@@ -933,6 +955,40 @@
   }
 
   /* ---------- Form ---------- */
+  /* Calcoli del trattamento (come nel registro ufficiale): volume = acqua/ha x superficie; quantità = dose/ha x superficie; dose/hl = dose/ha ÷ acqua/ha */
+  function trattLive(I, ev, rec) {
+    const num = (k) => (I[k].value === '' || isNaN(+I[k].value) ? null : +I[k].value);
+    const set = (k, v, d) => { const f = Math.pow(10, d || 2); I[k].value = v == null || !isFinite(v) ? '' : String(Math.round(v * f) / f); };
+    const hint = (k, t) => { const sm = I[k].closest('.fld') && I[k].closest('.fld').querySelector('small'); if (sm) sm.textContent = t || ''; };
+    const nome = ev && ev.target && ev.target.name, prod = rows('qcProdotti').find((p) => p.nome === I.prodotto.value.trim()), campo = rows('qcCampi').find((c) => c.idc === I.campo.value.trim());
+    ['doseHl', 'volume', 'quantita'].forEach((k) => { I[k].readOnly = true; I[k].classList.add('calc'); });
+    if (nome === 'ha' || nome === 'doseHa' || nome === 'hlHa' || nome === 'carenza') I[nome].dataset.toccato = '1';
+    if (!ev) { /* apertura: record già esistenti -> ricavo acqua/ha e superficie dai valori salvati */
+      if (num('hlHa') == null && num('doseHa') && num('doseHl')) set('hlHa', num('doseHa') / num('doseHl'));
+      if (num('ha') == null && num('volume') && num('hlHa')) set('ha', num('volume') / num('hlHa'), 3);
+      if (num('ha') == null && campo && !I.doseHa.value) set('ha', campo.ha);
+      if (num('hlHa') == null) { const u = rows('qcTrattamenti').filter((t) => +t.hlHa > 0).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0]; set('hlHa', u ? u.hlHa : 10); }
+      ['ha', 'hlHa', 'doseHa', 'carenza'].forEach((k) => { if (I[k].value !== '') I[k].dataset.toccato = '1'; });
+      if (rec && rec.updated) { /* record esistente: non ricalcolo nulla finché non modifichi qualcosa */
+        const c0 = campo; hint('ha', c0 ? 'Campo ' + c0.idc + ': ' + c0.ha + ' ha' : ''); return;
+      }
+    }
+    if (nome === 'campo' && campo && !I.ha.dataset.toccato) set('ha', campo.ha);
+    /* dose proposta: etichetta (ad ettaro, oppure per hl x acqua/ha), altrimenti l'ultima usata */
+    if ((nome === 'prodotto' || nome === 'hlHa' || !ev) && prod && !I.doseHa.dataset.toccato) {
+      const hl = num('hlHa'), ult = rows('qcTrattamenti').filter((t) => t.prodotto === prod.nome && +t.doseHa > 0).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0];
+      if (+prod.doseHaEt > 0) { set('doseHa', +prod.doseHaEt); hint('doseHa', 'Da etichetta: ' + prod.doseHaEt + ' kg-l/ha'); }
+      else if (+prod.doseHlEt > 0 && hl) { set('doseHa', +prod.doseHlEt * hl); hint('doseHa', 'Da etichetta: ' + prod.doseHlEt + ' kg-l/hl × ' + hl + ' hl/ha'); }
+      else if (ult) { set('doseHa', +ult.doseHa); hint('doseHa', 'Ultima dose usata con questo prodotto (indica la dose di etichetta nel prodotto)'); }
+    }
+    if (nome === 'prodotto' && prod && +prod.carenza > 0 && !I.carenza.dataset.toccato) set('carenza', +prod.carenza);
+    const ha = num('ha'), hl = num('hlHa'), dose = num('doseHa');
+    hint('ha', campo ? 'Campo ' + campo.idc + ': ' + campo.ha + ' ha' : '');
+    hint('hlHa', hl ? 'Volume miscela = ' + hl + ' hl × superficie' : '');
+    if (dose != null && hl) set('doseHl', dose / hl); else if (dose == null || !hl) { if (ev) set('doseHl', null); }
+    if (ha != null && hl != null) set('volume', ha * hl); else if (ev) set('volume', null);
+    if (ha != null && dose != null) set('quantita', dose * ha); else if (ev) set('quantita', null);
+  }
   function openForm(ek, rec, preset) {
     const ent = ENT[ek]; const isNew = !rec;
     const r = rec ? Object.assign({}, rec) : Object.assign({ id: uid() }, preset);
@@ -947,6 +1003,12 @@
       let el;
       const val = r[f.k];
       if (f.t === 'textarea') { el = h('textarea', { name: f.k }); el.value = val || ''; }
+      else if (f.t === 'select' && f.groupsFn) {
+        const gs = f.groupsFn(), known = new Set(gs.flatMap((g) => g[1])), usati = [...new Set(rows(ek).map((x) => String(x[f.k] || '').trim()).filter(Boolean))].filter((u) => !known.has(u));
+        if (val && !known.has(val) && !usati.includes(val)) usati.push(val);
+        el = h('select', { name: f.k }, h('option', { value: '' }, '—'), usati.length > 0 && h('optgroup', { label: 'Già usati' }, usati.map((o) => h('option', { value: o }, o))), gs.map(([g, items]) => h('optgroup', { label: g }, items.map((o) => h('option', { value: o }, o)))));
+        el.value = val != null ? val : '';
+      }
       else if (f.t === 'select') {
         el = h('select', { name: f.k }, !f.req && h('option', { value: '' }, '—'), f.opts.map((o) => h('option', { value: o }, o)));
         el.value = val != null ? val : (f.req ? f.opts[0] : '');
@@ -993,6 +1055,7 @@
       const fl = h('div', { class: 'fld' + (f.t === 'checkbox' ? ' chk' : '') }, f.t === 'checkbox' ? null : h('label', { for: 'f-' + f.k }, f.l + (f.req ? ' *' : '')), (el.id = 'f-' + f.k, ctl), f.hint ? h('small', {}, f.hint) : null);
       wrap[f.k] = fl; form.append(fl);
     }
+    if (ent.live) { const run = (e) => ent.live(inputs, e, r); form.addEventListener('input', run); form.addEventListener('change', run); setTimeout(() => ent.live(inputs, null, r), 0); }
     if (D && D.rows) for (const pair of D.rows) { const ws = pair.map((k) => wrap[k]).filter(Boolean); if (ws.length === 2) { const row = h('div', { class: 'fld-row' }); ws[0].before(row); row.append(...ws); } }
     if (D && D.sections) for (const k of Object.keys(D.sections)) { const w = wrap[k]; if (!w) continue; const t = w.parentElement && w.parentElement.classList.contains('fld-row') ? w.parentElement : w; t.before(h('h4', { class: 'dlg-sec' }, D.sections[k])); }
     dlg.classList.toggle('wide', !!(D && D.wide));
@@ -3142,7 +3205,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v97';
+  const APP_VERSION = 'v98';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

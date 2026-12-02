@@ -1669,8 +1669,8 @@
   /* Scheda campo: tutti i dati di un campo per la campagna scelta, da inserire in un'unica pagina */
   function viewSchedaCampo() {
     const campi = rows('qcCampi').slice().sort((a, b) => String(a.idc).localeCompare(String(b.idc), 'it', { numeric: true }));
-    const T = L.today(), anni = [...new Set([+T.slice(0, 4), ...rows('qcTrattamenti').map((t) => +String(t.data || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
-    if (!ui.scAnno) ui.scAnno = String(anni[0]);
+    const T = L.today(), anni = [...new Set([+T.slice(0, 4), +T.slice(0, 4) + 1, ...rows('qcTrattamenti').map((t) => +String(t.data || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+    if (!ui.scAnno) ui.scAnno = String((rows('qcAzienda')[0] || {}).campagna || anni[0]);
     const c = campi.find((x) => x.id === ui.scCampo) || campi[0];
     if (!campi.length) return h('div', { class: 'pr' }, h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Prima inserisci i campi (scheda “Campi”).'), h('div', { class: 'bar az-act' }, btn('+ Campo', () => openForm('qcCampi', null), 'pri'))));
     ui.scCampo = c.id;
@@ -1785,12 +1785,40 @@
     return { azienda: az, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
-  const qcNuovaCampagna = () => {
+  const qcCambiaAnno = () => {
     const az = rows('qcAzienda')[0]; if (!az) return toast('Compila prima i dati azienda');
-    const n = (+az.campagna || +year()) + 1;
-    if (!confirm('Passo il quaderno alla campagna ' + n + '? I registri ripartono vuoti (trattamenti, acquisti, semine, operazioni), la giacenza iniziale del magazzino diventa quella finale del ' + (n - 1) + ' e le date di fioritura/raccolta vanno reinserite. I dati ' + (n - 1) + ' restano salvati: puoi tornare indietro cambiando l\'anno in "Dati azienda".')) return;
-    az.campagna = n; az.updated = NOW(); save(); route(); toast('Campagna ' + n + ' avviata');
+    const cur = +az.campagna || +year(), yy = (d) => +String(d || '').slice(0, 4);
+    const anni = [...new Set([cur - 1, cur, cur + 1, +year(), +year() + 1, ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a > 2000))].sort((a, b) => b - a);
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    const sel = h('select', {}, anni.map((a) => h('option', { value: a, selected: a === cur }, String(a) + (a === cur ? ' (in corso)' : ''))));
+    dlg.append(h('h3', {}, '📅 Cambia anno del quaderno'), h('p', { class: 'note' }, 'Il quaderno, i registri e i controlli mostrano solo la campagna scelta. I dati degli altri anni restano salvati. La giacenza iniziale del magazzino è quella finale degli anni precedenti; fioritura e raccolta vanno reinserite per ogni anno.'),
+      h('label', { class: 'sc-f' }, h('span', {}, 'Campagna'), sel),
+      h('div', { class: 'bar' }, btn('Applica', () => { az.campagna = +sel.value; az.updated = NOW(); save(); dlg.close(); route(); toast('Quaderno ' + sel.value); }, 'pri'), btn('Annulla', () => dlg.close(), '')));
+    dlg.showModal();
   };
+  /* guida alla compilazione: passi della campagna con stato e link alla correzione */
+  function qcGuida(d, ck) {
+    const doc = (...n) => ck.filter((c) => n.includes(c.doc)), go = (list, ek, preset) => () => { const r = list.find((c) => c.ref); if (r) qcFix(r.ref); else if (ek) { if (preset) openForm(ek, null, preset); else location.hash = '#/campagna/' + ek; } };
+    const sem = (d.semine || []).length + (d.prodotti || []).filter((p) => p.tipo && p.tipo !== 'Fitosanitario').length;
+    const passi = [
+      ['Dati azienda e macchina irroratrice', doc('Anagrafica', 'Autocertificazione'), null, 1, 'qcAzienda'],
+      ['Campi: particelle e superficie', doc('Campi'), d.campi.length, 'Nessun campo', 'qcCampi'],
+      ['Fioritura e raccolta ' + d.anno, doc('Fenologia'), d.campi.length, 'Nessun campo', 'schedaCampo'],
+      ['Prodotti: registrazione e sostanza attiva', doc('Magazzino'), d.prodotti.length, 'Nessun prodotto', 'qcProdotti'],
+      ['Acquisti ' + d.anno + ' (fatture)', doc('Acquisti'), d.acquisti.length, 'Nessun acquisto registrato nel ' + d.anno, 'qcAcquisti', { data: d.anno + '-' + L.today().slice(5) }],
+      ['Trattamenti ' + d.anno, doc('Trattamenti'), d.trattamenti.length, 'Nessun trattamento registrato nel ' + d.anno, 'qcTrattamenti'],
+      ['Operazioni colturali ' + d.anno, doc('Operazioni'), d.operazioni.length, 'Nessuna operazione (potatura, trinciatura, raccolta…)', 'qcOperazioni'],
+      ['Semine, sovesci e fertilizzanti', doc('Semine', 'Fertilizzanti'), sem, 'Nessuna semina o concime registrato', 'qcSemine'],
+      ['Verifiche, asporti e disciplinare', doc('Stima asporti', 'Disciplinare'), 1, 1, 'qcCampi'],
+    ];
+    const stato = passi.map(([t, list, n, vuoto]) => ({ t, list, ok: !list.length && (n === null || n > 0), vuoto: n === 0 ? vuoto : '' }));
+    const fatti = stato.filter((x) => x.ok).length;
+    return h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, '🧭 Guida alla compilazione ' + d.anno, h('span', { class: 'az-n' }, fatti + '/' + passi.length))),
+      h('div', { class: 'qg-bar' }, h('i', { style: 'width:' + Math.round(fatti / passi.length * 100) + '%' })),
+      h('div', { class: 'list' }, passi.map((p, i) => { const x = stato[i];
+        return h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: go(x.list, p[4], p[5]), onkeydown: (ev) => { if (ev.key === 'Enter') go(x.list, p[4], p[5])(); } },
+          h('b', {}, (x.ok ? '✅ ' : x.list.length ? '⚠️ ' : '⬜ ') + x.t), h('div', { class: 'note' }, x.ok ? 'Completo' : x.list.length ? x.list.length + ' da completare – tocca per correggere il primo: ' + x.list[0].voce : x.vuoto + ' – tocca per aggiungere')); })));
+  }
   const QC_KEYS = ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
   async function qcPdf() {
     toast('Preparo il quaderno…');
@@ -1828,14 +1856,14 @@
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
     const root = h('div', {}, h('h3', {}, '📘 Quaderno di campagna ' + ((d.azienda && d.azienda.campagna) || year())),
       h('div', { class: 'bar' }, btn('📄 Genera quaderno PDF', () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e))), has ? 'pri' : ''),
-        btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), d.azienda && btn('➕ Nuova campagna ' + (d.anno + 1), qcNuovaCampagna, ''), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
+        btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), d.azienda && btn('📅 Cambia anno (' + d.anno + ')', qcCambiaAnno, ''), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
     if (!has) { root.append(h('div', { class: 'empty' }, 'Nessun dato nel quaderno. Importa il file “quaderno-2026.json” (Importa da file) oppure inserisci campi, prodotti e trattamenti dalle schede qui sopra.')); return root; }
     const ck = window.Quaderno ? window.Quaderno.checks(d) : null;
     root.append(tiles([['Campi', d.campi.length], ['Prodotti', d.prodotti.length], ['Trattamenti', d.trattamenti.length], ['Operazioni', d.operazioni.length]]));
     const box = h('div', {}); root.append(box);
     const draw = (ck) => {
       const m = ck.filter((c) => c.t === 'm'), v = ck.filter((c) => c.t === 'v');
-      box.replaceChildren(h('h3', {}, '⚠️ Da completare e verificare'), h('p', { class: 'note' }, m.length + ' dati mancanti · ' + v.length + ' da verificare. Nel PDF questi punti sono evidenziati in giallo.'),
+      box.replaceChildren(qcGuida(d, ck), h('h3', {}, '⚠️ Da completare e verificare'), h('p', { class: 'note' }, m.length + ' dati mancanti · ' + v.length + ' da verificare. Nel PDF questi punti sono evidenziati in giallo.'),
         ck.length ? h('div', { class: 'list' }, ck.map((c) => h('article', { class: 'card' + (c.ref ? ' go' : ''), tabindex: c.ref ? '0' : null, role: c.ref ? 'button' : null, onclick: c.ref ? () => qcFix(c.ref) : null, onkeydown: c.ref ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); qcFix(c.ref); } } : null }, h('div', { class: 'card-t' }, c.voce), h('div', { class: 'card-m' }, c.doc + ' · ' + c.azione), h('div', { class: 'card-a' }, tag(c.t === 'm' ? 'Mancante' : 'Verificare', c.t === 'm' ? 'warn' : 'info'), c.ref && h('span', { class: 'go-l' }, 'Correggi ›')))))
           : h('div', { class: 'empty' }, 'Nessun dato mancante: il quaderno è completo.'),
         h('p', { class: 'note' }, 'I dati del quaderno sono salvati solo nel tuo gestionale (e sincronizzati con il tuo spazio privato), mai nel codice pubblicato.'));
@@ -3293,7 +3321,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v102';
+  const APP_VERSION = 'v103';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

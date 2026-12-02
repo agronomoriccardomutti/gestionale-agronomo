@@ -54,9 +54,11 @@
     for (const c of campi) {
       if (!has(c.particelle)) m('Campi', c.idc + ': foglio e particelle', 'Indicare le particelle catastali', { e: 'qcCampi', r: c, f: 'particelle' });
       if (!(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari', { e: 'qcCampi', r: c, f: 'ha' });
+      if (c.tipologia === 'Fruttifero') [['fio1', 'Inizio fioritura'], ['fio2', 'Fine fioritura'], ['racc', 'Data di raccolta']].forEach(([k, l]) => { if (!has(c[k])) m('Fenologia', c.idc + ': ' + l.toLowerCase(), 'Inserire la data per la campagna ' + (d.anno || ''), { e: 'qcCampi', r: c, f: k }); });
       if (has(c.verifica)) v('Campi', c.idc, c.verifica, { e: 'qcCampi', r: c, f: 'verifica' });
       else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) v('Stima asporti', c.idc, 'Asporti unitari N / P2O5 / K2O mancanti', { e: 'qcCampi', r: c, f: 'asN' });
     }
+    for (const c of campi) if (c.tipologia === 'Fruttifero' && !(d.operazioni || []).some((o) => campiDi(o.campi).includes(c.idc))) v('Operazioni', c.idc, 'Nessuna operazione colturale registrata (potatura, trinciatura, raccolta…)', { e: 'qcOperazioni', r: null });
     for (const p of fito(d)) {
       if (!has(p.registrazione)) m('Magazzino', p.nome + ': numero di registrazione', 'Riportare il numero dall\'etichetta', { e: 'qcProdotti', r: p, f: 'registrazione' });
       if (!has(p.sostanza)) m('Magazzino', p.nome + ': sostanza attiva', 'Riportare la sostanza attiva', { e: 'qcProdotti', r: p, f: 'sostanza' });

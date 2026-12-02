@@ -553,3 +553,6 @@ input.calc{background:var(--bg,#f3f4ef);color:var(--mut);border-style:dashed}
 .sc-w { flex: 1; min-width: 12rem; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin-bottom: .6rem; }
 .sc-f input.sc-req { border-color: #d64545; background: #fff7f7; }
+
+.qg-bar { height: 8px; border-radius: 6px; background: #dfe8e2; overflow: hidden; margin: .2rem 0 .7rem; }
+.qg-bar i { display: block; height: 100%; background: #2f7a4d; border-radius: 6px; }

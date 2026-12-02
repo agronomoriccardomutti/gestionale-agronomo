@@ -1770,7 +1770,27 @@
   }
 
   /* ---------- Quaderno di campagna ---------- */
-  const qcData = () => ({ azienda: rows('qcAzienda')[0], campi: rows('qcCampi'), prodotti: rows('qcProdotti'), acquisti: rows('qcAcquisti'), trattamenti: rows('qcTrattamenti'), semine: rows('qcSemine'), operazioni: rows('qcOperazioni') });
+  /* dati del quaderno per la campagna in corso: registri, trattamenti, semine e acquisti dell'anno; la giacenza iniziale del magazzino
+     è quella finale delle campagne precedenti; le date di fioritura/raccolta di altri anni non vengono riportate */
+  const qcData = () => {
+    const az = rows('qcAzienda')[0], anno = +((az && az.campagna) || year()), yr = (d) => +String(d || '').slice(0, 4);
+    const prima = (r) => yr(r.data) && yr(r.data) < anno, dentro = (r) => yr(r.data) === anno || !yr(r.data);
+    const acq = rows('qcAcquisti'), tr = rows('qcTrattamenti'), se = rows('qcSemine');
+    const prodotti = rows('qcProdotti').map((p) => {
+      const isF = (p.tipo || 'Fitosanitario') === 'Fitosanitario', usi = isF ? tr : se;
+      const pre = acq.filter((a) => a.prodotto === p.nome && prima(a)).reduce((t, a) => t + (+a.quantita || 0), 0) - usi.filter((u) => u.prodotto === p.nome && prima(u)).reduce((t, u) => t + (+u.quantita || 0), 0);
+      return pre ? Object.assign({}, p, { giacIniz: Math.round(((+p.giacIniz || 0) + pre) * 1000) / 1000 }) : p;
+    });
+    const fenol = (v) => (!v || yr(v) === anno ? v : '');
+    return { azienda: az, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
+      acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
+  };
+  const qcNuovaCampagna = () => {
+    const az = rows('qcAzienda')[0]; if (!az) return toast('Compila prima i dati azienda');
+    const n = (+az.campagna || +year()) + 1;
+    if (!confirm('Passo il quaderno alla campagna ' + n + '? I registri ripartono vuoti (trattamenti, acquisti, semine, operazioni), la giacenza iniziale del magazzino diventa quella finale del ' + (n - 1) + ' e le date di fioritura/raccolta vanno reinserite. I dati ' + (n - 1) + ' restano salvati: puoi tornare indietro cambiando l\'anno in "Dati azienda".')) return;
+    az.campagna = n; az.updated = NOW(); save(); route(); toast('Campagna ' + n + ' avviata');
+  };
   const QC_KEYS = ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
   async function qcPdf() {
     toast('Preparo il quaderno…');
@@ -1808,7 +1828,7 @@
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
     const root = h('div', {}, h('h3', {}, '📘 Quaderno di campagna ' + ((d.azienda && d.azienda.campagna) || year())),
       h('div', { class: 'bar' }, btn('📄 Genera quaderno PDF', () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e))), has ? 'pri' : ''),
-        btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
+        btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), d.azienda && btn('➕ Nuova campagna ' + (d.anno + 1), qcNuovaCampagna, ''), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
     if (!has) { root.append(h('div', { class: 'empty' }, 'Nessun dato nel quaderno. Importa il file “quaderno-2026.json” (Importa da file) oppure inserisci campi, prodotti e trattamenti dalle schede qui sopra.')); return root; }
     const ck = window.Quaderno ? window.Quaderno.checks(d) : null;
     root.append(tiles([['Campi', d.campi.length], ['Prodotti', d.prodotti.length], ['Trattamenti', d.trattamenti.length], ['Operazioni', d.operazioni.length]]));
@@ -3273,7 +3293,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v101';
+  const APP_VERSION = 'v102';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -119,11 +119,22 @@
   const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti']);
   const SP_VEI = ['Nissan', 'Jeep Compass', 'Africa Twin', 'Trattore Landini'];
   /* Elenchi a tendina del registro trattamenti (avversità e fasi fenologiche, scala BBCH). Voci già usate nei tuoi trattamenti si aggiungono da sole. */
+  /* Fitoregolatori ammessi dai Disciplinari Piemonte 2026 (tabella "Fitoregolatori frutticole"): voce -> sostanze attive impiegabili */
+  const FITOREG = {
+    'Anticascola – pesco (fitoregolatore)': { sa: 'NAA', re: /\bnaa\b|naftilacet/i },
+    'Aumento consistenza frutto – ciliegio (fitoregolatore)': { sa: 'Acido gibberellico', re: /gibberell/i },
+    'Anticascola – ciliegio (fitoregolatore)': { sa: 'NAD', re: /\bnad\b|naftilacetamm/i },
+    'Uve apirene – uva da tavola (fitoregolatore)': { sa: 'Acido gibberellico', re: /gibberell/i },
+    'Uniformità pezzatura – uva da tavola (fitoregolatore)': { sa: 'Florclorfenuron', re: /(for|flor)clorfenuron/i },
+    'Allegante – vite (fitoregolatore)': { sa: 'NAA + Acido gibberellico', re: /\bnaa\b|naftilacet|gibberell/i },
+    'Allungamento rachide – vite (fitoregolatore)': { sa: 'Acido gibberellico', re: /gibberell/i },
+  };
   const AVVERSITA = [ /* nomi dei Disciplinari di produzione integrata Piemonte 2026 (schede di difesa) */
     ['Pesco', ['Bolla del pesco', 'Corineo', 'Mal bianco', 'Cancri rameali', 'Monilia', 'Nerume', 'Cancro batterico delle drupacee', 'Afide verde', 'Afide sigaraio', 'Afide farinoso', 'Cocciniglia di San José', 'Cocciniglia bianca', 'Cocciniglia cotonosa', 'Tripidi', 'Anarsia', 'Cidia (Cydia molesta)', 'Litocollete', 'Eulia', 'Miridi', 'Orgia', 'Nottue', 'Cicaline', 'Cimice asiatica', 'Ragnetto rosso', 'Eriofide', 'Mosca della frutta', 'Popillia japonica', 'Forficule', 'Nematodi galligeni']],
     ['Albicocco', ['Monilia', 'Corineo', 'Mal bianco', 'Nerume', 'Apiognomonia', 'Batteriosi', 'Anarsia', 'Cocciniglia di San José', 'Tignola dei fruttiferi', 'Falena brumale', 'Tortrice delle gemme', 'Cidia (Cydia molesta)', 'Cocciniglia cotonosa', 'Cocciniglia del corniolo', 'Eulia', 'Afide farinoso', 'Nottue', 'Forficula', 'Drosophila suzukii', 'Acari', 'Cimice asiatica', 'Popillia japonica', 'Nematodi']],
     ['Nocciolo', ['Gleosporiosi', 'Mal dello stacco e malattie del legno', 'Oidio', 'Nuovo oidio', 'Necrosi grigia', 'Moniliosi', 'Cancro batterico (moria)', 'Necrosi batterica', 'Acaro delle gemme (eriofide)', 'Acari', 'Cocciniglia', 'Balanino', 'Agrilo', 'Cimici', 'Cimice asiatica', 'Ifantria americana', 'Popillia japonica']],
     ['Vite da vino', ['Peronospora', 'Oidio', 'Muffa grigia (botrite)', 'Marciume nero', 'Escoriosi', 'Mal dell’esca e malattie del legno', 'Tignoletta dell’uva', 'Tignola dell’uva', 'Eulia', 'Cicalina verde', 'Cicadella della flavescenza dorata', 'Cocciniglie', 'Drosophila suzukii', 'Nottue', 'Apate o bostrico', 'Tripide', 'Popillia japonica', 'Acariosi', 'Ragnetto giallo', 'Ragnetto rosso', 'Nematodi']],
+    ['Fitoregolatori (DPI 2026)', Object.keys(FITOREG)],
     ['Diserbo', ['Infestanti graminacee e dicotiledoni', 'Infestanti dicotiledoni', 'Infestanti graminacee']],
     ['Altro', ['Carenza nutrizionale (trattamento fogliare)', 'Altro (specificare nelle note)']]];
   const FASI = [
@@ -265,7 +276,7 @@
         { k: 'campo', l: 'ID campo', t: 'text', req: 1, listFn: () => rows('qcCampi').map((x) => x.idc) },
         { k: 'ha', l: 'Superficie trattata (ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'prodotto', l: 'Prodotto', t: 'text', req: 1, listFn: () => rows('qcProdotti').filter((x) => (x.tipo || 'Fitosanitario') === 'Fitosanitario').map((x) => x.nome) },
-        { k: 'avversita', l: 'Avversità / patogeno', t: 'select', groupsFn: () => AVVERSITA },
+        { k: 'avversita', l: 'Avversità / patogeno', t: 'select', groupsFn: () => AVVERSITA, hint: ' ' },
         { k: 'fase', l: 'Fase fenologica', t: 'select', groupsFn: () => FASI },
         { k: 'hlHa', l: 'Acqua impiegata (hl/ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'doseHa', l: 'Dose (kg-l/ha)', t: 'number', step: 'any', hint: ' ' },
@@ -982,6 +993,8 @@
       else if (ult) { set('doseHa', +ult.doseHa); hint('doseHa', 'Ultima dose usata con questo prodotto (indica la dose di etichetta nel prodotto)'); }
     }
     if (nome === 'prodotto' && prod && +prod.carenza > 0 && !I.carenza.dataset.toccato) set('carenza', +prod.carenza);
+    const fr = FITOREG[I.avversita.value];
+    hint('avversita', fr ? 'Fitoregolatore: sostanza attiva ammessa dal DPI 2026 → ' + fr.sa + (prod && prod.sostanza && !fr.re.test(prod.sostanza) ? '  ⚠ la sostanza attiva del prodotto (' + prod.sostanza + ') non risulta tra quelle ammesse' : '') : '');
     const ha = num('ha'), hl = num('hlHa'), dose = num('doseHa');
     hint('ha', campo ? 'Campo ' + campo.idc + ': ' + campo.ha + ' ha' : '');
     hint('hlHa', hl ? 'Volume miscela = ' + hl + ' hl × superficie' : '');
@@ -3205,7 +3218,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v98';
+  const APP_VERSION = 'v99';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

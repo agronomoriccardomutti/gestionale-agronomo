@@ -251,6 +251,7 @@
         { k: 'tipo', l: 'Tipo', t: 'select', opts: ['Fitosanitario', 'Semente / sovescio', 'Concime'], req: 1 },
         { k: 'categoria', l: 'Tipologia (fungicida, insetticida…)', t: 'text', list: ['Fungicida', 'Insetticida', 'Erbicida', 'Acaricida', 'Altro'] },
         { k: 'sostanza', l: 'Sostanza attiva', t: 'text' },
+        { k: 'sds', l: 'Scheda di sicurezza (link al PDF)', t: 'text', hint: 'Cercala dal quaderno (🧪 Schede di sicurezza) e incolla qui il link.' },
         { k: 'registrazione', l: 'N. di registrazione', t: 'text' }, { k: 'regData', l: 'Data di registrazione', t: 'date' },
         { k: 'formulato', l: 'Formulazione', t: 'text' },
         { k: 'unita', l: 'Unità', t: 'select', opts: ['l', 'kg', 'g', 'ml'], req: 1 },
@@ -1796,6 +1797,16 @@
       h('div', { class: 'bar' }, btn('Applica', () => { az.campagna = +sel.value; az.updated = NOW(); save(); dlg.close(); route(); toast('Quaderno ' + sel.value); }, 'pri'), btn('Annulla', () => dlg.close(), '')));
     dlg.showModal();
   };
+  /* schede di sicurezza dei prodotti fitosanitari: apri, cerca sul web, incolla il link */
+  function qcSds(d) {
+    const fito = d.prodotti.filter((p) => (p.tipo || 'Fitosanitario') === 'Fitosanitario').sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    if (!fito.length) return null;
+    const imposta = (p) => { const r = rows('qcProdotti').find((x) => x.id === p.id); if (!r) return; const v = prompt('Link alla scheda di sicurezza di “' + p.nome + '” (https://…)', r.sds || ''); if (v == null) return; const t = v.trim(); if (t && !/^https?:\/\//i.test(t)) return toast('Il link deve iniziare con https://'); r.sds = t; r.updated = NOW(); save(); route(); };
+    const cerca = (p) => window.open('https://www.google.com/search?q=' + encodeURIComponent('"' + p.nome + '" ' + (p.sostanza || '') + ' scheda di dati di sicurezza pdf'), '_blank', 'noopener');
+    return h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, '🧪 Schede di sicurezza', h('span', { class: 'az-n' }, fito.filter((p) => p.sds).length + '/' + fito.length))),
+      h('div', { class: 'list' }, fito.map((p) => h('article', { class: 'card' }, h('b', {}, (p.sds ? '✅ ' : '⬜ ') + p.nome), h('div', { class: 'note' }, p.sostanza || ''),
+        h('div', { class: 'bar' }, p.sds ? btn('📄 Apri', () => window.open(p.sds, '_blank', 'noopener'), 'pri') : btn('🔎 Cerca sul web', () => cerca(p), 'pri'), btn(p.sds ? '✎ Cambia link' : '🔗 Incolla link', () => imposta(p), ''))))));
+  }
   /* guida alla compilazione: passi della campagna con stato e link alla correzione */
   function qcGuida(d, ck) {
     const doc = (...n) => ck.filter((c) => n.includes(c.doc)), go = (list, ek, preset) => () => { const r = list.find((c) => c.ref); if (r) qcFix(r.ref); else if (ek) { if (preset) openForm(ek, null, preset); else location.hash = '#/campagna/' + ek; } };
@@ -1805,6 +1816,7 @@
       ['Campi: particelle e superficie', doc('Campi'), d.campi.length, 'Nessun campo', 'qcCampi'],
       ['Fioritura e raccolta ' + d.anno, doc('Fenologia'), d.campi.length, 'Nessun campo', 'schedaCampo'],
       ['Prodotti: registrazione e sostanza attiva', doc('Magazzino'), d.prodotti.length, 'Nessun prodotto', 'qcProdotti'],
+      ['Schede di sicurezza dei prodotti', doc('Schede di sicurezza'), d.prodotti.length, 'Nessun prodotto', 'qcProdotti'],
       ['Acquisti ' + d.anno + ' (fatture)', doc('Acquisti'), d.acquisti.length, 'Nessun acquisto registrato nel ' + d.anno, 'qcAcquisti', { data: d.anno + '-' + L.today().slice(5) }],
       ['Trattamenti ' + d.anno, doc('Trattamenti'), d.trattamenti.length, 'Nessun trattamento registrato nel ' + d.anno, 'qcTrattamenti'],
       ['Operazioni colturali ' + d.anno, doc('Operazioni'), d.operazioni.length, 'Nessuna operazione (potatura, trinciatura, raccolta…)', 'qcOperazioni'],
@@ -1863,7 +1875,7 @@
     const box = h('div', {}); root.append(box);
     const draw = (ck) => {
       const m = ck.filter((c) => c.t === 'm'), v = ck.filter((c) => c.t === 'v');
-      box.replaceChildren(qcGuida(d, ck), h('h3', {}, '⚠️ Da completare e verificare'), h('p', { class: 'note' }, m.length + ' dati mancanti · ' + v.length + ' da verificare. Nel PDF questi punti sono evidenziati in giallo.'),
+      box.replaceChildren(qcGuida(d, ck), qcSds(d), h('h3', {}, '⚠️ Da completare e verificare'), h('p', { class: 'note' }, m.length + ' dati mancanti · ' + v.length + ' da verificare. Nel PDF questi punti sono evidenziati in giallo.'),
         ck.length ? h('div', { class: 'list' }, ck.map((c) => h('article', { class: 'card' + (c.ref ? ' go' : ''), tabindex: c.ref ? '0' : null, role: c.ref ? 'button' : null, onclick: c.ref ? () => qcFix(c.ref) : null, onkeydown: c.ref ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); qcFix(c.ref); } } : null }, h('div', { class: 'card-t' }, c.voce), h('div', { class: 'card-m' }, c.doc + ' · ' + c.azione), h('div', { class: 'card-a' }, tag(c.t === 'm' ? 'Mancante' : 'Verificare', c.t === 'm' ? 'warn' : 'info'), c.ref && h('span', { class: 'go-l' }, 'Correggi ›')))))
           : h('div', { class: 'empty' }, 'Nessun dato mancante: il quaderno è completo.'),
         h('p', { class: 'note' }, 'I dati del quaderno sono salvati solo nel tuo gestionale (e sincronizzati con il tuo spazio privato), mai nel codice pubblicato.'));
@@ -3321,7 +3333,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v103';
+  const APP_VERSION = 'v104';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

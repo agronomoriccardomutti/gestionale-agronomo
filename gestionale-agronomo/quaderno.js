@@ -61,6 +61,7 @@
     for (const c of campi) if (c.tipologia === 'Fruttifero' && !(d.operazioni || []).some((o) => campiDi(o.campi).includes(c.idc))) v('Operazioni', c.idc, 'Nessuna operazione colturale registrata (potatura, trinciatura, raccolta…)', { e: 'qcOperazioni', r: null });
     for (const p of fito(d)) {
       if (!has(p.registrazione)) m('Magazzino', p.nome + ': numero di registrazione', 'Riportare il numero dall\'etichetta', { e: 'qcProdotti', r: p, f: 'registrazione' });
+      if (!has(p.sds)) m('Schede di sicurezza', p.nome, 'Scaricare la scheda di sicurezza e incollare il link', { e: 'qcProdotti', r: p, f: 'sds' });
       if (!has(p.sostanza)) m('Magazzino', p.nome + ': sostanza attiva', 'Riportare la sostanza attiva', { e: 'qcProdotti', r: p, f: 'sostanza' });
       const b = bilancio(d, p); if (b.finale < -0.005) v('Magazzino', p.nome, 'Giacenza finale negativa (' + n(b.finale) + ' ' + (p.unita || '') + '): controllare acquisti e giacenza iniziale', { e: 'qcProdotti', r: p });
     }

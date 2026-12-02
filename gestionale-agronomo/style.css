@@ -545,3 +545,11 @@ details>summary.sp-rep{cursor:pointer;list-style:none}details>summary.sp-rep::be
 #dlg .fix{outline:3px solid #e0a800;outline-offset:1px;background:#fff8dc}
 /* campi calcolati */
 input.calc{background:var(--bg,#f3f4ef);color:var(--mut);border-style:dashed}
+
+/* scheda campo */
+.sc-top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+.sc-f { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: var(--muted, #667); }
+.sc-f input, .sc-f select, .sc-f textarea { font: inherit; font-size: 1rem; padding: .45rem .5rem; border: 1px solid #cfd8d2; border-radius: 8px; background: #fff; color: inherit; }
+.sc-w { flex: 1; min-width: 12rem; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin-bottom: .6rem; }
+.sc-f input.sc-req { border-color: #d64545; background: #fff7f7; }

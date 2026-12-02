@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -212,6 +212,7 @@
       events: (r) => (r.scadenza ? [{ date: r.scadenza, info: 1, title: 'Scade prodotto: ' + r.prodotto }] : []),
     },
     /* Quaderno di campagna (registri PSR): dati anagrafici, campi, prodotti, acquisti, trattamenti, semine, operazioni */
+    schedaCampo: { label: '🗂️ Scheda campo', one: 'scheda campo', order: { k: 'id', dir: 1 }, fields: [], title: () => '', cols: [] },
     qcAzienda: {
       label: '📘 Quaderno', one: 'dati azienda', order: { k: 'ragione', dir: 1 },
       fields: [
@@ -235,6 +236,7 @@
         { k: 'anno', l: 'Anno di impianto', t: 'number', step: '1' },
         { k: 'particelle', l: 'Particelle (es. SSM 21/185, SSM 21/333)', t: 'text' },
         { k: 'ha', l: 'Superficie (ha)', t: 'number', step: 'any' },
+        { k: 'fascicolo', l: 'Superficie fascicolo aziendale (ha)', t: 'number', step: 'any' },
         { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' },
         { k: 'prodAttesa', l: 'Produzione attesa (q/ha)', t: 'number', step: 'any' },
         { k: 'asN', l: 'Asporto unitario N (kg/q)', t: 'number', step: 'any' }, { k: 'asP', l: 'Asporto unitario P2O5 (kg/q)', t: 'number', step: 'any' }, { k: 'asK', l: 'Asporto unitario K2O (kg/q)', t: 'number', step: 'any' },
@@ -855,7 +857,7 @@
 
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
-    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
+    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
     { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'mezzi', 'interventi', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
@@ -1664,6 +1666,48 @@
       mezzi.length ? mezzi.map(scheda) : h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Nessun mezzo. Aggiungi auto, moto, trattori, macchine e bici: per ognuno puoi registrare scadenze (revisione, assicurazione, bollo) e interventi con km/ore e costi.')));
   }
 
+  /* Scheda campo: tutti i dati di un campo per la campagna scelta, da inserire in un'unica pagina */
+  function viewSchedaCampo() {
+    const campi = rows('qcCampi').slice().sort((a, b) => String(a.idc).localeCompare(String(b.idc), 'it', { numeric: true }));
+    const T = L.today(), anni = [...new Set([+T.slice(0, 4), ...rows('qcTrattamenti').map((t) => +String(t.data || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+    if (!ui.scAnno) ui.scAnno = String(anni[0]);
+    const c = campi.find((x) => x.id === ui.scCampo) || campi[0];
+    if (!campi.length) return h('div', { class: 'pr' }, h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Prima inserisci i campi (scheda “Campi”).'), h('div', { class: 'bar az-act' }, btn('+ Campo', () => openForm('qcCampi', null), 'pri'))));
+    ui.scCampo = c.id;
+    const anno = ui.scAnno, inAnno = (d) => String(d || '').startsWith(anno);
+    const sel = (v, opts, fn) => h('select', { onchange: (e) => fn(e.target.value) }, opts.map(([val, l]) => h('option', { value: val, selected: String(val) === String(v) }, l)));
+    const vuoto = (v) => v === undefined || v === null || String(v).trim() === '';
+    const campo = (k, l, type, extra) => {
+      const inp = h('input', Object.assign({ type, value: c[k] == null ? '' : c[k], class: vuoto(c[k]) ? 'sc-req' : '' }, extra || {}));
+      inp.addEventListener('change', () => { c[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; c.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(c[k])); toast('Salvato'); });
+      return h('label', { class: 'sc-f' }, h('span', {}, l), inp);
+    };
+    const nota = h('textarea', { rows: '2' }); nota.value = c.note || '';
+    nota.addEventListener('change', () => { c.note = nota.value; c.updated = NOW(); save(); toast('Salvato'); });
+    const tr = rows('qcTrattamenti').filter((t) => t.campo === c.idc && inAnno(t.data)).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+    const op = rows('qcOperazioni').filter((o) => String(o.campi || '').split(',').map((x) => x.trim()).includes(c.idc) && inAnno(o.data)).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+    const se = rows('qcSemine').filter((o) => String(o.campi || '').split(',').map((x) => x.trim()).includes(c.idc) && inAnno(o.data)).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+    const manca = (t) => [!t.avversita && 'avversità', !t.fase && 'fase', !(+t.doseHa > 0) && 'dose', !(+t.quantita > 0) && 'quantità'].filter(Boolean);
+    const riga = (ek, r, titolo, sub, warn) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm(ek, r) }, h('span', { class: 'date' }, L.fmtDate(r.data)), h('span', { class: 't' }, titolo, sub && h('div', { class: 'note' }, sub)), warn && warn.length ? h('span', { class: 'dp-b dp-g' }, 'manca: ' + warn.join(', ')) : null);
+    const sez = (titolo, lista, ek, preset, render, vuotoTxt) => h('section', { class: 'pr-sec' },
+      h('div', { class: 'az-h' }, h('h3', {}, titolo, h('span', { class: 'az-n' }, String(lista.length))), h('div', { class: 'bar' }, btn('+ Aggiungi', () => openForm(ek, null, preset), 'pri'))),
+      lista.length ? h('div', {}, lista.map(render)) : h('p', { class: 'note' }, vuotoTxt));
+    const i = campi.indexOf(c), vai = (k) => { ui.scCampo = campi[(i + k + campi.length) % campi.length].id; route(); };
+    return h('div', { class: 'pr' },
+      h('section', { class: 'pr-sec' },
+        h('div', { class: 'sc-top' }, h('label', { class: 'sc-f' }, h('span', {}, 'Campagna'), sel(anno, anni.map((a) => [String(a), String(a)]), (v) => { ui.scAnno = v; route(); })),
+          h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
+          h('div', { class: 'bar' }, btn('◀', () => vai(-1), 'sm'), btn('▶', () => vai(1), 'sm'), btn('✎ Campo', () => openForm('qcCampi', c), 'sm')))),
+      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
+        h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
+          campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), campo('racc', 'Data raccolta', 'date'), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
+        h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono vuoti. Si salva da solo quando esci dal campo.')),
+      sez('Trattamenti fitosanitari ' + anno, tr, 'qcTrattamenti', { campo: c.idc, ha: c.ha, data: anno === T.slice(0, 4) ? T : anno + '-01-01' },
+        (t) => riga('qcTrattamenti', t, (t.prodotto || '?') + (t.avversita ? ' – ' + t.avversita : ''), [t.fase, t.doseHa ? t.doseHa + ' /ha' : '', t.quantita ? 'tot. ' + L.num(t.quantita) : ''].filter(Boolean).join(' · '), manca(t)), 'Nessun trattamento in questa campagna.'),
+      sez('Operazioni colturali ' + anno, op, 'qcOperazioni', { campi: c.idc }, (o) => riga('qcOperazioni', o, o.operazione || 'Operazione', o.note), 'Nessuna operazione (potatura, trinciatura, raccolta…).'),
+      sez('Semine / concimazioni ' + anno, se, 'qcSemine', { campi: c.idc, ha: c.ha }, (o) => riga('qcSemine', o, o.prodotto || 'Semina', [o.quantita ? L.num(o.quantita) + ' kg' : '', o.doseHa ? o.doseHa + ' kg/ha' : ''].filter(Boolean).join(' · ')), 'Nessuna semina o concimazione.'));
+  }
+
   function viewSpesaGlic() {
     const lista = rows('spesaArt'), has = (n) => lista.some((x) => (x.nome || '').toLowerCase() === n.toLowerCase());
     const add = (nome, cat) => { if (has(nome)) return toast(nome + ' è già in lista'); rows('spesaArt').push({ id: uid(), nome, categoria: cat, preso: false, updated: NOW() }); save(); route(); };
@@ -1782,7 +1826,7 @@
 
   function viewModule(mod, ek) {
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -3229,7 +3273,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v100';
+  const APP_VERSION = 'v101';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

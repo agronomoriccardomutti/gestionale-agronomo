@@ -30,3 +30,9 @@ test('campo in allevamento: fioritura e raccolta non richieste', () => {
   assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 0);
   d.campi[0].allev = false; assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 3);
 });
+
+test('nessuna raccolta: la data di raccolta non è richiesta', () => {
+  const d = { azienda: {}, campi: [{ id: 'a', idc: 'N', tipologia: 'Fruttifero', coltura: 'Pesco', particelle: 'X 1/2', ha: 1, fascicolo: 1, fio1: '2026-03-01', fio2: '2026-03-10', nessunaRacc: true }], prodotti: [], acquisti: [], trattamenti: [], semine: [], operazioni: [] };
+  assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 0);
+  d.campi[0].nessunaRacc = false; assert.equal(Q.checks(d).filter((x) => x.doc === 'Fenologia').length, 1);
+});

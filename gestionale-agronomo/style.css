@@ -556,3 +556,7 @@ input.calc{background:var(--bg,#f3f4ef);color:var(--mut);border-style:dashed}
 
 .qg-bar { height: 8px; border-radius: 6px; background: #dfe8e2; overflow: hidden; margin: .2rem 0 .7rem; }
 .qg-bar i { display: block; height: 100%; background: #2f7a4d; border-radius: 6px; }
+
+/* pannello laterale (schermi larghi) */
+dialog.side{position:fixed;inset:0 0 0 auto;margin:0;width:min(520px,42vw)!important;max-width:none;height:100vh;max-height:100vh!important;border-radius:0;border-left:1px solid var(--bd);box-shadow:-8px 0 30px rgba(0,0,0,.16);overflow:auto;z-index:60}
+body.has-side{padding-right:min(520px,42vw)}

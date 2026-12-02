@@ -1016,6 +1016,17 @@
     if (ha != null && hl != null) set('volume', ha * hl); else if (ev) set('volume', null);
     if (ha != null && dose != null) set('quantita', dose * ha); else if (ev) set('quantita', null);
   }
+  /* schermi larghi: le schede si aprono in un pannello a fianco (la lista resta visibile); su telefono restano finestre a tutto schermo */
+  (() => {
+    const dlg = document.getElementById('dlg'); if (!dlg || dlg._side) return; dlg._side = 1;
+    const modal = dlg.showModal.bind(dlg), larga = () => window.matchMedia('(min-width: 1000px)').matches;
+    dlg.showModal = () => {
+      if (dlg.open) return;
+      if (larga()) { dlg.classList.add('side'); document.body.classList.add('has-side'); dlg.show(); dlg.scrollTop = 0; } else { dlg.classList.remove('side'); modal(); }
+    };
+    dlg.addEventListener('close', () => { dlg.classList.remove('side'); document.body.classList.remove('has-side'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dlg.open && dlg.classList.contains('side')) dlg.close(); });
+  })();
   function openForm(ek, rec, preset) {
     const ent = ENT[ek]; const isNew = !rec;
     const r = rec ? Object.assign({}, rec) : Object.assign({ id: uid() }, preset);
@@ -3333,7 +3344,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v104';
+  const APP_VERSION = 'v105';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

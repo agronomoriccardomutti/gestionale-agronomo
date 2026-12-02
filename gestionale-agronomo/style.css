@@ -539,3 +539,7 @@ details>summary.sp-rep{cursor:pointer;list-style:none}details>summary.sp-rep::be
 /* Mezzi */
 .mz-sc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.mz-sc .dp-b{margin:0;font-size:13px;padding:3px 10px}
 @media(max-width:560px){.mz .az-h{flex-direction:row;align-items:center;justify-content:space-between}.mz .az-h h3{flex:1 1 auto}.mz .az-h .bar{flex:none}}
+/* Quaderno: avvisi cliccabili */
+.card.go{cursor:pointer}.card.go:hover,.card.go:focus-visible{border-color:var(--pri)}
+.go-l{margin-left:8px;font-size:13px;font-weight:600;color:var(--pri)}
+#dlg .fix{outline:3px solid #e0a800;outline-offset:1px;background:#fff8dc}

@@ -43,39 +43,39 @@
 
   /* voci "da completare" (m) e "da verificare" (v) */
   function checks(d) {
-    const out = [], m = (doc, voce, azione) => out.push({ t: 'm', doc, voce, azione }), v = (doc, voce, azione) => out.push({ t: 'v', doc, voce, azione });
+    const out = [], m = (doc, voce, azione, ref) => out.push({ t: 'm', doc, voce, azione, ref }), v = (doc, voce, azione, ref) => out.push({ t: 'v', doc, voce, azione, ref });
     const a = d.azienda || {};
     [['ragione', 'Ragione sociale'], ['cuaa', 'CUAA'], ['piva', 'Partita IVA'], ['indirizzo', 'Indirizzo sede'], ['comune', 'Comune sede'], ['prov', 'Provincia'], ['titolare', 'Cognome e nome del titolare'], ['nascita', 'Data di nascita'], ['nascitaComune', 'Comune di nascita']]
-      .forEach(([k, l]) => { if (!has(a[k])) m('Anagrafica', l, 'Compilare in Campagna › Quaderno 2026 › Dati azienda'); });
-    if (!has(a.macchina)) m('Autocertificazione', 'Macchina irroratrice', 'Indicare la macchina nei dati azienda');
+      .forEach(([k, l]) => { if (!has(a[k])) m('Anagrafica', l, 'Compilare nei dati azienda', { e: 'qcAzienda', r: d.azienda, f: k }); });
+    if (!has(a.macchina)) m('Autocertificazione', 'Macchina irroratrice', 'Indicare la macchina nei dati azienda', { e: 'qcAzienda', r: d.azienda, f: 'macchina' });
     const campi = d.campi || [];
-    if (!campi.length) m('Campi', 'Nessun campo registrato', 'Importare o inserire i campi');
+    if (!campi.length) m('Campi', 'Nessun campo registrato', 'Importare o inserire i campi', { e: 'qcCampi', r: null });
     for (const c of campi) {
-      if (!has(c.particelle)) m('Campi', c.idc + ': foglio e particelle', 'Indicare le particelle catastali');
-      if (!(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari');
-      if (has(c.verifica)) v('Campi', c.idc, c.verifica);
-      else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) v('Stima asporti', c.idc, 'Asporti unitari N / P2O5 / K2O mancanti');
+      if (!has(c.particelle)) m('Campi', c.idc + ': foglio e particelle', 'Indicare le particelle catastali', { e: 'qcCampi', r: c, f: 'particelle' });
+      if (!(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari', { e: 'qcCampi', r: c, f: 'ha' });
+      if (has(c.verifica)) v('Campi', c.idc, c.verifica, { e: 'qcCampi', r: c, f: 'verifica' });
+      else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) v('Stima asporti', c.idc, 'Asporti unitari N / P2O5 / K2O mancanti', { e: 'qcCampi', r: c, f: 'asN' });
     }
     for (const p of fito(d)) {
-      if (!has(p.registrazione)) m('Magazzino', p.nome + ': numero di registrazione', 'Riportare il numero dall\'etichetta');
-      if (!has(p.sostanza)) m('Magazzino', p.nome + ': sostanza attiva', 'Riportare la sostanza attiva');
-      const b = bilancio(d, p); if (b.finale < -0.005) v('Magazzino', p.nome, 'Giacenza finale negativa (' + n(b.finale) + ' ' + (p.unita || '') + '): controllare acquisti e giacenza iniziale');
+      if (!has(p.registrazione)) m('Magazzino', p.nome + ': numero di registrazione', 'Riportare il numero dall\'etichetta', { e: 'qcProdotti', r: p, f: 'registrazione' });
+      if (!has(p.sostanza)) m('Magazzino', p.nome + ': sostanza attiva', 'Riportare la sostanza attiva', { e: 'qcProdotti', r: p, f: 'sostanza' });
+      const b = bilancio(d, p); if (b.finale < -0.005) v('Magazzino', p.nome, 'Giacenza finale negativa (' + n(b.finale) + ' ' + (p.unita || '') + '): controllare acquisti e giacenza iniziale', { e: 'qcProdotti', r: p });
     }
-    for (const p of sem(d)) { const b = bilancio(d, p); if (b.finale < -0.005) v('Fertilizzanti', p.nome, 'Giacenza finale negativa (' + n(b.finale) + ' ' + (p.unita || '') + ')'); }
+    for (const p of sem(d)) { const b = bilancio(d, p); if (b.finale < -0.005) v('Fertilizzanti', p.nome, 'Giacenza finale negativa (' + n(b.finale) + ' ' + (p.unita || '') + ')', { e: 'qcProdotti', r: p }); }
     const nomi = new Set((d.prodotti || []).map((p) => p.nome)), idc = new Set(campi.map((c) => c.idc));
     for (const t of d.trattamenti || []) {
       const w = (t.prodotto || '?') + ' del ' + fdn(t.data) + ' – ' + (t.campo || '?');
-      if (!nomi.has(t.prodotto)) m('Trattamenti', w, 'Prodotto non presente in magazzino');
-      if (!idc.has(t.campo)) m('Trattamenti', w, 'Campo non presente nell\'elenco campi');
-      if (!has(t.avversita)) m('Trattamenti', w, 'Indicare l\'avversità');
-      if (!has(t.fase)) m('Trattamenti', w, 'Indicare la fase fenologica');
-      if (!(+t.doseHa > 0)) m('Trattamenti', w, 'Indicare la dose per ettaro');
-      if (!(+t.quantita > 0)) m('Trattamenti', w, 'Indicare la quantità usata');
+      if (!nomi.has(t.prodotto)) m('Trattamenti', w, 'Prodotto non presente in magazzino', { e: 'qcTrattamenti', r: t, f: 'prodotto' });
+      if (!idc.has(t.campo)) m('Trattamenti', w, 'Campo non presente nell\'elenco campi', { e: 'qcTrattamenti', r: t, f: 'campo' });
+      if (!has(t.avversita)) m('Trattamenti', w, 'Indicare l\'avversità', { e: 'qcTrattamenti', r: t, f: 'avversita' });
+      if (!has(t.fase)) m('Trattamenti', w, 'Indicare la fase fenologica', { e: 'qcTrattamenti', r: t, f: 'fase' });
+      if (!(+t.doseHa > 0)) m('Trattamenti', w, 'Indicare la dose per ettaro', { e: 'qcTrattamenti', r: t, f: 'doseHa' });
+      if (!(+t.quantita > 0)) m('Trattamenti', w, 'Indicare la quantità usata', { e: 'qcTrattamenti', r: t, f: 'quantita' });
       const c = campi.find((x) => x.idc === t.campo), p = (d.prodotti || []).find((x) => x.nome === t.prodotto);
-      if (c && p && +p.carenza > 0 && c.racc && t.data) { const gg = Math.round((new Date(c.racc) - new Date(t.data)) / 864e5); if (gg < +p.carenza) v('Trattamenti', w, 'Carenza ' + p.carenza + ' gg: raccolta prevista dopo soli ' + gg + ' giorni'); }
+      if (c && p && +p.carenza > 0 && c.racc && t.data) { const gg = Math.round((new Date(c.racc) - new Date(t.data)) / 864e5); if (gg < +p.carenza) v('Trattamenti', w, 'Carenza ' + p.carenza + ' gg: raccolta prevista dopo soli ' + gg + ' giorni', { e: 'qcTrattamenti', r: t, f: 'data' }); }
     }
-    for (const x of d.acquisti || []) if (!has(x.fattura)) m('Acquisti', (x.prodotto || '?') + ' del ' + fdn(x.data), 'Indicare il numero di fattura');
-    for (const s of d.semine || []) if (!(+s.quantita > 0)) m('Semine', (s.prodotto || '?') + ' del ' + fdn(s.data), 'Indicare la quantità seminata');
+    for (const x of d.acquisti || []) if (!has(x.fattura)) m('Acquisti', (x.prodotto || '?') + ' del ' + fdn(x.data), 'Indicare il numero di fattura', { e: 'qcAcquisti', r: x, f: 'fattura' });
+    for (const s of d.semine || []) if (!(+s.quantita > 0)) m('Semine', (s.prodotto || '?') + ' del ' + fdn(s.data), 'Indicare la quantità seminata', { e: 'qcSemine', r: s, f: 'quantita' });
     return out;
   }
 

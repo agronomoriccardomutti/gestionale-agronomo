@@ -1638,6 +1638,12 @@
     await deliver(bytes, 'Quaderno-di-campagna-' + ((d.azienda && d.azienda.campagna) || year()) + '.pdf', 'application/pdf');
     toast('Quaderno pronto');
   }
+  /* apre il record da correggere e porta il cursore sul campo segnalato */
+  function qcFix(ref) {
+    openForm(ref.e, ref.r || null);
+    if (!ref.f) return;
+    setTimeout(() => { const el = document.querySelector('#dlg [name="' + ref.f + '"]'); if (!el) return; el.classList.add('fix'); try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) { /* campo non visibile */ } }, 80);
+  }
   function qcImport(file) {
     const rd = new FileReader();
     rd.onload = () => {
@@ -1667,11 +1673,11 @@
     const draw = (ck) => {
       const m = ck.filter((c) => c.t === 'm'), v = ck.filter((c) => c.t === 'v');
       box.replaceChildren(h('h3', {}, '⚠️ Da completare e verificare'), h('p', { class: 'note' }, m.length + ' dati mancanti · ' + v.length + ' da verificare. Nel PDF questi punti sono evidenziati in giallo.'),
-        ck.length ? h('div', { class: 'list' }, ck.map((c) => h('article', { class: 'card' }, h('div', { class: 'card-t' }, c.voce), h('div', { class: 'card-m' }, c.doc + ' · ' + c.azione), h('div', { class: 'card-a' }, tag(c.t === 'm' ? 'Mancante' : 'Verificare', c.t === 'm' ? 'warn' : 'info')))))
+        ck.length ? h('div', { class: 'list' }, ck.map((c) => h('article', { class: 'card' + (c.ref ? ' go' : ''), tabindex: c.ref ? '0' : null, role: c.ref ? 'button' : null, onclick: c.ref ? () => qcFix(c.ref) : null, onkeydown: c.ref ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); qcFix(c.ref); } } : null }, h('div', { class: 'card-t' }, c.voce), h('div', { class: 'card-m' }, c.doc + ' · ' + c.azione), h('div', { class: 'card-a' }, tag(c.t === 'm' ? 'Mancante' : 'Verificare', c.t === 'm' ? 'warn' : 'info'), c.ref && h('span', { class: 'go-l' }, 'Correggi ›')))))
           : h('div', { class: 'empty' }, 'Nessun dato mancante: il quaderno è completo.'),
         h('p', { class: 'note' }, 'I dati del quaderno sono salvati solo nel tuo gestionale (e sincronizzati con il tuo spazio privato), mai nel codice pubblicato.'));
     };
-    if (ck) draw(ck); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => draw(window.Quaderno.checks(d)); sc.onerror = () => draw([]); document.head.append(sc); }
+    if (ck) draw(ck); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => draw(window.Quaderno.checks(qcData())); sc.onerror = () => draw([]); document.head.append(sc); }
     return root;
   }
 
@@ -3124,7 +3130,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v95';
+  const APP_VERSION = 'v96';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

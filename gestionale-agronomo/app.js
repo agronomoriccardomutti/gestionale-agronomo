@@ -1949,7 +1949,68 @@
       root.append(h('h3', {}, name), ...list.map((e) => h('div', { class: 'row' + (dd(e) < 0 ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
         h('span', { class: 'date' }, L.fmtDate(e.date) + (e.time ? ' ' + e.time : '')), h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, ENT[e.entKey].label))));
     }
+    root.append(automOggi());
     return root;
+  }
+
+  /* ---------- Automazioni di Claude + notifiche del giorno ---------- */
+  const A = () => window.AUTOM;
+  const notifOk = () => 'Notification' in window && Notification.permission === 'granted';
+  const digestOggi = () => {
+    const t = L.today(), open = allEvents().filter((e) => !e.done && L.diffDays(t, e.date) <= 0).sort(cmpEv);
+    const late = open.filter((e) => e.date < t), now = open.filter((e) => e.date === t);
+    const parts = [];
+    if (now.length) parts.push('Oggi: ' + now.slice(0, 4).map((e) => (e.time ? e.time + ' ' : '') + e.title).join(' · ') + (now.length > 4 ? ' +' + (now.length - 4) : ''));
+    if (late.length) parts.push('Scadute: ' + late.length + ' (' + late.slice(0, 2).map((e) => e.title).join(', ') + (late.length > 2 ? '…' : '') + ')');
+    const au = A() ? A().oggi(t).filter((x) => x.a.push).length : 0;
+    if (au) parts.push(au + ' automazioni Claude ti scrivono oggi');
+    return { titolo: 'Gestionale · ' + L.fmtDate(t), testo: parts.join('\n') || 'Nessuna scadenza per oggi.' };
+  };
+  const mostraNotifica = async (d) => {
+    const opt = { body: d.testo, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'oggi-' + L.today(), data: { url: './#/oggi' } };
+    try { const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration()); if (reg) return reg.showNotification(d.titolo, opt); } catch (e) { /* ricado sotto */ }
+    new Notification(d.titolo, opt);
+  };
+  // una volta al giorno, dopo l'ora scelta, appena apri o riprendi l'app (senza server non si può svegliare un'app chiusa: per questo c'è anche l'Agenda del giorno di Claude)
+  const notificaGiorno = (forza) => {
+    const s = db.settings; if (!notifOk() || (!s.notifOn && !forza)) return;
+    const hm = new Date().toTimeString().slice(0, 5);
+    if (!forza && (s.notifUltima === L.today() || hm < (s.notifOra || '07:45'))) return;
+    s.notifUltima = L.today(); save(); mostraNotifica(digestOggi());
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notificaGiorno(); });
+  function automOggi() {
+    const t = L.today(), r = A() ? A().oggi(t) : [], now = new Date().toTimeString().slice(0, 5);
+    const riga = (x) => h('div', { class: 'row', style: 'cursor:default' }, h('span', { class: 'date' }, x.molte ? x.ore[0] + '–' + x.ore[x.ore.length - 1] : x.ora),
+      h('span', { class: 't' }, x.a.nome, h('div', { class: 'note' }, x.a.cosa)), h('span', { class: 'tag' }, (x.a.push ? '🔔 ' : '') + x.a.area));
+    return h('div', {}, h('h3', {}, '🤖 Automazioni di Claude oggi'),
+      h('p', { class: 'note' }, r.length + ' in programma · 🔔 = ti scrive con una notifica sul telefono. Elenco completo e notifiche del gestionale in ', h('a', { href: '#/impostazioni' }, 'Impostazioni'), '.'),
+      ...r.filter((x) => x.ore[x.ore.length - 1] >= now).slice(0, 12).map(riga),
+      r.some((x) => x.ore[x.ore.length - 1] < now) ? h('details', {}, h('summary', {}, 'Già girate oggi'), ...r.filter((x) => x.ore[x.ore.length - 1] < now).map(riga)) : '');
+  }
+  function automSection() {
+    const s = db.settings, L2 = A() ? A().LISTA : [];
+    const stato = () => (!('Notification' in window) ? 'Questo browser non supporta le notifiche.' : Notification.permission === 'granted' ? (s.notifOn ? 'Attive' : 'Permesso dato ma spente') : Notification.permission === 'denied' ? 'Bloccate dal browser: riattivale dalle impostazioni del sito.' : 'Non ancora attivate');
+    const st = h('span', { class: 'note' }, stato());
+    const ora = h('input', { type: 'time', id: 's-notifOra' }); ora.value = s.notifOra || '07:45';
+    ora.addEventListener('change', () => { s.notifOra = ora.value; save(); toast('Ora salvata'); });
+    const aree = [...new Set(L2.map((a) => a.area))];
+    return h('div', {},
+      h('h3', {}, '🔔 Notifiche del gestionale'),
+      h('p', { class: 'note' }, 'Ogni giorno, alla prima apertura dopo l\'ora scelta, ricevi una notifica con scadenze di oggi e arretrati. Per una notifica anche ad app chiusa c\'è l\'automazione "Agenda del giorno" di Claude (qui sotto).'),
+      h('div', { class: 'set' }, h('div', { class: 'fld' }, h('label', { for: 's-notifOra' }, 'Dopo che ora'), ora)),
+      h('div', { class: 'bar' },
+        btn(s.notifOn && notifOk() ? 'Disattiva notifiche' : '🔔 Attiva notifiche', async () => {
+          if (s.notifOn && notifOk()) { s.notifOn = false; save(); st.textContent = stato(); return; }
+          if (!('Notification' in window)) return toast('Notifiche non supportate');
+          const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+          if (p === 'granted') { s.notifOn = true; save(); st.textContent = stato(); notificaGiorno(true); } else st.textContent = stato();
+        }, 'pri'),
+        btn('Prova ora', () => (notifOk() ? notificaGiorno(true) : toast('Prima attiva le notifiche')), ''), st),
+      h('h3', {}, '🤖 Automazioni create in Claude'),
+      h('p', { class: 'note' }, 'Girano da sole sui server di Claude agli orari indicati; 🔔 = ti mandano una notifica. Si gestiscono (pausa, orari, testo) dalla sezione Attività pianificate di Claude: qui le vedi tutte in un posto.'),
+      ...aree.flatMap((ar) => [h('h4', {}, ar), ...L2.filter((a) => a.area === ar).map((a) => h('div', { class: 'row', style: 'cursor:default' + (a.on ? '' : ';opacity:.55') },
+        h('span', { class: 'date' }, a.on ? 'Attiva' : 'In pausa'), h('span', { class: 't' }, a.nome, h('div', { class: 'note' }, A().quando(a.cron) + ' — ' + a.cosa)), h('span', { class: 'tag' }, a.push ? '🔔' : '')))]));
   }
 
   function seedDemo() {
@@ -2062,6 +2123,7 @@
         set('partenza', 'Luogo di partenza (nota spese)', 'text')),
       h('p', { class: 'note' }, 'Gli eventi esportati hanno un identificativo stabile: se li reimporti dopo averli modificati, il Calendario li aggiorna invece di duplicarli.'),
       tipiSection(),
+      automSection(),
       gmailSection(),
       syncSection(),
       calendarSection(),
@@ -3367,7 +3429,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v112';
+  const APP_VERSION = 'v113';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');
@@ -3519,6 +3581,7 @@
   route();
   startSync();
 
+  setTimeout(() => notificaGiorno(), 2500);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const had = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});

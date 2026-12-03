@@ -1040,7 +1040,8 @@
     const inputs = {};
     const D = ent.dlg || null, wrap = {};
     const form = h('form', { class: 'dlg-in' + (D ? ' dlg-c' : ''), method: 'dialog' }, h('h2', {}, D ? (isNew ? 'Nuovo ' : 'Modifica ') + D.name(r) : (isNew ? 'Nuovo: ' : 'Modifica: ') + ent.one),
-      D && r.pratica && byId('pratiche', r.pratica) ? h('p', { class: 'dlg-ctx' }, '📁 ' + ENT.pratiche.title(byId('pratiche', r.pratica))) : null);
+      D && r.pratica && byId('pratiche', r.pratica) ? h('p', { class: 'dlg-ctx' }, '📁 ' + ENT.pratiche.title(byId('pratiche', r.pratica))) : null,
+      ent.fields.some((f) => f.k === 'azienda' && f.to === 'aziende') && r.azienda && byId('aziende', r.azienda) ? (() => { const a = byId('aziende', r.azienda); return h('p', { class: 'dlg-ctx' }, '🏢 ' + ENT.aziende.title(a) + (a.codice ? ' · cod. ' + a.codice : '') + (a.comune ? ' · ' + a.comune : '')); })() : null);
     for (const f of ent.fields) {
       let el;
       const val = r[f.k];
@@ -3436,7 +3437,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v116';
+  const APP_VERSION = 'v117';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

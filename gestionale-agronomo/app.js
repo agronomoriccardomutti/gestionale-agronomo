@@ -1997,7 +1997,7 @@
     const aree = [...new Set(L2.map((a) => a.area))];
     return h('div', {},
       h('h3', {}, '🔔 Notifiche del gestionale'),
-      h('p', { class: 'note' }, 'Ogni giorno, alla prima apertura dopo l\'ora scelta, ricevi una notifica con scadenze di oggi e arretrati. Per una notifica anche ad app chiusa c\'è l\'automazione "Agenda del giorno" di Claude (qui sotto).'),
+      h('p', { class: 'note' }, 'Ogni giorno, alla prima apertura dopo l\'ora scelta, ricevi una notifica con scadenze di oggi e arretrati. Per una notifica anche ad app chiusa serve l\'automazione "Agenda del giorno" di Claude (qui sotto, da attivare).'),
       h('div', { class: 'set' }, h('div', { class: 'fld' }, h('label', { for: 's-notifOra' }, 'Dopo che ora'), ora)),
       h('div', { class: 'bar' },
         btn(s.notifOn && notifOk() ? 'Disattiva notifiche' : '🔔 Attiva notifiche', async () => {
@@ -3429,7 +3429,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v113';
+  const APP_VERSION = 'v114';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

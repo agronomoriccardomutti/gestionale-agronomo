@@ -1933,7 +1933,11 @@
 
   function viewOggi() {
     const t = L.today();
-    const open = allEvents().filter((e) => !e.done && (e.date >= t || !e.info)).sort(cmpEv);
+    const areaOf = (e) => (MODS.find((m) => (m.ents || []).includes(e.entKey)) || { id: 'altro', label: 'Altro', icon: '•' });
+    const tutti = allEvents().filter((e) => !e.done && (e.date >= t || !e.info)).sort(cmpEv);
+    const presenti = MODS.filter((m) => tutti.some((e) => areaOf(e).id === m.id));
+    if (ui.oggiArea && !presenti.some((m) => m.id === ui.oggiArea)) ui.oggiArea = '';
+    const open = ui.oggiArea ? tutti.filter((e) => areaOf(e).id === ui.oggiArea) : tutti;
     const dd = (e) => L.diffDays(t, e.date);
     const groups = [['Scadute', (e) => dd(e) < 0], ['Oggi', (e) => dd(e) === 0], ['Prossimi 7 giorni', (e) => dd(e) >= 1 && dd(e) <= 7], ['Entro 30 giorni', (e) => dd(e) >= 8 && dd(e) <= 30], ['Più avanti', (e) => dd(e) > 30]];
     const root = h('div', {}, h('h2', {}, '📅 Oggi — ' + L.fmtDate(t)),
@@ -1943,11 +1947,13 @@
         btn('+ Promemoria rapido', () => openForm('promemoria'), 'pri'),
         btn('📅 Esporta in Calendario', () => exportICS(open.filter((e) => e.date >= t), 'scadenze-gestionale.ics'), ''),
         btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')));
+    if (presenti.length > 1) root.append(h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
+      ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label))));
     if (!open.length) root.append(h('div', { class: 'empty' }, 'Nessuna scadenza. Aggiungi dati dalle sezioni qui sotto o carica i dati di esempio da Impostazioni.'));
     for (const [name, fn] of groups) {
       const list = open.filter(fn); if (!list.length) continue;
-      root.append(h('h3', {}, name), ...list.map((e) => h('div', { class: 'row' + (dd(e) < 0 ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
-        h('span', { class: 'date' }, L.fmtDate(e.date) + (e.time ? ' ' + e.time : '')), h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, ENT[e.entKey].label))));
+      root.append(h('h3', {}, name), ...list.map((e) => h('div', { class: 'row ar-' + areaOf(e).id + (dd(e) < 0 ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
+        h('span', { class: 'date' }, L.fmtDate(e.date) + (e.time ? ' ' + e.time : '')), h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, areaOf(e).icon + ' ' + ENT[e.entKey].label))));
     }
     root.append(automOggi());
     return root;
@@ -3429,7 +3435,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v114';
+  const APP_VERSION = 'v115';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -434,8 +434,9 @@
       dlg: { name: () => 'ispezione', skip: ['tipo', 'norma'], wide: true, chips: ['stato', 'pagamento'], rows: [['data', 'ora'], ['stato', 'pagamento'], ['periodo', 'dataCarico'], ['scadVerbale', 'campionamento'], ['km', 'kmExtra'], ['altreSpese', 'compenso'], ['destinazione', 'partenza']], sections: { data: 'Data e azienda', stato: 'Stato e pagamento', periodo: 'Gestionale e verbale', km: 'Spostamenti e compenso', note: 'Note' } },
       isDone: (r) => r.stato === 'Chiusa',
       events: (r) => {
-        const az = r.azienda ? lab('aziende', r.azienda) : '';
-        const comune = r.azienda ? ((rows('aziende').find((x) => x.id === r.azienda) || {}).comune || '') : '';
+        const ao = r.azienda ? rows('aziende').find((x) => x.id === r.azienda) || {} : {};
+        const az = r.azienda ? lab('aziende', r.azienda) + (ao.codice ? ' · cod. ' + ao.codice : '') : '';
+        const comune = ao.comune || '';
         const out = [];
         if (r.stato === 'Programmata' && r.data && !daFissare(r)) out.push({ date: r.data, time: r.ora, durationMin: 180, title: 'Ispezione ' + az, location: comune, description: [r.tipo, r.norma].filter(Boolean).join(' – ') });
         if (r.stato !== 'Chiusa' && r.scadVerbale) out.push({ date: r.scadVerbale, title: 'Consegna verbale ' + az });
@@ -3435,7 +3436,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v115';
+  const APP_VERSION = 'v116';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

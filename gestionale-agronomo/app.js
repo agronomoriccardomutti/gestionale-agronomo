@@ -870,7 +870,7 @@
       label: 'Promemoria', one: 'promemoria', order: { k: 'data', dir: 1 },
       fields: [
         { k: 'titolo', l: 'Cosa ricordare', t: 'text', req: 1 },
-        { k: 'area', l: 'Area', t: 'select', opts: ['Personale', 'Campagna', 'Casa e cascina', 'Ispezioni', 'Professione', 'Scuola'] },
+        { k: 'area', l: 'Area', t: 'select', opts: ['Personale', 'Campagna', 'Casa', 'Cascina', 'Casa e cascina', 'Ispezioni', 'Professione', 'Scuola'] },
         { k: 'data', l: 'Data', t: 'date' },
         { k: 'ora', l: 'Ora', t: 'time' },
         { k: 'priorita', l: 'Priorità', t: 'select', opts: ['Normale', 'Alta'], def: 'Normale', req: 1 },
@@ -886,7 +886,8 @@
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
     { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
-    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'mezzi', 'interventi', 'dispensa', 'vasi', 'spesaArt', 'prodotti'] },
+    { id: 'casa', label: 'Casa', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
+    { id: 'cascina', label: 'Cascina', icon: '🍑', ents: ['vasi', 'mezzi', 'interventi'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
     { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
@@ -1944,6 +1945,7 @@
   }
 
   function viewModule(mod, ek) {
+    if (mod.id === 'casa' && ['vasi', 'mezzi', 'interventi'].includes(ek)) { location.replace('#/cascina/' + ek); return h('div'); } // vecchi link
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
     const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
@@ -1953,7 +1955,7 @@
       SUMMARY[mod.id] && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
-      extra, mod.id === 'casa' && ek === 'vasi' && viewVasiTop(), body);
+      extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
   }
 
   /* ---------- Magazzino vasi (composta e confettura): giacenze, incassi, import ---------- */
@@ -3490,7 +3492,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v119';
+  const APP_VERSION = 'v120';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

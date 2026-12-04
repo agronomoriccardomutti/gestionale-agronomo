@@ -421,6 +421,9 @@
         { k: 'dataCarico', l: 'Data carico gestionale', t: 'date' },
         { k: 'campionamento', l: 'Campionamento', t: 'text' },
         { k: 'scadVerbale', l: 'Scadenza consegna verbale', t: 'date' },
+        { k: 'mezzo', l: 'Mezzo', t: 'select', opts: ['Nissan', 'Jeep', 'Honda'] },
+        { k: 'kmIni', l: 'Contachilometri partenza', t: 'number', step: '1', hint: 'Facoltativo: con partenza e ritorno i km percorsi si calcolano da soli.' },
+        { k: 'kmFin', l: 'Contachilometri ritorno', t: 'number', step: '1' },
         { k: 'km', l: 'Km percorsi (ordinari)', t: 'number', step: '1' },
         { k: 'kmExtra', l: 'Km extra', t: 'number', step: '1' },
         { k: 'altreSpese', l: 'Altre spese (€)', t: 'number', step: '0.01', fmt: 'eur' },
@@ -431,7 +434,11 @@
         { k: 'note', l: 'Note', t: 'textarea' }],
       title: (r) => (r.azienda ? lab('aziende', r.azienda) : 'Ispezione'),
       cols: ['data', 'stato', 'pagamento'],
-      dlg: { name: () => 'ispezione', skip: ['tipo', 'norma'], wide: true, chips: ['stato', 'pagamento'], rows: [['data', 'ora'], ['stato', 'pagamento'], ['periodo', 'dataCarico'], ['scadVerbale', 'campionamento'], ['km', 'kmExtra'], ['altreSpese', 'compenso'], ['destinazione', 'partenza']], sections: { data: 'Data e azienda', stato: 'Stato e pagamento', periodo: 'Gestionale e verbale', km: 'Spostamenti e compenso', note: 'Note' } },
+      dlg: { name: () => 'ispezione', skip: ['tipo', 'norma'], wide: true, chips: ['stato', 'pagamento'], rows: [['data', 'ora'], ['stato', 'pagamento'], ['periodo', 'dataCarico'], ['scadVerbale', 'campionamento'], ['mezzo', 'kmIni'], ['kmFin', 'km'], ['kmExtra', 'altreSpese'], ['compenso'], ['destinazione', 'partenza']], sections: { data: 'Data e azienda', stato: 'Stato e pagamento', periodo: 'Gestionale e verbale', mezzo: 'Spostamenti e compenso', note: 'Note' } },
+      live: (I) => { // km percorsi = contachilometri ritorno − partenza
+        const a = I.kmIni.value, b = I.kmFin.value;
+        if (a !== '' && b !== '' && +b >= +a) { I.km.value = String(+b - +a); I.km.readOnly = true; I.km.title = 'Calcolato da contachilometri'; } else { I.km.readOnly = false; I.km.title = ''; }
+      },
       isDone: (r) => r.stato === 'Chiusa',
       events: (r) => {
         const ao = r.azienda ? rows('aziende').find((x) => x.id === r.azienda) || {} : {};
@@ -3437,7 +3444,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v117';
+  const APP_VERSION = 'v118';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

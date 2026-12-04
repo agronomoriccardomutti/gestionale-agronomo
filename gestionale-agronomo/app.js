@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'vasi', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -117,6 +117,7 @@
   const gmailActions = [{ label: '✉️ Scrivi (Gmail)', show: (r) => !!r.email, href: (r) => gmailCompose(r.email) }, { label: '🔍 Mail in Gmail', show: (r) => !!(r.email || r.nome || r.cognome || r.ragione), href: (r) => gmailSearch(r.email ? 'from:' + r.email + ' OR to:' + r.email : '"' + ([r.cognome, r.nome].filter(Boolean).join(' ') || r.ragione) + '"') }];
   const SP_CAT = ['Spesa alimentare','Carburante','Manutenzione veicoli','Assicurazione/Bollo','Casa/Utenze','Telefono/Internet','Farmacia','Salute','Abbigliamento','Bar','Ristoranti/Svago','Regali','Libri/Cultura','Amazon','Figlie','Abbonamenti','Rate/Finanziamenti','Tasse/Imposte','Altro'];
   const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti']);
+  const VASI_P = ['Confettura Extra (tappo argento)', 'Composta (tappo oro)'];
   const SP_VEI = ['Nissan', 'Jeep Compass', 'Africa Twin', 'Trattore Landini'];
   /* Elenchi a tendina del registro trattamenti (avversità e fasi fenologiche, scala BBCH). Voci già usate nei tuoi trattamenti si aggiungono da sole. */
   /* Fitoregolatori ammessi dai Disciplinari Piemonte 2026 (tabella "Fitoregolatori frutticole"): voce -> sostanze attive impiegabili */
@@ -781,6 +782,21 @@
       dlg: { name: () => 'articolo in dispensa', focus: 'nome', rows: [['luogo', 'quantita'], ['scadenza', 'categoria']] },
       title: (r) => r.nome || 'Articolo', cols: ['luogo', 'quantita', 'scadenza'],
     },
+    vasi: {
+      label: '🍑 Magazzino vasi', one: 'movimento vasi', order: { k: 'data', dir: -1 },
+      fields: [
+        { k: 'data', l: 'Data', t: 'date', req: 1, def: 'today' },
+        { k: 'prodotto', l: 'Prodotto', t: 'select', opts: VASI_P, def: VASI_P[0], req: 1 },
+        { k: 'tipo', l: 'Movimento', t: 'select', opts: ['Carico', 'Etichettatura', 'Scarico'], def: 'Carico', req: 1, hint: 'Carico = vasi nuovi · Etichettatura = vasi etichettati · Scarico = vendita, omaggio o scarto.' },
+        { k: 'qta', l: 'Numero di vasi', t: 'number', step: '1', req: 1 },
+        { k: 'motivo', l: 'Motivo (solo scarico)', t: 'select', opts: ['Vendita', 'Omaggio', 'Rotto o scartato'] },
+        { k: 'prezzo', l: 'Prezzo per vaso € (vendita)', t: 'number', step: '0.01', fmt: 'eur' },
+        { k: 'incassato', l: 'Incassato € (vendita)', t: 'number', step: '0.01', fmt: 'eur', hint: 'Lascia vuoto se incassato per intero; scrivi 0 se non ancora pagato.' },
+        { k: 'nota', l: 'Nota (mercatino, cliente…)', t: 'text' }],
+      dlg: { name: () => 'movimento vasi', focus: 'qta', rows: [['data', 'prodotto'], ['tipo', 'qta'], ['motivo', 'prezzo'], ['incassato']] },
+      title: (r) => (r.tipo || 'Movimento') + ' ' + (r.qta || 0) + ' · ' + (r.prodotto || '').split(' (')[0].replace(' Extra', '') + (r.nota ? ' · ' + r.nota : ''),
+      cols: ['data', 'motivo', 'incassato'],
+    },
     mezzi: {
       label: '🔧 Mezzi', one: 'mezzo', order: { k: 'nome', dir: 1 },
       fields: [
@@ -870,7 +886,7 @@
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
     { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
-    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'mezzi', 'interventi', 'dispensa', 'spesaArt', 'prodotti'] },
+    { id: 'casa', label: 'Casa e cascina', icon: '🏠', ents: ['manutenzioni', 'mezzi', 'interventi', 'dispensa', 'vasi', 'spesaArt', 'prodotti'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
     { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
@@ -1937,7 +1953,37 @@
       SUMMARY[mod.id] && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
-      extra, body);
+      extra, mod.id === 'casa' && ek === 'vasi' && viewVasiTop(), body);
+  }
+
+  /* ---------- Magazzino vasi (composta e confettura): giacenze, incassi, import ---------- */
+  const vasiMov = () => rows('vasi');
+  const vasiImp = (m) => (m.tipo === 'Scarico' && m.motivo === 'Vendita') ? (m.prezzo != null && m.prezzo !== '' ? +m.prezzo * (+m.qta || 0) : (+m.qta || 0) * (+db.settings.listinoVasi || 3.5)) : 0;
+  const vasiInc = (m) => (m.incassato != null && m.incassato !== '' ? +m.incassato : vasiImp(m));
+  function vasiStat(p) {
+    const st = { car: 0, eti: 0, usc: 0, ven: 0, inc: 0 };
+    for (const m of vasiMov()) { if (m.prodotto !== p) continue; const q = +m.qta || 0;
+      if (m.tipo === 'Carico') st.car += q; else if (m.tipo === 'Etichettatura') st.eti += q; else if (m.tipo === 'Scarico') { st.usc += q; st.ven += vasiImp(m); st.inc += (m.motivo === 'Vendita' ? vasiInc(m) : 0); } }
+    st.daEt = st.car - st.eti; st.pronti = st.eti - st.usc; return st;
+  }
+  function viewVasiTop() {
+    const lst = +db.settings.listinoVasi || 3.5; let tot = 0, ven = 0, inc = 0;
+    const cards = VASI_P.map((p, i) => { const s = vasiStat(p); tot += s.daEt + s.pronti; ven += s.ven; inc += s.inc;
+      return h('div', { class: 'vs-card ' + (i ? 'vs-or' : 'vs-ar') }, h('b', {}, p.split(' (')[0]), h('small', {}, p.match(/\((.*)\)/)[1]),
+        h('div', { class: 'vs-big' }, String(s.pronti), h('span', {}, ' pronti per la vendita')),
+        h('div', { class: 'vs-g' }, h('span', {}, 'Da etichettare ', h('b', {}, String(s.daEt))), h('span', {}, 'Caricati ', h('b', {}, String(s.car))), h('span', {}, 'Usciti ', h('b', {}, String(s.usc))), h('span', {}, 'Venduto ', h('b', {}, L.eur(s.ven)))),
+        (s.pronti < 0 || s.daEt < 0) && h('p', { class: 'note', style: 'color:#b3261e' }, '⚠ giacenza negativa: controlla i movimenti')); });
+    const teo = tot * lst, im = h('input', { type: 'number', step: '0.01', min: '0', value: String(lst), style: 'width:90px' });
+    im.addEventListener('change', () => { const v = parseFloat(String(im.value).replace(',', '.')); if (v >= 0) { db.settings.listinoVasi = v; save(); route(); } });
+    const fi = h('input', { type: 'file', accept: '.json', hidden: true });
+    fi.addEventListener('change', async () => { try { const arr = JSON.parse(await fi.files[0].text()); let n = 0;
+      for (const x of arr) { const id = toUuid('vasi-' + x.id); if (rows('vasi').some((r) => r.id === id)) continue;
+        const rec = { id, data: x.data, prodotto: x.prodotto === 'composta' ? VASI_P[1] : VASI_P[0], tipo: { carico: 'Carico', etichettatura: 'Etichettatura', scarico: 'Scarico' }[x.tipo], qta: x.qta, nota: x.nota || '', updated: NOW() };
+        if (x.motivo) rec.motivo = x.motivo; if (x.prezzo != null) rec.prezzo = x.prezzo; if (x.incassato != null) rec.incassato = x.incassato; rows('vasi').push(rec); n++; }
+      save(); route(); toast(n + ' movimenti importati'); } catch (e) { toast('File non valido'); } });
+    return h('div', {}, tiles([['Vasi in magazzino', String(tot)], ['Incassato', L.eur(inc)], ['Da incassare', L.eur(ven - inc), ven - inc > 0.004], ['Incasso teorico', L.eur(teo)]]),
+      h('div', { class: 'vs-cards' }, cards),
+      h('div', { class: 'bar' }, h('label', { class: 'note' }, 'Listino €/vaso ', im), btn('+ Movimento', () => openForm('vasi'), 'pri'), btn('📥 Importa movimenti (.json)', () => fi.click(), ''), fi));
   }
 
   function viewOggi() {
@@ -3444,7 +3490,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v118';
+  const APP_VERSION = 'v119';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

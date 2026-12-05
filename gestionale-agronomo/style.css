@@ -586,3 +586,8 @@ body.has-side{padding-right:min(520px,42vw)}
 .vs-ar{border-left-color:#aeb5bb}.vs-or{border-left-color:#c99a2e}
 .vs-card small{display:block;opacity:.7}.vs-big{font-size:42px;font-weight:700;line-height:1.1;margin:6px 0}.vs-big span{font-size:14px;font-weight:400;opacity:.7}
 .vs-g{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}
+
+/* scontrino */
+.sc-r{display:grid;grid-template-columns:auto 1fr 52px auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,#ddd)}
+.sc-r select{grid-column:2/4;font-size:13px}.sc-r small{grid-column:1/-1}.sc-p{font-weight:600;white-space:nowrap}
+.sc-h{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}.sc-o{display:block;margin:6px 0}

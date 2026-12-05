@@ -1769,6 +1769,63 @@
       sez('Semine / concimazioni ' + anno, se, 'qcSemine', { campi: c.idc, ha: c.ha }, (o) => riga('qcSemine', o, o.prodotto || 'Semina', [o.quantita ? L.num(o.quantita) + ' kg' : '', o.doseHa ? o.doseHa + ' kg/ha' : ''].filter(Boolean).join(' · ')), 'Nessuna semina o concimazione.'));
   }
 
+
+  /* ---------- Scontrino: foto -> articoli (OCR nel telefono, funziona anche offline) ---------- */
+  const caricaJs = (src, test) => test() ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('file ' + src + ' non disponibile')); document.head.append(sc); });
+  async function preparaFoto(file) { // riduce e schiarisce la foto: l'OCR è più veloce e preciso
+    const bmp = await createImageBitmap(file), k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.35)'; g.drawImage(bmp, 0, 0, c.width, c.height); return c;
+  }
+  function openScontrino() {
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    const msg = h('p', { class: 'note' }, 'Fotografa lo scontrino ben disteso e illuminato: leggo gli articoli e i prezzi.'), area = h('div');
+    const close = () => dlg.close();
+    const fi = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+    const revisione = (r) => {
+      const righe = r.righe.map((x) => ({ ...x, on: true, lista: window.Scontrino.trova(x.nome, rows('spesaArt').filter((a) => !a.preso)) }));
+      const data = h('input', { type: 'date', value: r.data || L.today() }), neg = h('input', { type: 'text', value: r.negozio || '', placeholder: 'Negozio' });
+      const somma = () => righe.filter((x) => x.on).reduce((t, x) => t + x.prezzo * 1, 0);
+      const tot = h('input', { type: 'number', step: '0.01', min: '0', value: String(r.totale != null ? r.totale : Math.round(somma() * 100) / 100) });
+      const cDisp = h('input', { type: 'checkbox', checked: true }), cPresi = h('input', { type: 'checkbox', checked: true }), cSpesa = h('input', { type: 'checkbox', checked: true });
+      const lista = h('div', { class: 'sc-rows' }, righe.map((x) => {
+        const ck = h('input', { type: 'checkbox', checked: true, onchange: () => { x.on = ck.checked; } });
+        const nm = h('input', { type: 'text', value: x.nome, onchange: () => { x.nome = nm.value.trim(); x.lista = window.Scontrino.trova(x.nome, rows('spesaArt').filter((a) => !a.preso)); } });
+        const qt = h('input', { type: 'number', min: '1', step: '1', value: String(x.qta), style: 'width:52px', onchange: () => { x.qta = Math.max(1, parseInt(qt.value, 10) || 1); } });
+        const rp = h('select', { onchange: () => { x.reparto = rp.value; } }, ['Verdura', 'Legumi', 'Proteine', 'Latticini', 'Cereali e pane', 'Frutta', 'Frutta secca e semi', 'Condimenti', 'Altro'].map((o) => h('option', { value: o, selected: o === x.reparto }, o)));
+        return h('div', { class: 'sc-r' }, ck, nm, qt, h('span', { class: 'sc-p' }, L.eur(x.prezzo)), rp, x.lista && h('small', { class: 'note' }, '✓ in lista: ' + x.lista.nome));
+      }));
+      const applica = () => {
+        const sel = righe.filter((x) => x.on && x.nome); let nd = 0, np = 0;
+        for (const x of sel) {
+          if (cDisp.checked) { const ex = rows('dispensa').find((d) => window.Scontrino.norm(d.nome) === window.Scontrino.norm(x.nome)); if (ex) { ex.quantita = (+ex.quantita || 0) + x.qta; ex.updated = NOW(); } else rows('dispensa').push({ id: uid(), nome: x.nome, luogo: 'Dispensa', quantita: x.qta, scadenza: '', categoria: x.reparto, updated: NOW() }); nd++; }
+          if (cPresi.checked) { const a = window.Scontrino.trova(x.nome, rows('spesaArt').filter((q) => !q.preso)); if (a) { a.preso = true; a.updated = NOW(); np++; } }
+        }
+        const t = parseFloat(String(tot.value).replace(',', '.'));
+        if (cSpesa.checked && t > 0) rows('movimenti').push({ id: uid(), tipo: 'Uscita', data: data.value || L.today(), importo: t, descrizione: 'Spesa' + (neg.value ? ' ' + neg.value : ''), categoria: 'Spesa alimentare', updated: NOW() });
+        save(); close(); route(); toast([nd && nd + ' in dispensa', np && np + ' segnati presi', cSpesa.checked && t > 0 && 'uscita ' + L.eur(t)].filter(Boolean).join(' · ') || 'Fatto');
+      };
+      area.replaceChildren(h('p', { class: 'note' }, righe.length ? 'Controlla le righe: correggi i nomi, togli la spunta a ciò che non serve.' : 'Non ho riconosciuto righe: riprova con una foto più nitida.'), lista,
+        h('div', { class: 'sc-h' }, h('label', { class: 'nf' }, h('small', {}, 'Negozio'), neg), h('label', { class: 'nf' }, h('small', {}, 'Data'), data), h('label', { class: 'nf' }, h('small', {}, 'Totale €'), tot)),
+        h('label', { class: 'sc-o' }, cDisp, ' Aggiungi gli articoli alla Dispensa'), h('label', { class: 'sc-o' }, cPresi, ' Segna “Già presi” gli articoli in lista'), h('label', { class: 'sc-o' }, cSpesa, ' Registra l’uscita in Spese (Spesa alimentare)'),
+        h('div', { class: 'dlg-btns' }, btn('Conferma', applica, 'pri'), btn('Annulla', close, '')));
+    };
+    const leggi = async (file) => {
+      try {
+        msg.textContent = 'Preparo la foto…'; const cv = await preparaFoto(file);
+        await caricaJs('scontrino.js', () => window.Scontrino); await caricaJs('vendor/ocr/tesseract.min.js', () => window.Tesseract);
+        const base = new URL('vendor/ocr/', location.href).href;
+        msg.textContent = 'Leggo lo scontrino… (la prima volta carica il dizionario italiano, può servire un minuto)';
+        const w = await window.Tesseract.createWorker('ita', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: true, logger: (m) => { if (m.status === 'recognizing text') msg.textContent = 'Leggo lo scontrino… ' + Math.round((m.progress || 0) * 100) + '%'; } });
+        const { data } = await w.recognize(cv); await w.terminate();
+        msg.textContent = ''; revisione(window.Scontrino.parse(data.text || ''));
+      } catch (e) { msg.textContent = 'Lettura non riuscita: ' + (e.message || e) + '. Riprova o inserisci a mano.'; }
+    };
+    fi.addEventListener('change', () => { if (fi.files[0]) leggi(fi.files[0]); });
+    dlg.append(h('h3', {}, '🧾 Scontrino della spesa'), msg, area, fi, h('div', { class: 'dlg-btns' }, btn('📷 Fotografa / scegli foto', () => fi.click(), 'pri'), btn('Chiudi', close, '')));
+    dlg.showModal();
+  }
+
   function viewSpesaGlic() {
     const lista = rows('spesaArt'), has = (n) => lista.some((x) => (x.nome || '').toLowerCase() === n.toLowerCase());
     const add = (nome, cat) => { if (has(nome)) return toast(nome + ' è già in lista'); rows('spesaArt').push({ id: uid(), nome, categoria: cat, preso: false, updated: NOW() }); save(); route(); };
@@ -1794,7 +1851,7 @@
       h('p', { class: 'note' }, 'Indicazioni generali: non sostituiscono il piano alimentare del tuo medico o dietista.'));
     return h('div', { class: 'pr' },
       h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('b', {}, String(daPrendere.length)), h('span', {}, 'Da prendere')), h('div', { class: 'tile' }, h('b', {}, String(presi.length)), h('span', {}, 'Già presi'))),
-      h('div', { class: 'bar az-act' }, btn('📷 Scansiona prodotto', () => openScan(), 'pri'), btn('+ Altro articolo', () => openForm('spesaArt', null), ''), btn('📋 Copia lista', copia, ''), btn('🧹 Togli i presi', togli, ''),
+      h('div', { class: 'bar az-act' }, btn('📷 Scansiona prodotto', () => openScan(), 'pri'), btn('🧾 Scontrino', () => openScontrino(), 'pri'), btn('+ Altro articolo', () => openForm('spesaArt', null), ''), btn('📋 Copia lista', copia, ''), btn('🧹 Togli i presi', togli, ''),
         btn('💶 Registra la spesa', () => openForm('movimenti', null, { tipo: 'Uscita', data: L.today(), categoria: 'Spesa alimentare', descrizione: 'Spesa alimentare' }), '')),
       h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Lista della spesa', h('span', { class: 'az-n' }, lista.length))), listaEl),
       cat, evita);
@@ -3492,7 +3549,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v120';
+  const APP_VERSION = 'v121';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

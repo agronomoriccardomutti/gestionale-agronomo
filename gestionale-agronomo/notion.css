@@ -1,0 +1,64 @@
+/* Stile "Notion": pagine bianche, testo scuro caldo, bordi sottilissimi, sidebar a sinistra su schermo largo.
+   Si attiva con body.nt (Impostazioni → Aspetto). Senza la classe l'app resta com'è. */
+body.nt{
+  --bg:#fff;--card:#fff;--ink:#37352f;--mut:#787774;--bd:#e9e9e7;--chip:#f1f1ef;--pri:#2383e2;--pri-ink:#fff;--warn:#eb5757;
+  --side:#f7f7f5;--hov:#efefed;--sel:#e7f3f8;--sh:0 0 0 1px rgba(15,15,15,.05),0 3px 6px rgba(15,15,15,.1),0 9px 24px rgba(15,15,15,.2);
+  font:16px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+@media (prefers-color-scheme:dark){body.nt{--bg:#191919;--card:#191919;--ink:rgba(255,255,255,.81);--mut:rgba(255,255,255,.46);--bd:#2f2f2f;--chip:#2b2b2b;--side:#202020;--hov:#2b2b2b;--sel:#1f3a4d;--pri:#529cca}}
+body.nt h2{font-size:34px;line-height:1.15;font-weight:700;letter-spacing:-.01em;margin:8px 0 16px}
+body.nt h3{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--mut);margin:26px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--bd)}
+body.nt h4{font-size:14px;color:var(--mut);margin:14px 0 4px}
+body.nt a{color:inherit;text-decoration-color:var(--bd);text-underline-offset:3px}
+/* barra in alto e navigazione */
+body.nt .top{border:0;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 16px 6px}
+body.nt .top strong{font-weight:600;font-size:14px}body.nt .ver{opacity:.5}
+body.nt nav{background:var(--bg);border-top:1px solid var(--bd)}
+body.nt nav a{border-radius:6px;margin:3px 2px;padding:5px 4px 4px;color:var(--mut)}
+body.nt nav a.on,body.nt nav a.on::before,body.nt nav a.on::after{border:0;box-shadow:none}
+body.nt nav a.on{background:var(--hov);color:var(--ink);font-weight:600}
+@media (min-width:900px){
+  body.nt{padding-bottom:0}
+  body.nt .top{position:fixed;left:0;top:0;width:248px;height:74px;background:var(--side);z-index:6;padding:14px 14px 6px;flex-wrap:wrap;align-content:center;line-height:1.2}
+  body.nt .top .ver,body.nt .top .sync{font-size:11px;margin-left:0}
+  body.nt .top strong{flex:1}
+  body.nt nav{top:74px;bottom:0;right:auto;left:0;width:248px;flex-direction:column;overflow-y:auto;background:var(--side);border:0;border-right:1px solid var(--bd);padding:4px 8px 16px;z-index:5}
+  body.nt nav a{flex:0 0 auto;display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;margin:1px 0;padding:6px 10px;border-radius:6px}
+  body.nt nav a .i{display:inline;font-size:18px;width:22px;text-align:center}
+  body.nt nav a:hover{background:var(--hov)}
+  body.nt main{margin-left:248px;max-width:none;padding:44px max(48px,calc((100vw - 248px - 980px)/2)) 80px}
+}
+/* blocchi */
+body.nt .tile{border-radius:6px;background:var(--bg);box-shadow:none}
+body.nt .tile b{font-size:22px;font-weight:600}
+body.nt .chip{border-radius:4px;padding:3px 10px;font-size:14px;background:var(--chip)}
+body.nt .chip.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(35,131,226,.35)}
+body.nt button,body.nt .btn{border-radius:6px;padding:6px 12px;background:var(--bg);border:1px solid var(--bd);box-shadow:0 1px 0 rgba(15,15,15,.03);transition:background .12s}
+body.nt button:hover,body.nt .btn:hover{background:var(--hov)}
+body.nt button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:500}
+body.nt button.pri:hover{filter:brightness(.94);background:var(--pri)}
+body.nt button.del{color:var(--warn)}
+body.nt input,body.nt select,body.nt textarea{border-radius:6px;border:1px solid var(--bd);background:var(--side);padding:7px 9px}
+body.nt input:focus,body.nt select:focus,body.nt textarea:focus{outline:0;background:var(--bg);border-color:var(--pri);box-shadow:0 0 0 3px rgba(35,131,226,.18)}
+/* elenchi: righe piatte con linea sottile, come un database a tabella */
+body.nt .list{gap:0}
+body.nt .card{box-shadow:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;padding:9px 6px;background:transparent;transition:background .1s}
+body.nt .card:hover,body.nt .row:hover{background:var(--hov)}
+body.nt .card-t{font-weight:500}
+body.nt .badge{border-radius:4px;background:var(--chip);font-size:12px}
+body.nt .row{box-shadow:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:transparent;padding:7px 6px;margin:0}
+body.nt .row[class*="ar-"]{border-left:3px solid var(--ar);background:transparent}
+body.nt .row[class*="ar-"] .tag{background:var(--arb);color:var(--ink);border-radius:4px;padding:0 7px}
+body.nt .ar-leg .chip[class*="ar-"]{background:var(--arb);border-left:0;box-shadow:inset 3px 0 0 var(--ar)}
+body.nt .ar-leg .chip.on{background:var(--sel);color:var(--ink)}
+body.nt .ar-leg .chip[class*="ar-"].on{background:var(--ar);color:#fff;box-shadow:none}
+body.nt .vs-card,body.nt .sc-r{border-radius:6px}
+/* finestre e pannello laterale */
+body.nt dialog{border:0;border-radius:8px;box-shadow:var(--sh)}
+body.nt dialog.side{border-radius:0;box-shadow:-1px 0 0 var(--bd)}
+body.nt dialog::backdrop{background:rgba(15,15,15,.6)}
+body.nt .dlg-in h2{font-size:26px}
+body.nt #toast{border-radius:6px;background:#37352f}
+@media (max-width:600px){body.nt h2{font-size:27px}}
+body.nt nav a.on::before{display:none}

@@ -2108,6 +2108,12 @@
       ...r.filter((x) => x.ore[x.ore.length - 1] >= now).slice(0, 12).map(riga),
       r.some((x) => x.ore[x.ore.length - 1] < now) ? h('details', {}, h('summary', {}, 'Già girate oggi'), ...r.filter((x) => x.ore[x.ore.length - 1] < now).map(riga)) : '');
   }
+  function stileSection() {
+    const s = db.settings, sel = h('select', { id: 's-stile' }, h('option', { value: 'notion' }, 'Notion (pagine bianche, barra laterale su schermo largo)'), h('option', { value: 'classico' }, 'Classico (verde)'));
+    sel.value = s.stile === 'classico' ? 'classico' : 'notion';
+    sel.addEventListener('change', () => { s.stile = sel.value; save(); document.body.classList.toggle('nt', s.stile !== 'classico'); toast('Aspetto cambiato'); });
+    return h('div', {}, h('h3', {}, '🎨 Aspetto'), h('div', { class: 'set' }, h('div', { class: 'fld' }, h('label', { for: 's-stile' }, 'Stile dell\'app'), sel)));
+  }
   function automSection() {
     const s = db.settings, L2 = A() ? A().LISTA : [];
     const stato = () => (!('Notification' in window) ? 'Questo browser non supporta le notifiche.' : Notification.permission === 'granted' ? (s.notifOn ? 'Attive' : 'Permesso dato ma spente') : Notification.permission === 'denied' ? 'Bloccate dal browser: riattivale dalle impostazioni del sito.' : 'Non ancora attivate');
@@ -2242,6 +2248,7 @@
         set('soglia', 'Soglia ricavi forfettario (€)', 'number', { min: 0, step: 1000 }),
         set('partenza', 'Luogo di partenza (nota spese)', 'text')),
       h('p', { class: 'note' }, 'Gli eventi esportati hanno un identificativo stabile: se li reimporti dopo averli modificati, il Calendario li aggiorna invece di duplicarli.'),
+      stileSection(),
       tipiSection(),
       automSection(),
       gmailSection(),
@@ -3549,7 +3556,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v121';
+  const APP_VERSION = 'v122';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');
@@ -3701,6 +3708,7 @@
   route();
   startSync();
 
+  document.body.classList.toggle('nt', db.settings.stile !== 'classico');
   setTimeout(() => notificaGiorno(), 2500);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const had = !!navigator.serviceWorker.controller;

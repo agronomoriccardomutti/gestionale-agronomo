@@ -2028,14 +2028,26 @@
   /* ---------- Quaderno di campagna: schermata iniziale a riquadri ---------- */
   function viewCampagnaHome(mod) {
     const az = rows('qcAzienda')[0] || {}, anno = az.campagna || year();
+    const pdf = () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e)));
+    const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
+    const esporta = async () => { const o = { formato: 'gestionale-quaderno', anno }; for (const k of QC_KEYS) o[k] = rows(k);
+      await deliver(JSON.stringify(o), 'quaderno-' + anno + '.json', 'application/json'); toast('Dati esportati'); };
+    const go = (ek) => () => { location.hash = '#/campagna/' + ek; }, nuovo = (ek, p) => () => openForm(ek, null, p);
     const T = [
-      ['📋', 'Anagrafica e stampa quaderno', 'qcAzienda', null], ['🌳', 'Campi e colture', 'qcCampi', 'qcCampi'], ['🗂️', 'Scheda campo', 'schedaCampo', null],
-      ['💧', 'Trattamenti fitosanitari', 'qcTrattamenti', 'qcTrattamenti'], ['🌱', 'Concimazioni / semine', 'qcSemine', 'qcSemine'], ['🚜', 'Operazioni colturali', 'qcOperazioni', 'qcOperazioni'],
-      ['🧪', 'Prodotti (magazzino)', 'qcProdotti', 'qcProdotti'], ['🛒', 'Acquisti', 'qcAcquisti', 'qcAcquisti'], ['🧺', 'Raccolte', 'raccolte', 'raccolte'],
-      ['🗺️', 'Parcelle', 'parcelle', 'parcelle'], ['📦', 'Magazzino', 'magazzino', 'magazzino'], ['⚙️', 'Importa / esporta dati', '', null]];
-    return h('div', {}, h('h2', {}, mod.icon + ' Quaderno di campagna'),
-      h('div', { class: 'bar' }, h('b', {}, 'Campagna ' + anno), btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcAzienda' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
-      h('div', { class: 'qc-home' }, T.map(([ic, nome, ek, cnt]) => h('a', { class: 'qc-tile', href: ek ? '#/campagna/' + ek : '#/impostazioni' }, h('span', { class: 'qc-i' }, ic), h('b', {}, nome), cnt ? h('small', {}, rows(cnt).length + ' registrati') : null))));
+      ['Anagrafica', '📋', go('qcAzienda')], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi')], ['Registro Campo - STAMPA', '🖨️', pdf], ['Fitosanitari - STAMPA', '🖨️', pdf],
+      ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti')], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
+      ['Fasi Fenologiche', '🌸', go('schedaCampo')], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', pdf], ['Fertilizzanti', '🧪', go('qcProdotti')],
+      ['Asporti', '⚖️', go('qcCampi')], ['Stima Asporti - STAMPA', '🖨️', pdf], ['Inserimento Sementi', '➕', nuovo('qcSemine', {})], ['Fitosanitari', '🧴', go('qcProdotti')],
+      ['Inserimento Fertilizzanti', '➕', nuovo('qcSemine', {})], ['Fertilizzanti - STAMPA', '🖨️', pdf], ['Registro Fertilizzazioni', '🌱', go('qcSemine')], ['Registro Semine - STAMPA', '🖨️', pdf],
+      ['Autocertificazione Irroratrice - STAMPA', '🖨️', pdf], ['Acquisti', '🛒', go('qcAcquisti')], ['Scheda campo', '🗂️', go('schedaCampo')], ['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]];
+    const q = h('input', { type: 'search', placeholder: 'Cercare', 'aria-label': 'Cercare' });
+    const tiles2 = T.map(([n, ic, fn]) => h('a', { class: 'qc-tile', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', { class: 'qc-i' }, ic), h('b', {}, n)));
+    const lista = T.map(([n, ic, fn]) => h('a', { class: 'qc-li', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', {}, ic), n));
+    q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); for (const e of [...tiles2, ...lista]) e.hidden = !!v && !e.dataset.n.includes(v); });
+    return h('div', { class: 'qc-wrap' },
+      h('aside', { class: 'qc-side' }, h('div', { class: 'qc-t' }, '🏠 Quaderno di Campagna ' + anno), q, h('a', { class: 'qc-li', href: '#/oggi' }, h('span', {}, '📅'), 'Calendario'), h('hr'), ...lista),
+      h('div', { class: 'qc-main' }, h('h2', {}, mod.icon + ' Quaderno di Campagna ' + anno), h('div', { class: 'bar' }, btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcAzienda' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
+        h('div', { class: 'qc-home' }, tiles2), fi));
   }
 
   function viewModule(mod, ek) {
@@ -3658,7 +3670,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v130';
+  const APP_VERSION = 'v131';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

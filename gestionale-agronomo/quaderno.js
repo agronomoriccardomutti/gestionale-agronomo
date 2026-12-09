@@ -51,7 +51,8 @@
     const a = d.azienda || {};
     [['ragione', 'Ragione sociale'], ['cuaa', 'CUAA'], ['piva', 'Partita IVA'], ['indirizzo', 'Indirizzo sede'], ['comune', 'Comune sede'], ['prov', 'Provincia'], ['titolare', 'Cognome e nome del titolare'], ['nascita', 'Data di nascita'], ['nascitaComune', 'Comune di nascita']]
       .forEach(([k, l]) => { if (!has(a[k])) m('Anagrafica', l, 'Compilare nei dati azienda', { e: 'qcAzienda', r: d.azienda, f: k }); });
-    if (!has(a.macchina)) m('Autocertificazione', 'Macchina irroratrice', 'Indicare la macchina nei dati azienda', { e: 'qcAzienda', r: d.azienda, f: 'macchina' });
+    if (!has(a.macchina)) m('Autocertificazione', 'Macchina irroratrice', 'Compilare l\'autocertificazione ' + d.anno, { e: 'qcAutocert', r: d.autocert || null, f: 'macchina' });
+    if (!has(a.dataAutocert)) m('Autocertificazione', 'Data autocertificazione', 'Compilare l\'autocertificazione ' + d.anno, { e: 'qcAutocert', r: d.autocert || null, f: 'data' });
     const campi = d.campi || [];
     if (!campi.length) m('Campi', 'Nessun campo registrato', 'Importare o inserire i campi', { e: 'qcCampi', r: null });
     for (const c of campi) {

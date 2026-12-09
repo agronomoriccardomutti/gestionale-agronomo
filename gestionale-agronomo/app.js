@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'vasi', 'mezzi', 'interventi', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'vasi', 'mezzi', 'interventi', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -222,11 +222,16 @@
         { k: 'indirizzo', l: 'Sede legale – indirizzo e n. civico', t: 'text' }, { k: 'comune', l: 'Sede legale – CAP e comune', t: 'text' }, { k: 'prov', l: 'Provincia', t: 'text' },
         { k: 'ubIndirizzo', l: 'Ubicazione azienda – indirizzo (se diversa)', t: 'text' }, { k: 'ubComune', l: 'Ubicazione – comune', t: 'text' }, { k: 'ubProv', l: 'Ubicazione – provincia', t: 'text' },
         { k: 'titolare', l: 'Titolare (cognome e nome)', t: 'text' }, { k: 'nascita', l: 'Data di nascita', t: 'date' }, { k: 'nascitaComune', l: 'Comune di nascita', t: 'text' },
-        { k: 'disciplinare', l: 'Regime / disciplinare', t: 'text', def: 'PSR - Produzione Integrata' },
-        { k: 'campagna', l: 'Campagna (anno)', t: 'number', step: '1', def: 2026 },
-        { k: 'macchina', l: 'Macchina irroratrice', t: 'text', def: 'POMPA SPALLEGGIATA' },
-        { k: 'dataAutocert', l: 'Data autocertificazione irroratrice', t: 'date' }],
-      title: (r) => r.ragione || 'Dati azienda', cols: ['cuaa', 'campagna'],
+        { k: 'disciplinare', l: 'Regime / disciplinare', t: 'text', def: 'PSR - Produzione Integrata' }],
+      title: (r) => r.ragione || 'Dati azienda', cols: ['cuaa'],
+    },
+    qcAutocert: {
+      label: 'Autocertificazione irroratrice', one: 'autocertificazione', order: { k: 'anno', dir: -1 },
+      fields: [
+        { k: 'anno', l: 'Anno', t: 'number', step: '1', req: 1, def: new Date().getFullYear() },
+        { k: 'macchina', l: 'Macchina irroratrice', t: 'text', req: 1, def: 'POMPA SPALLEGGIATA' },
+        { k: 'data', l: 'Data autocertificazione', t: 'date', req: 1 }],
+      title: (r) => 'Autocertificazione ' + (r.anno || ''), cols: ['macchina', 'data'],
     },
     qcCampi: {
       label: 'Campi', one: 'campo', order: { k: 'idc', dir: 1 },
@@ -888,7 +893,7 @@
 
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
-    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
+    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
     { id: 'casa', label: 'Casa', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'cascina', label: 'Cascina', icon: '🍑', ents: ['vasi', 'mezzi', 'interventi'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
@@ -1899,6 +1904,9 @@
   /* ---------- Quaderno di campagna ---------- */
   /* dati del quaderno per la campagna in corso: registri, trattamenti, semine e acquisti dell'anno; la giacenza iniziale del magazzino
      è quella finale delle campagne precedenti; le date di fioritura/raccolta di altri anni non vengono riportate */
+  /* una volta sola: macchina e data autocertificazione, che stavano nell'anagrafica, diventano l'autocertificazione dell'anno */
+  const qcMigraAutocert = () => { const az = rows('qcAzienda')[0]; if (!az || rows('qcAutocert').length || !(az.macchina || az.dataAutocert)) return;
+    const y = +az.campagna || +year(); db.data.qcAutocert = [{ id: uid(), anno: y, macchina: az.macchina || '', data: az.dataAutocert || '', updated: NOW() }]; delete az.macchina; delete az.dataAutocert; save(); };
   const qcData = (annoSel) => {
     const az = rows('qcAzienda')[0], anno = +(annoSel || (az && az.campagna) || year()), yr = (d) => +String(d || '').slice(0, 4);
     const prima = (r) => yr(r.data) && yr(r.data) < anno, dentro = (r) => yr(r.data) === anno || !yr(r.data);
@@ -1909,7 +1917,9 @@
       return pre ? Object.assign({}, p, { giacIniz: Math.round(((+p.giacIniz || 0) + pre) * 1000) / 1000 }) : p;
     });
     const fenol = (v) => (!v || yr(v) === anno ? v : '');
-    return { azienda: az, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
+    qcMigraAutocert();
+    const ac = rows('qcAutocert').find((x) => +x.anno === anno) || null;
+    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
   /* nuovo anno di campagna: si parte dal quaderno corrente (azienda, campi, prodotti, giacenze finali -> iniziali) con registri vuoti */
@@ -1953,7 +1963,8 @@
     const doc = (...n) => ck.filter((c) => n.includes(c.doc)), go = (list, ek, preset) => () => { const r = list.find((c) => c.ref); if (r) qcFix(r.ref); else if (ek) { if (preset) openForm(ek, null, preset); else location.hash = '#/campagna/' + ek; } };
     const sem = (d.semine || []).length + (d.prodotti || []).filter((p) => p.tipo && p.tipo !== 'Fitosanitario').length;
     const passi = [
-      ['Dati azienda e macchina irroratrice', doc('Anagrafica', 'Autocertificazione'), null, 1, 'qcAzienda'],
+      ['Dati azienda', doc('Anagrafica'), null, 1, 'qcAzienda'],
+      ['Autocertificazione irroratrice ' + d.anno, doc('Autocertificazione'), null, 1, 'qcAutocert'],
       ['Campi: particelle e superficie', doc('Campi'), d.campi.length, 'Nessun campo', 'qcCampi'],
       ['Fioritura e raccolta ' + d.anno, doc('Fenologia'), d.campi.length, 'Nessun campo', 'schedaCampo'],
       ['Prodotti: registrazione e sostanza attiva', doc('Magazzino'), d.prodotti.length, 'Nessun prodotto', 'qcProdotti'],
@@ -1972,7 +1983,7 @@
         return h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: go(x.list, p[4], p[5]), onkeydown: (ev) => { if (ev.key === 'Enter') go(x.list, p[4], p[5])(); } },
           h('b', {}, (x.ok ? '✅ ' : x.list.length ? '⚠️ ' : '⬜ ') + x.t), h('div', { class: 'note' }, x.ok ? 'Completo' : x.list.length ? x.list.length + ' da completare – tocca per correggere il primo: ' + x.list[0].voce : x.vuoto + ' – tocca per aggiungere')); })));
   }
-  const QC_KEYS = ['qcAzienda', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const QC_KEYS = ['qcAzienda', 'qcAutocert', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
   async function qcPdf() {
     toast('Preparo il quaderno…');
     const need = (src, test) => test() ? 0 : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('file ' + src + ' non disponibile')); document.head.append(sc); });
@@ -2032,6 +2043,7 @@
   /* ---------- Quaderno: pagine a tabella (cerca, ordina, stampa, + nuovo) ---------- */
   const GRID = {
     qcAzienda: { t: 'Anagrafica', ek: 'qcAzienda', rows: () => rows('qcAzienda'), cols: [['Ragione sociale', (r) => r.ragione], ['CUAA', (r) => r.cuaa], ['Indirizzo', (r) => r.indirizzo], ['Comune', (r) => r.comune], ['Prov.', (r) => r.prov], ['Campagna', (r) => r.campagna, 1]] },
+    qcAutocert: { t: 'Autocertificazione macchina irroratrice (da compilare ogni anno)', ek: 'qcAutocert', rows: () => rows('qcAutocert'), cols: [['Anno', (r) => r.anno], ['Macchina irroratrice', (r) => r.macchina], ['Data', (r) => r.data, 0, 'd']], ord: ['Anno', -1] },
     qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie (ha)', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
     qcSemine: { t: 'Registro fertilizzazioni e semine', ek: 'qcSemine', rows: () => rows('qcSemine'), cols: [['Data', (r) => r.data, 0, 'd'], ['Prodotto', (r) => r.prodotto], ['Campi', (r) => r.campi], ['Ha', (r) => r.ha, 1], ['Quantità (kg)', (r) => r.quantita, 1], ['Dose /ha', (r) => r.doseHa, 1], ['Tipo', (r) => r.tipo]], ord: ['Data', -1] },
@@ -2041,7 +2053,7 @@
     tabRegCampo: { t: 'Registro campo – STAMPA', rows: () => qcAnni().flatMap((y) => qcData(y).campi.map((c) => ({ ...c, _y: y, _r: c }))), cols: [['Campagna', (r) => r._y], ['ID Campo', (r) => r.idc], ['Superficie (ha)', (r) => r.ha, 1], ['Data fioritura', (r) => r.fio1, 0, 'd'], ['Fine fioritura', (r) => r.fio2, 0, 'd'], ['Data raccolta', (r) => r.racc, 0, 'd']], ord: ['Campagna', 1], open: 'qcCampi' },
     tabFito: { t: 'Fitosanitari – STAMPA (giacenze)', rows: () => (window.Quaderno ? qcAnni().flatMap((y) => { const d = qcData(y); return d.prodotti.filter((p) => (p.tipo || 'Fitosanitario') === 'Fitosanitario').map((p) => { const b = window.Quaderno.bilancio(d, p); return { ...p, _y: y, _i: b.iniziale, _f: b.finale }; }); }) : []),
       cols: [['Campagna', (r) => r._y], ['Formulato commerciale', (r) => r.nome], ['Giacenza iniziale', (r) => r._i, 1], ['Giacenza finale', (r) => r._f, 1]], ord: ['Campagna', 1], open: 'qcProdotti' } };
-  const GR_Y = { qcTrattamenti: (r) => r.data, qcSemine: (r) => r.data, qcOperazioni: (r) => r.data, qcAcquisti: (r) => r.data, tabRegCampo: (r) => r._y, tabFito: (r) => r._y };
+  const GR_Y = { qcAutocert: (r) => r.anno, qcTrattamenti: (r) => r.data, qcSemine: (r) => r.data, qcOperazioni: (r) => r.data, qcAcquisti: (r) => r.data, tabRegCampo: (r) => r._y, tabFito: (r) => r._y };
   const qcAnni = () => { const yy = (x) => +String(x || '').slice(0, 4), az = rows('qcAzienda')[0] || {};
     return [...new Set([+az.campagna || year(), ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100))].sort((a, b) => a - b); };
   function viewGrid(ek) {
@@ -2111,6 +2123,7 @@
   }
 
   function qcMenu() {
+    qcMigraAutocert();
     const az = rows('qcAzienda')[0] || {}, anno = az.campagna || year();
     const pdf = () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e)));
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
@@ -2123,7 +2136,7 @@
       ['Fasi Fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', go('qcOperazioni'), 'qcOperazioni'], ['Fertilizzanti', '🧪', go('qcProdotti'), 'qcProdotti'],
       ['Asporti', '⚖️', go('qcCampi')], ['Stima Asporti - STAMPA', '🖨️', pdf], ['Inserimento Sementi', '➕', nuovo('qcSemine', {})], ['Fitosanitari', '🧴', go('qcProdotti')],
       ['Inserimento Fertilizzanti', '➕', nuovo('qcSemine', {})], ['Fertilizzanti - STAMPA', '🖨️', pdf], ['Registro Fertilizzazioni', '🌱', go('qcSemine'), 'qcSemine'], ['Registro Semine - STAMPA', '🖨️', pdf],
-      ['Autocertificazione Irroratrice - STAMPA', '🖨️', pdf], ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'],
+      ['Autocertificazione Irroratrice - STAMPA', '🖨️', go('qcAutocert'), 'qcAutocert'], ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'],
       ['Controlli e PDF quaderno', '📘', go('qcControlli'), 'qcControlli'], ['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]];
     return { T, fi, anno, az };
   }
@@ -3763,7 +3776,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v141';
+  const APP_VERSION = 'v142';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

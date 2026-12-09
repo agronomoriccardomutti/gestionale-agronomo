@@ -2041,20 +2041,22 @@
     tabRegCampo: { t: 'Registro campo – STAMPA', rows: () => qcAnni().flatMap((y) => qcData(y).campi.map((c) => ({ ...c, _y: y, _r: c }))), cols: [['Campagna', (r) => r._y], ['ID Campo', (r) => r.idc], ['Superficie (ha)', (r) => r.ha, 1], ['Data fioritura', (r) => r.fio1, 0, 'd'], ['Fine fioritura', (r) => r.fio2, 0, 'd'], ['Data raccolta', (r) => r.racc, 0, 'd']], ord: ['Campagna', 1], open: 'qcCampi' },
     tabFito: { t: 'Fitosanitari – STAMPA (giacenze)', rows: () => (window.Quaderno ? qcAnni().flatMap((y) => { const d = qcData(y); return d.prodotti.filter((p) => (p.tipo || 'Fitosanitario') === 'Fitosanitario').map((p) => { const b = window.Quaderno.bilancio(d, p); return { ...p, _y: y, _i: b.iniziale, _f: b.finale }; }); }) : []),
       cols: [['Campagna', (r) => r._y], ['Formulato commerciale', (r) => r.nome], ['Giacenza iniziale', (r) => r._i, 1], ['Giacenza finale', (r) => r._f, 1]], ord: ['Campagna', 1], open: 'qcProdotti' } };
+  const GR_Y = { qcTrattamenti: (r) => r.data, qcSemine: (r) => r.data, qcOperazioni: (r) => r.data, qcAcquisti: (r) => r.data, tabRegCampo: (r) => r._y, tabFito: (r) => r._y };
   const qcAnni = () => { const yy = (x) => +String(x || '').slice(0, 4), az = rows('qcAzienda')[0] || {};
     return [...new Set([+az.campagna || year(), ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100))].sort((a, b) => a - b); };
   function viewGrid(ek) {
-    const G = GRID[ek]; if (G.rows.toString().includes('Quaderno') && !window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); }
+    const G = GRID[ek]; if (ui.qcRec && ui.qcRec.from === ek) return viewRecord();
+    if (G.rows.toString().includes('Quaderno') && !window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); }
     let ord = G.ord ? [G.cols.findIndex((c) => c[0] === G.ord[0]), G.ord[1]] : [0, 1], q = '';
     const tb = h('tbody'), th = h('thead'), nz = (x) => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const show = (c, r) => { const v = c[1](r); return v == null || v === '' ? '' : c[3] === 'd' ? L.fmtDate(v) : c[2] ? (typeof v === 'number' ? L.num(v) : v) : String(v); };
     const draw = () => {
-      let list = G.rows(); const toks = nz(q).split(/\s+/).filter(Boolean);
+      let list = G.rows(); if (GR_Y[ek] && ui.qcAnno) list = list.filter((r) => String(GR_Y[ek](r) || '').slice(0, 4) === ui.qcAnno); const toks = nz(q).split(/\s+/).filter(Boolean);
       if (toks.length) list = list.filter((r) => { const hay = nz(G.cols.map((c) => show(c, r)).join(' ')); return toks.every((t) => hay.includes(t)); });
       const c = G.cols[ord[0]]; list = list.slice().sort((a, b) => { const x = c[1](a), y = c[1](b); if ((x == null || x === '') && !(y == null || y === '')) return 1; if (!(x == null || x === '') && (y == null || y === '')) return -1;
         return (c[2] ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'it', { numeric: true })) * ord[1]; });
       th.replaceChildren(h('tr', {}, h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
-      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open; const rec = G.ek ? r : rows(t).find((x) => x.id === (r._r ? r._r.id : r.id)); if (rec) openForm(t, rec); } }, h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc) => h('td', { class: cc[2] ? 'gr-r' : '' }, show(cc, r)))))
+      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc) => h('td', { class: cc[2] ? 'gr-r' : '' }, show(cc, r)))))
         : [h('tr', {}, h('td', { colspan: G.cols.length + 1, class: 'note' }, 'Nessun dato.'))]));
     };
     draw();
@@ -2064,13 +2066,54 @@
       h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, th, tb)));
   }
 
+  /* ---------- Quaderno: scheda record con tabelle collegate (stile Ninox) ---------- */
+  const QCL = { qcTrattamenti: { campo: ['qcCampi', 'idc'], prodotto: ['qcProdotti', 'nome'] }, qcAcquisti: { prodotto: ['qcProdotti', 'nome'] }, qcSemine: { prodotto: ['qcProdotti', 'nome'] } };
+  const ids = (x) => String(x || '').split(/[,;]/).map((v) => v.trim()).filter(Boolean);
+  const qcRels = (ek, r) => {
+    const tr = GRID.qcTrattamenti.cols, se = GRID.qcSemine.cols, op = GRID.qcOperazioni.cols, ac = GRID.qcAcquisti.cols, T = L.today();
+    const f = (list) => list.filter((x) => !ui.qcAnno || String(x.data || '').slice(0, 4) === ui.qcAnno);
+    if (ek === 'qcCampi') return [['Trattamenti', f(rows('qcTrattamenti').filter((t) => t.campo === r.idc)), tr.filter((c) => c[0] !== 'ID Campo'), 'qcTrattamenti', { campo: r.idc, ha: r.ha, data: T }, 'quantita'],
+      ['Operazioni colturali', f(rows('qcOperazioni').filter((o) => ids(o.campi).includes(r.idc))), op, 'qcOperazioni', { campi: r.idc }], ['Concimazioni e semine', f(rows('qcSemine').filter((o) => ids(o.campi).includes(r.idc))), se, 'qcSemine', { campi: r.idc, ha: r.ha }, 'quantita']];
+    if (ek === 'qcProdotti') return [['Acquisti', f(rows('qcAcquisti').filter((a) => a.prodotto === r.nome)), ac, 'qcAcquisti', { prodotto: r.nome, data: T }, 'quantita'],
+      ['Trattamenti', f(rows('qcTrattamenti').filter((t) => t.prodotto === r.nome)), tr, 'qcTrattamenti', { prodotto: r.nome, data: T }, 'quantita'], ['Semine e concimazioni', f(rows('qcSemine').filter((t) => t.prodotto === r.nome)), se, 'qcSemine', { prodotto: r.nome }, 'quantita']];
+    return [];
+  };
+  function viewRecord() {
+    const R = ui.qcRec, rec = rows(R.ek).find((x) => x.id === R.id), ent = ENT[R.ek];
+    const chiudi = () => { ui.qcRec = null; route(); }, apri = (ek, id) => { ui.qcRec = { ...R, ek, id, prev: [...R.prev, { ek: R.ek, id: R.id }] }; route(); };
+    if (!rec) { ui.qcRec = null; return h('p', { class: 'note' }, 'Scheda non trovata.'); }
+    const i = R.ids.indexOf(R.id), vai = (k) => { const n = R.ids[(i + k + R.ids.length) % R.ids.length]; if (n && R.ids.length > 1) { ui.qcRec = { ...R, id: n, prev: R.prev }; route(); } };
+    const indietro = () => { if (R.prev.length) { const p = R.prev[R.prev.length - 1]; ui.qcRec = { ...R, ek: p.ek, id: p.id, prev: R.prev.slice(0, -1) }; route(); } else chiudi(); };
+    const lk = QCL[R.ek] || {};
+    const campi = ent.fields.filter((f) => rec[f.k] !== undefined && rec[f.k] !== '' && rec[f.k] !== false).map((f) => {
+      const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
+      return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v' }, v)); });
+    const calc = [];
+    if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
+      const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
+      if (p) { const b = window.Quaderno.bilancio(d, p); calc.push(h('div', { class: 'rc-calc' }, h('small', {}, 'Calcoli ' + y), [['Giacenza iniziale', b.iniziale], ['Acquistato', b.acquistato], ['Utilizzato', b.utilizzato], ['Giacenza finale', b.finale]].map(([l, v]) => h('div', {}, h('small', {}, l), h('b', {}, L.num(v)))))); } } }
+    const rel = qcRels(R.ek, rec).map(([nome, list, cols, tek, preset, sk]) => h('section', { class: 'rc-rel' }, h('h3', {}, nome + ' (' + list.length + ')'),
+      list.length ? h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c[2] ? 'gr-r' : '' }, c[0])))),
+        h('tbody', {}, ...list.map((x) => h('tr', { onclick: () => apri(tek, x.id) }, ...cols.map((c) => h('td', { class: c[2] ? 'gr-r' : '' }, c[1](x) == null || c[1](x) === '' ? '' : c[3] === 'd' ? L.fmtDate(c[1](x)) : c[2] && typeof c[1](x) === 'number' ? L.num(c[1](x)) : String(c[1](x)))))),
+          sk ? h('tr', { class: 'rc-sum' }, ...cols.map((c, j) => h('td', { class: c[2] ? 'gr-r' : '' }, j === 0 ? 'Σ' : c[0].toLowerCase().includes('quantit') ? L.num(sum(list, sk)) : ''))) : null))) : h('p', { class: 'note' }, 'Nessun elemento.'),
+      h('div', { class: 'bar' }, btn('＋ Crea scheda', () => openForm(tek, null, preset), ''))));
+    return h('div', { class: 'rc' },
+      h('div', { class: 'gr-bar' }, btn('‹ ' + (R.prev.length ? 'Indietro' : 'Tabella'), indietro, ''), h('b', { class: 'rc-t' }, ent.title(rec)), h('span', { class: 'gr-sp' }),
+        R.ids.length > 1 ? btn('◀', () => vai(-1), '') : null, R.ids.length > 1 ? btn('▶', () => vai(1), '') : null, btn('🖨️', () => window.print(), ''), btn('✎ Modifica', () => openForm(R.ek, rec), 'pri')),
+      h('div', { class: 'rc-g' }, ...campi), ...calc, ...rel);
+  }
+  function qcTabs() {
+    const anni = qcAnni(), t = (v, l) => h('a', { class: 'qc-tab' + ((ui.qcAnno || '') === v ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcAnno = v; route(); } }, l);
+    return h('div', { class: 'qc-tabs' }, t('', 'Tutto'), ...anni.map((a) => t(String(a), String(a))), h('a', { class: 'qc-tab', href: 'javascript:void 0', title: 'Nuovo anno', onclick: qcNuovoAnno }, '＋'));
+  }
+
   function qcMenu() {
     const az = rows('qcAzienda')[0] || {}, anno = az.campagna || year();
     const pdf = () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e)));
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
     const esporta = async () => { const o = { formato: 'gestionale-quaderno', anno }; for (const k of QC_KEYS) o[k] = rows(k);
       await deliver(JSON.stringify(o), 'quaderno-' + anno + '.json', 'application/json'); toast('Dati esportati'); };
-    const go = (ek) => () => { location.hash = '#/campagna/' + ek; }, nuovo = (ek, p) => () => openForm(ek, null, p);
+    const go = (ek) => () => { ui.qcRec = null; location.hash = '#/campagna/' + ek; route(); }, nuovo = (ek, p) => () => openForm(ek, null, p);
     const T = [
       ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi'), 'qcCampi'], ['Registro Campo - STAMPA', '🖨️', go('tabRegCampo'), 'tabRegCampo'], ['Fitosanitari - STAMPA', '🖨️', go('tabFito'), 'tabFito'],
       ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
@@ -2092,7 +2135,7 @@
     const M = qcMenu(), { az } = M;
     const tiles2 = M.T.map(([n, ic, fn]) => h('a', { class: 'qc-tile', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', { class: 'qc-i' }, ic), h('b', {}, n)));
     return h('div', { class: 'qc-wrap' }, qcSide(M, '', tiles2),
-      h('div', { class: 'qc-main' }, h('h2', {}, mod.icon + ' Quaderno di Campagna ' + M.anno), h('div', { class: 'bar' }, btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcControlli' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
+      h('div', { class: 'qc-main' }, qcTabs(), h('h2', {}, mod.icon + ' Quaderno di Campagna ' + M.anno), h('div', { class: 'bar' }, btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcControlli' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
         h('div', { class: 'qc-home' }, tiles2), M.fi));
   }
 
@@ -2109,7 +2152,7 @@
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
-    return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, pagina), M.fi); })() : pagina;
+    return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(), pagina), M.fi); })() : pagina;
   }
 
   /* ---------- Magazzino vasi (composta e confettura): giacenze, incassi, import ---------- */
@@ -3717,7 +3760,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v137';
+  const APP_VERSION = 'v138';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

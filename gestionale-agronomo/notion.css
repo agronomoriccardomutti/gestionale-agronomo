@@ -62,3 +62,6 @@ body.nt .dlg-in h2{font-size:26px}
 body.nt #toast{border-radius:6px;background:#37352f}
 @media (max-width:600px){body.nt h2{font-size:27px}}
 body.nt nav a.on::before{display:none}
+/* quaderno: usa tutta la larghezza disponibile */
+body.nt main:has(.qc-wrap){padding:20px 18px 70px}
+@media (min-width:900px){body.nt .qc-wrap{grid-template-columns:240px minmax(0,1fr);gap:14px}}

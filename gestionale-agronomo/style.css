@@ -640,3 +640,7 @@ body.has-side{padding-right:min(520px,42vw)}
 .gr-w{max-height:calc(100vh - 150px)}.gr-tab{min-width:100%}.gr-tab td{max-width:420px;overflow:hidden;text-overflow:ellipsis}
 .qc-side{max-height:calc(100vh - 20px)}
 @media (max-width:899px){.gr-tab th,.gr-tab td{padding:7px 9px;font-size:.82rem}.gr-bar input{flex:1 1 auto;min-width:0}.gr-t{font-size:1.1rem}}
+main:has(.qc-wrap){max-width:none}
+.gr-tab th,.gr-tab td{padding:7px 10px}
+.gr-tab td{max-width:520px}
+.qc-side .qc-li{padding:6px 8px;font-size:.88rem}

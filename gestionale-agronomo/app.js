@@ -1984,6 +1984,9 @@
     const d = qcData(), has = d.campi.length > 0;
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
     const root = h('div', {}, h('h3', {}, '📘 Quaderno di campagna ' + ((d.azienda && d.azienda.campagna) || year())),
+      d.azienda && h('div', { class: 'chips' }, h('span', { class: 'note' }, 'Campagna: '), ...(() => { const yy = (x) => +String(x || '').slice(0, 4), cur = +d.azienda.campagna || year();
+        const anni = [...new Set([2026, 2027, 2028, cur, ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2020 && a <= 2040))].sort((a, b) => a - b);
+        return anni.map((a) => h('a', { class: 'chip' + (a === cur ? ' on' : ''), href: 'javascript:void 0', onclick: () => { if (a === cur) return; d.azienda.campagna = a; const r = rows('qcAzienda')[0]; if (r) { r.campagna = a; r.updated = NOW(); } save(); route(); toast('Campagna ' + a); } }, String(a))); })()),
       h('div', { class: 'bar' }, btn('📄 Genera quaderno PDF', () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e))), has ? 'pri' : ''),
         btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), d.azienda && btn('📅 Cambia anno (' + d.anno + ')', qcCambiaAnno, ''), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
     if (!has) { root.append(h('div', { class: 'empty' }, 'Nessun dato nel quaderno. Importa il file “quaderno-2026.json” (Importa da file) oppure inserisci campi, prodotti e trattamenti dalle schede qui sopra.')); return root; }
@@ -3556,7 +3559,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v123';
+  const APP_VERSION = 'v124';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

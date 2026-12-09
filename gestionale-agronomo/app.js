@@ -2063,10 +2063,55 @@
       h('div', { class: 'bar' }, h('label', { class: 'note' }, 'Listino €/vaso ', im), btn('+ Movimento', () => openForm('vasi'), 'pri'), btn('📥 Importa movimenti (.json)', () => fi.click(), ''), fi));
   }
 
+  /* ---------- Agenda: impegni da Google Calendar e cose da fare da Todoist (letti dal browser, mai salvati nei dati né nel repo) ---------- */
+  const AG = { ev: [], at: 0, err: '', busy: false, gtok: null, gexp: 0 };
+  try { const j = JSON.parse(sessionStorage.getItem('ag:gtok') || 'null'); if (j && j.exp > Date.now() + 30000) { AG.gtok = j.t; AG.gexp = j.exp; } } catch (e) { /* niente */ }
+  const agTodoist = () => { try { return localStorage.getItem('gestionale-ag:todoist') || ''; } catch (e) { return ''; } };
+  const agExt = () => AG.ev;
+  const agSync = async () => {
+    if (AG.busy) return; AG.busy = true; AG.err = ''; const out = [], t = L.today(), fine = L.addDays(t, 60);
+    try {
+      const tk = agTodoist();
+      if (tk) { let cur = '', n = 0;
+        do { const r = await fetch('https://api.todoist.com/api/v1/tasks' + (cur ? '?cursor=' + encodeURIComponent(cur) : ''), { headers: { Authorization: 'Bearer ' + tk } });
+          if (r.status === 401 || r.status === 403) throw new Error('Todoist: token non valido'); if (!r.ok) throw new Error('Todoist: errore ' + r.status);
+          const j = await r.json(), list = Array.isArray(j) ? j : j.results || [];
+          for (const x of list) { const d = x.due && x.due.date; if (!d) continue; const dd = String(d).slice(0, 10), hm = String(d).length > 10 ? new Date(d).toTimeString().slice(0, 5) : '';
+            if (dd > fine) continue; out.push({ ext: 'todoist', id: 'td-' + x.id, date: dd, time: hm, title: x.content, url: 'https://app.todoist.com/app/task/' + x.id }); }
+          cur = Array.isArray(j) ? '' : j.next_cursor || ''; } while (cur && ++n < 10); }
+      if (AG.gtok && AG.gexp > Date.now() + 30000) {
+        const q = '?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(t + 'T00:00:00+01:00') + '&timeMax=' + encodeURIComponent(fine + 'T00:00:00+01:00');
+        const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events' + q, { headers: { Authorization: 'Bearer ' + AG.gtok } });
+        if (r.status === 401) { AG.gtok = null; try { sessionStorage.removeItem('ag:gtok'); } catch (e) { /* niente */ } throw new Error('Google Calendar: sessione scaduta, ricollega'); }
+        if (!r.ok) throw new Error('Google Calendar: errore ' + r.status + (r.status === 403 ? ' (abilita Calendar API nel progetto Google)' : ''));
+        for (const e of (await r.json()).items || []) { if (e.status === 'cancelled') continue; const s0 = e.start || {}, d = s0.date || (s0.dateTime || '').slice(0, 10); if (!d) continue;
+          out.push({ ext: 'gcal', id: 'gc-' + e.id, date: d, time: s0.dateTime ? s0.dateTime.slice(11, 16) : '', title: e.summary || '(senza titolo)', url: e.htmlLink }); } }
+      AG.ev = out;
+    } catch (e) { AG.err = /Failed to fetch|NetworkError/i.test(e.message) ? 'Connessione non riuscita (offline o accesso bloccato dal servizio)' : e.message; }
+    AG.busy = false; AG.at = Date.now();
+  };
+  const agAuto = () => { if ((agTodoist() || AG.gtok) && !AG.busy && Date.now() - AG.at > 180000) { AG.at = Date.now(); agSync().then(() => { if (location.hash.startsWith('#/oggi') || location.hash === '' || location.hash === '#') route(); }); } };
+  const agGoogle = () => { const id = String((db.settings && db.settings.gClientId) || '').trim(); if (!id) return Promise.reject(new Error('Manca il Client ID Google: inseriscilo in Impostazioni (lo stesso usato per Gmail)'));
+    return GM.script().then(() => new Promise((ok, ko) => window.google.accounts.oauth2.initTokenClient({ client_id: id, scope: 'https://www.googleapis.com/auth/calendar.readonly',
+      callback: (r) => { if (r.error) return ko(new Error(r.error_description || r.error)); AG.gtok = r.access_token; AG.gexp = Date.now() + (+r.expires_in || 3600) * 1000; try { sessionStorage.setItem('ag:gtok', JSON.stringify({ t: AG.gtok, exp: AG.gexp })); } catch (e) { /* niente */ } ok(); },
+      error_callback: () => ko(new Error('Accesso Google non riuscito')) }).requestAccessToken({ prompt: '' }))); };
+  function agCollega() {
+    const tk = h('input', { type: 'password', placeholder: 'Token API Todoist', value: agTodoist(), 'aria-label': 'Token Todoist', autocomplete: 'off' });
+    const salva = () => { try { tk.value.trim() ? localStorage.setItem('gestionale-ag:todoist', tk.value.trim()) : localStorage.removeItem('gestionale-ag:todoist'); } catch (e) { /* niente */ } AG.at = 0; agSync().then(() => { route(); toast(AG.err || 'Aggiornato'); }); };
+    return h('details', { class: 'ag-link', open: !(agTodoist() || AG.gtok) },
+      h('summary', {}, '🔗 Impegni e cose da fare: Google Calendar e Todoist ' + ((agTodoist() || AG.gtok) ? '(collegati)' : '(da collegare)')),
+      h('p', { class: 'note' }, 'Vengono letti direttamente dal tuo browser e non vengono salvati nei dati del gestionale. Todoist: Impostazioni → Integrazioni → Sviluppatore → Token API. Il token resta solo su questo dispositivo.'),
+      AG.err && h('p', { class: 'note', style: 'color:#b3261e' }, '⚠ ' + AG.err),
+      h('div', { class: 'bar' }, tk, btn('Salva e aggiorna Todoist', salva, 'pri')),
+      h('div', { class: 'bar' }, btn(AG.gtok ? '📆 Google Calendar collegato · aggiorna' : '📆 Collega Google Calendar', () => agGoogle().then(() => agSync()).then(() => { route(); toast(AG.err || 'Calendario collegato'); }).catch((e) => toast(e.message)), AG.gtok ? '' : 'pri'),
+        (agTodoist() || AG.gtok) && btn('Aggiorna ora', () => { AG.at = 0; agSync().then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
+  }
+
   function viewOggi() {
     const t = L.today();
     const areaOf = (e) => (MODS.find((m) => (m.ents || []).includes(e.entKey)) || { id: 'altro', label: 'Altro', icon: '•' });
-    const tutti = allEvents().filter((e) => !e.done && (e.date >= t || !e.info)).sort(cmpEv);
+    const tutti = allEvents().concat(agExt()).filter((e) => !e.done && (e.date >= t || !e.info)).sort(cmpEv);
+    agAuto();
     const presenti = MODS.filter((m) => tutti.some((e) => areaOf(e).id === m.id));
     if (ui.oggiArea && !presenti.some((m) => m.id === ui.oggiArea)) ui.oggiArea = '';
     const open = ui.oggiArea ? tutti.filter((e) => areaOf(e).id === ui.oggiArea) : tutti;
@@ -2077,8 +2122,8 @@
     const wd = (d, lungo) => dt(d).toLocaleDateString('it-IT', lungo ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short' }).replace('.', '');
     const vai = (d) => { ui.agGiorno = d; ui.agFissa = d !== t; route(); };
     const evDel = (d) => open.filter((e) => e.date === d || (d === t && e.date < t));
-    const blocco = (e) => h('div', { class: 'row ag-ev ar-' + areaOf(e).id + (e.date < t ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
-      h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, (e.date < t ? 'scaduto ' + L.fmtDate(e.date) + ' · ' : '') + areaOf(e).icon + ' ' + ENT[e.entKey].label));
+    const blocco = (e) => h('div', { class: 'row ag-ev ar-' + areaOf(e).id + (e.date < t ? ' late' : ''), onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
+      h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, (e.date < t ? 'scaduto ' + L.fmtDate(e.date) + ' · ' : '') + (e.ext ? e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario' : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
     const root = h('div', { class: 'agenda' }, h('h2', {}, '📅 Agenda'),
       tiles([['Scadute', open.filter((e) => dd(e) < 0).length, open.some((e) => dd(e) < 0)], ['Oggi', open.filter((e) => dd(e) === 0).length], ['Prossimi 7 gg', open.filter((e) => dd(e) >= 1 && dd(e) <= 7).length],
         ['Da incassare', L.eur(sum(rows('fatture').filter((r) => !r.incassata), 'importo'))]]),
@@ -2106,7 +2151,7 @@
           return h('div', { class: 'ag-hr' + (d === t && hh === nowH ? ' cur' : '') }, h('small', {}, hh), h('div', {}, ...es.map((e) => h('div', { class: 'ag-wrap' }, h('small', {}, e.time.slice(3) !== '00' ? e.time : ''), blocco(e))))); }),
         h('div', { class: 'ag-note' }, btn('+', () => openForm('promemoria', null, { data: d }), '')));
     }))));
-    root.append(automOggi());
+    root.append(agCollega(), automOggi());
     return root;
   }
 
@@ -3593,7 +3638,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v127';
+  const APP_VERSION = 'v128';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

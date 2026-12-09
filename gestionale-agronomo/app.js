@@ -2104,8 +2104,8 @@
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
-    const pagina = h('div', {}, h('h2', {}, mod.icon + ' ' + mod.label),
-      SUMMARY[mod.id] && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
+    const pagina = h('div', {}, mod.id === 'campagna' ? null : h('h2', {}, mod.icon + ' ' + mod.label),
+      SUMMARY[mod.id] && mod.id !== 'campagna' && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
@@ -3717,7 +3717,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v133';
+  const APP_VERSION = 'v134';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

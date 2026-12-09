@@ -635,3 +635,8 @@ body.has-side{padding-right:min(520px,42vw)}
 .gr-r{text-align:right!important}.gr-n{width:36px;text-align:center!important;font-weight:600;color:#555;background:#f4f6f8}
 @media (min-width:900px){.qc-main>div>.chips{display:none}}
 @media print{#nav,.qc-side,.gr-bar,.bar,.chips,header,.tabbar{display:none!important}.qc-wrap{display:block}.gr-w{max-height:none;border:0}}
+
+.gr-t{font-size:1.25rem;margin:0 0 10px}.qc-main .gr{min-width:0}
+.gr-w{max-height:calc(100vh - 150px)}.gr-tab{min-width:100%}.gr-tab td{max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.qc-side{max-height:calc(100vh - 20px)}
+@media (max-width:899px){.gr-tab th,.gr-tab td{padding:7px 9px;font-size:.82rem}.gr-bar input{flex:1 1 auto;min-width:0}.gr-t{font-size:1.1rem}}

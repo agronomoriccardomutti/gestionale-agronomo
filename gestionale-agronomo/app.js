@@ -2026,7 +2026,7 @@
   }
 
   /* ---------- Quaderno di campagna: schermata iniziale a riquadri ---------- */
-  function viewCampagnaHome(mod) {
+  function qcMenu() {
     const az = rows('qcAzienda')[0] || {}, anno = az.campagna || year();
     const pdf = () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e)));
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
@@ -2034,20 +2034,28 @@
       await deliver(JSON.stringify(o), 'quaderno-' + anno + '.json', 'application/json'); toast('Dati esportati'); };
     const go = (ek) => () => { location.hash = '#/campagna/' + ek; }, nuovo = (ek, p) => () => openForm(ek, null, p);
     const T = [
-      ['Anagrafica', '📋', go('qcAzienda')], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi')], ['Registro Campo - STAMPA', '🖨️', pdf], ['Fitosanitari - STAMPA', '🖨️', pdf],
-      ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti')], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
-      ['Fasi Fenologiche', '🌸', go('schedaCampo')], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', pdf], ['Fertilizzanti', '🧪', go('qcProdotti')],
+      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi'), 'qcCampi'], ['Registro Campo - STAMPA', '🖨️', pdf], ['Fitosanitari - STAMPA', '🖨️', pdf],
+      ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
+      ['Fasi Fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', pdf], ['Fertilizzanti', '🧪', go('qcProdotti'), 'qcProdotti'],
       ['Asporti', '⚖️', go('qcCampi')], ['Stima Asporti - STAMPA', '🖨️', pdf], ['Inserimento Sementi', '➕', nuovo('qcSemine', {})], ['Fitosanitari', '🧴', go('qcProdotti')],
-      ['Inserimento Fertilizzanti', '➕', nuovo('qcSemine', {})], ['Fertilizzanti - STAMPA', '🖨️', pdf], ['Registro Fertilizzazioni', '🌱', go('qcSemine')], ['Registro Semine - STAMPA', '🖨️', pdf],
-      ['Autocertificazione Irroratrice - STAMPA', '🖨️', pdf], ['Acquisti', '🛒', go('qcAcquisti')], ['Scheda campo', '🗂️', go('schedaCampo')], ['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]];
+      ['Inserimento Fertilizzanti', '➕', nuovo('qcSemine', {})], ['Fertilizzanti - STAMPA', '🖨️', pdf], ['Registro Fertilizzazioni', '🌱', go('qcSemine'), 'qcSemine'], ['Registro Semine - STAMPA', '🖨️', pdf],
+      ['Autocertificazione Irroratrice - STAMPA', '🖨️', pdf], ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Operazioni colturali', '🚜', go('qcOperazioni'), 'qcOperazioni'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'],
+      ['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]];
+    return { T, fi, anno, az };
+  }
+  /* barra laterale sempre presente in tutte le pagine del quaderno (su schermo largo) */
+  function qcSide(M, att, filtra) {
     const q = h('input', { type: 'search', placeholder: 'Cercare', 'aria-label': 'Cercare' });
-    const tiles2 = T.map(([n, ic, fn]) => h('a', { class: 'qc-tile', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', { class: 'qc-i' }, ic), h('b', {}, n)));
-    const lista = T.map(([n, ic, fn]) => h('a', { class: 'qc-li', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', {}, ic), n));
-    q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); for (const e of [...tiles2, ...lista]) e.hidden = !!v && !e.dataset.n.includes(v); });
-    return h('div', { class: 'qc-wrap' },
-      h('aside', { class: 'qc-side' }, h('div', { class: 'qc-t' }, '🏠 Quaderno di Campagna ' + anno), q, h('a', { class: 'qc-li', href: '#/oggi' }, h('span', {}, '📅'), 'Calendario'), h('hr'), ...lista),
-      h('div', { class: 'qc-main' }, h('h2', {}, mod.icon + ' Quaderno di Campagna ' + anno), h('div', { class: 'bar' }, btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcAzienda' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
-        h('div', { class: 'qc-home' }, tiles2), fi));
+    const lista = M.T.map(([n, ic, fn, ek]) => h('a', { class: 'qc-li' + (ek && ek === att ? ' on' : ''), href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', {}, ic), n));
+    q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); for (const e of [...lista, ...(filtra || [])]) e.hidden = !!v && !e.dataset.n.includes(v); });
+    return h('aside', { class: 'qc-side' }, h('a', { class: 'qc-t', href: '#/campagna' }, '🏠 Quaderno di Campagna ' + M.anno), q, h('a', { class: 'qc-li', href: '#/oggi' }, h('span', {}, '📅'), 'Calendario'), h('hr'), ...lista);
+  }
+  function viewCampagnaHome(mod) {
+    const M = qcMenu(), { az } = M;
+    const tiles2 = M.T.map(([n, ic, fn]) => h('a', { class: 'qc-tile', href: 'javascript:void 0', onclick: fn, 'data-n': n.toLowerCase() }, h('span', { class: 'qc-i' }, ic), h('b', {}, n)));
+    return h('div', { class: 'qc-wrap' }, qcSide(M, '', tiles2),
+      h('div', { class: 'qc-main' }, h('h2', {}, mod.icon + ' Quaderno di Campagna ' + M.anno), h('div', { class: 'bar' }, btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcAzienda' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
+        h('div', { class: 'qc-home' }, tiles2), M.fi));
   }
 
   function viewModule(mod, ek) {
@@ -2058,11 +2066,12 @@
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
-    return h('div', {}, h('h2', {}, mod.icon + ' ' + mod.label),
+    const pagina = h('div', {}, h('h2', {}, mod.icon + ' ' + mod.label),
       SUMMARY[mod.id] && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
+    return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, pagina), M.fi); })() : pagina;
   }
 
   /* ---------- Magazzino vasi (composta e confettura): giacenze, incassi, import ---------- */
@@ -3670,7 +3679,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v131';
+  const APP_VERSION = 'v132';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

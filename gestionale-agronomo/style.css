@@ -624,3 +624,5 @@ body.has-side{padding-right:min(520px,42vw)}
  .qc-home{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}}
 .qc-side .qc-t{font-weight:700;padding:8px;background:#f4f6f4;border-radius:8px;margin-bottom:8px}.qc-side input{width:100%;margin-bottom:6px}
 .qc-li{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;text-decoration:none;color:inherit;font-size:.9rem}.qc-li:hover{background:#eef3ee}.qc-li[hidden],.qc-tile[hidden]{display:none}
+.qc-li.on{background:#e3eee3;font-weight:600}.qc-side .qc-t{display:block;text-decoration:none;color:inherit}
+.qc-main{min-width:0}

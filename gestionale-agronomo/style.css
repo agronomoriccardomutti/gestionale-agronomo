@@ -626,3 +626,12 @@ body.has-side{padding-right:min(520px,42vw)}
 .qc-li{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;text-decoration:none;color:inherit;font-size:.9rem}.qc-li:hover{background:#eef3ee}.qc-li[hidden],.qc-tile[hidden]{display:none}
 .qc-li.on{background:#e3eee3;font-weight:600}.qc-side .qc-t{display:block;text-decoration:none;color:inherit}
 .qc-main{min-width:0}
+
+/* tabelle del quaderno */
+.gr-t{margin:0 0 8px}.gr-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}.gr-bar input{flex:0 1 360px}.gr-sp{flex:1}
+.gr-w{overflow:auto;border:1px solid rgba(128,128,128,.25);border-radius:8px;background:#fff;max-height:74vh}
+.gr-tab{border-collapse:collapse;width:100%;font-size:.9rem}.gr-tab th,.gr-tab td{padding:8px 12px;border-bottom:1px solid rgba(128,128,128,.2);border-right:1px solid rgba(128,128,128,.15);text-align:left;white-space:nowrap}
+.gr-tab th{position:sticky;top:0;background:#f4f6f8;cursor:pointer;font-weight:600}.gr-tab tbody tr:nth-child(even){background:#f8f9fb}.gr-tab tbody tr:hover{background:#eaf1ea;cursor:pointer}
+.gr-r{text-align:right!important}.gr-n{width:36px;text-align:center!important;font-weight:600;color:#555;background:#f4f6f8}
+@media (min-width:900px){.qc-main>div>.chips{display:none}}
+@media print{#nav,.qc-side,.gr-bar,.bar,.chips,header,.tabbar{display:none!important}.qc-wrap{display:block}.gr-w{max-height:none;border:0}}

@@ -18,17 +18,6 @@ body.nt nav{background:var(--bg);border-top:1px solid var(--bd)}
 body.nt nav a{border-radius:6px;margin:3px 2px;padding:5px 4px 4px;color:var(--mut)}
 body.nt nav a.on,body.nt nav a.on::before,body.nt nav a.on::after{border:0;box-shadow:none}
 body.nt nav a.on{background:var(--hov);color:var(--ink);font-weight:600}
-@media (min-width:900px){
-  body.nt{padding-bottom:0}
-  body.nt .top{position:fixed;left:0;top:0;width:248px;height:74px;background:var(--side);z-index:6;padding:14px 14px 6px;flex-wrap:wrap;align-content:center;line-height:1.2}
-  body.nt .top .ver,body.nt .top .sync{font-size:11px;margin-left:0}
-  body.nt .top strong{flex:1}
-  body.nt nav{top:74px;bottom:0;right:auto;left:0;width:248px;flex-direction:column;overflow-y:auto;background:var(--side);border:0;border-right:1px solid var(--bd);padding:4px 8px 16px;z-index:5}
-  body.nt nav a{flex:0 0 auto;display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;margin:1px 0;padding:6px 10px;border-radius:6px}
-  body.nt nav a .i{display:inline;font-size:18px;width:22px;text-align:center}
-  body.nt nav a:hover{background:var(--hov)}
-  body.nt main{margin-left:248px;max-width:none;padding:44px max(48px,calc((100vw - 248px - 980px)/2)) 80px}
-}
 /* blocchi */
 body.nt .tile{border-radius:6px;background:var(--bg);box-shadow:none}
 body.nt .tile b{font-size:22px;font-weight:600}
@@ -65,3 +54,7 @@ body.nt nav a.on::before{display:none}
 /* quaderno: usa tutta la larghezza disponibile */
 body.nt main:has(.qc-wrap){padding:20px 18px 70px}
 @media (min-width:900px){body.nt .qc-wrap{grid-template-columns:240px minmax(0,1fr);gap:14px}}
+/* menu principale sempre in basso (più spazio per i contenuti) */
+body.nt main{max-width:none;padding:20px max(16px,calc((100vw - 1500px)/2)) 90px}
+body.nt .qc-side{max-height:calc(100vh - 110px)}
+body.nt .gr-w{max-height:calc(100vh - 210px)}

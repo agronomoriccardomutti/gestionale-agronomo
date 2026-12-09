@@ -2089,7 +2089,7 @@
     const lk = QCL[R.ek] || {};
     const campi = ent.fields.filter((f) => rec[f.k] !== undefined && rec[f.k] !== '' && rec[f.k] !== false).map((f) => {
       const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
-      return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v' }, v)); });
+      return h('div', { class: 'rc-f' + (f.t === 'textarea' || (R.ek === 'qcAzienda' && f.k === 'ragione') ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v' }, v)); });
     const calc = [];
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
@@ -2100,9 +2100,9 @@
           sk ? h('tr', { class: 'rc-sum' }, ...cols.map((c, j) => h('td', { class: c[2] ? 'gr-r' : '' }, j === 0 ? 'Σ' : c[0].toLowerCase().includes('quantit') ? L.num(sum(list, sk)) : ''))) : null))) : h('p', { class: 'note' }, 'Nessun elemento.'),
       h('div', { class: 'bar' }, btn('＋ Crea scheda', () => openForm(tek, null, preset), ''))));
     return h('div', { class: 'rc' },
-      h('div', { class: 'gr-bar' }, R.from === 'qcAzienda' && !R.prev.length ? null : btn('‹ ' + (R.prev.length ? 'Indietro' : 'Tabella'), indietro, ''), h('b', { class: 'rc-t' }, ent.title(rec)), h('span', { class: 'gr-sp' }),
+      h('div', { class: 'gr-bar' }, R.from === 'qcAzienda' && !R.prev.length ? null : btn('‹ ' + (R.prev.length ? 'Indietro' : 'Tabella'), indietro, ''), h('b', { class: 'rc-t' }, R.ek === 'qcAzienda' ? 'Anagrafica' : ent.title(rec)), h('span', { class: 'gr-sp' }),
         R.ids.length > 1 ? btn('◀', () => vai(-1), '') : null, R.ids.length > 1 ? btn('▶', () => vai(1), '') : null, btn('🖨️', () => window.print(), ''), btn('✎ Modifica', () => openForm(R.ek, rec), 'pri')),
-      h('div', { class: 'rc-g' }, ...campi), ...calc, ...rel);
+      h('div', { class: 'rc-g' + (R.ek === 'qcAzienda' ? ' az' : '') }, ...campi), ...calc, ...rel);
   }
   function qcTabs(ek) {
     if (ek === 'qcAzienda') return null;
@@ -3763,7 +3763,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v139';
+  const APP_VERSION = 'v140';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

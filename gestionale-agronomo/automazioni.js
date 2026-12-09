@@ -3,7 +3,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.AUTOM = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   // cron: min ora giorno-mese mese giorno-settimana (0=dom) · push: invia notifica sul telefono · on: false = in pausa
   const LISTA = [
-    { id: 'agenda', nome: 'Agenda del giorno', cron: '40 7 * * *', push: true, on: false, area: 'Organizzazione', cosa: '(Da attivare: non ancora creata) Ogni mattina ti manda una notifica con appuntamenti del calendario, attività di Todoist in scadenza e il link a "Oggi" del gestionale.' },
+    { id: 'agenda', nome: 'Agenda del giorno', cron: '40 7 * * *', push: true, on: true, area: 'Organizzazione', cosa: 'Ogni mattina ti manda una notifica con appuntamenti del calendario, attività di Todoist in scadenza e il link a "Oggi" del gestionale.' },
     { id: 'sc-mat', nome: 'Impegni scuola — controllo mattutino', cron: '0 7 * * 1-5', push: true, on: true, area: 'Scuola', cosa: 'Ti avvisa se oggi o domani hai impegni scolastici che ti riguardano (sede, tutor, neo-immessi).' },
     { id: 'sc-mail', nome: 'Impegni scuola — controllo email', cron: '15 7 * * *', push: true, on: true, area: 'Scuola', cosa: 'Legge le mail inoltrate con etichetta Luparia, aggiunge scadenze al piano attività e al calendario.' },
     { id: 'sc-sett', nome: 'Impegni scuola — riepilogo settimanale', cron: '30 7 * * 1', push: true, on: true, area: 'Scuola', cosa: 'Il lunedì ti manda il riepilogo degli impegni scolastici della settimana.' },

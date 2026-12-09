@@ -1903,6 +1903,21 @@
     return { azienda: az, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
+  /* nuovo anno di campagna: si parte dal quaderno corrente (azienda, campi, prodotti, giacenze finali -> iniziali) con registri vuoti */
+  const qcNuovoAnno = () => {
+    const az = rows('qcAzienda')[0]; if (!az) return toast('Compila prima i dati azienda');
+    const yy = (x) => +String(x || '').slice(0, 4), cur = +az.campagna || +year();
+    const noti = [cur, ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100);
+    const nuovo = Math.max(...noti) + 1, dn = qcData(nuovo), conGiac = dn.prodotti.filter((p) => (+p.giacIniz || 0) > 0).length;
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    dlg.append(h('h3', {}, '➕ Nuova campagna ' + nuovo),
+      h('p', { class: 'note' }, 'Il quaderno ' + nuovo + ' parte da quello attuale, senza cancellare niente degli anni precedenti.'),
+      h('ul', {}, h('li', {}, '✅ Riportati: dati azienda, ' + dn.campi.length + ' campi con particelle e superfici, ' + dn.prodotti.length + ' prodotti'),
+        h('li', {}, '✅ Giacenza iniziale: ' + conGiac + ' prodotti partono dalla giacenza finale del ' + (nuovo - 1)),
+        h('li', {}, '🆕 Vuoti: trattamenti, acquisti, semine, operazioni, fioritura e raccolta (da compilare con la guida)')),
+      h('div', { class: 'bar' }, btn('Crea ' + nuovo, () => { az.anni = [...new Set([...(az.anni || []), nuovo])]; az.campagna = nuovo; az.updated = NOW(); save(); dlg.close(); route(); toast('Campagna ' + nuovo + ' creata'); }, 'pri'), btn('Annulla', () => dlg.close(), '')));
+    dlg.showModal();
+  };
   const qcCambiaAnno = () => {
     const az = rows('qcAzienda')[0]; if (!az) return toast('Compila prima i dati azienda');
     const cur = +az.campagna || +year(), yy = (d) => +String(d || '').slice(0, 4);
@@ -1985,8 +2000,8 @@
     const fi = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { if (e.target.files[0]) qcImport(e.target.files[0]); e.target.value = ''; } });
     const root = h('div', {}, h('h3', {}, '📘 Quaderno di campagna ' + ((d.azienda && d.azienda.campagna) || year())),
       d.azienda && h('div', { class: 'chips' }, h('span', { class: 'note' }, 'Campagna: '), ...(() => { const yy = (x) => +String(x || '').slice(0, 4), cur = +d.azienda.campagna || year();
-        const anni = [...new Set([2026, 2027, 2028, cur, ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2020 && a <= 2040))].sort((a, b) => a - b);
-        return anni.map((a) => h('a', { class: 'chip' + (a === cur ? ' on' : ''), href: 'javascript:void 0', onclick: () => { if (a === cur) return; d.azienda.campagna = a; const r = rows('qcAzienda')[0]; if (r) { r.campagna = a; r.updated = NOW(); } save(); route(); toast('Campagna ' + a); } }, String(a))); })()),
+        const anni = [...new Set([2026, 2027, 2028, cur, ...(d.azienda.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2020 && a <= 2040))].sort((a, b) => a - b);
+        return anni.map((a) => h('a', { class: 'chip' + (a === cur ? ' on' : ''), href: 'javascript:void 0', onclick: () => { if (a === cur) return; d.azienda.campagna = a; const r = rows('qcAzienda')[0]; if (r) { r.campagna = a; r.updated = NOW(); } save(); route(); toast('Campagna ' + a); } }, String(a))).concat([h('a', { class: 'chip', href: 'javascript:void 0', onclick: qcNuovoAnno }, '➕ Nuovo anno')]); })()),
       h('div', { class: 'bar' }, btn('📄 Genera quaderno PDF', () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e))), has ? 'pri' : ''),
         btn('✏️ Dati azienda', () => openForm('qcAzienda', d.azienda || null), d.azienda ? '' : 'pri'), d.azienda && btn('📅 Cambia anno (' + d.anno + ')', qcCambiaAnno, ''), btn('📥 Importa da file', () => fi.click(), has ? '' : 'pri'), fi));
     if (!has) { root.append(h('div', { class: 'empty' }, 'Nessun dato nel quaderno. Importa il file “quaderno-2026.json” (Importa da file) oppure inserisci campi, prodotti e trattamenti dalle schede qui sopra.')); return root; }
@@ -3559,7 +3574,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v124';
+  const APP_VERSION = 'v125';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

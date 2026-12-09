@@ -2025,8 +2025,22 @@
     return root;
   }
 
+  /* ---------- Quaderno di campagna: schermata iniziale a riquadri ---------- */
+  function viewCampagnaHome(mod) {
+    const az = rows('qcAzienda')[0] || {}, anno = az.campagna || year();
+    const T = [
+      ['📋', 'Anagrafica e stampa quaderno', 'qcAzienda', null], ['🌳', 'Campi e colture', 'qcCampi', 'qcCampi'], ['🗂️', 'Scheda campo', 'schedaCampo', null],
+      ['💧', 'Trattamenti fitosanitari', 'qcTrattamenti', 'qcTrattamenti'], ['🌱', 'Concimazioni / semine', 'qcSemine', 'qcSemine'], ['🚜', 'Operazioni colturali', 'qcOperazioni', 'qcOperazioni'],
+      ['🧪', 'Prodotti (magazzino)', 'qcProdotti', 'qcProdotti'], ['🛒', 'Acquisti', 'qcAcquisti', 'qcAcquisti'], ['🧺', 'Raccolte', 'raccolte', 'raccolte'],
+      ['🗺️', 'Parcelle', 'parcelle', 'parcelle'], ['📦', 'Magazzino', 'magazzino', 'magazzino'], ['⚙️', 'Importa / esporta dati', '', null]];
+    return h('div', {}, h('h2', {}, mod.icon + ' Quaderno di campagna'),
+      h('div', { class: 'bar' }, h('b', {}, 'Campagna ' + anno), btn('Cambia anno', () => (az.id ? location.hash = '#/campagna/qcAzienda' : toast('Compila prima i dati azienda')), ''), btn('➕ Nuovo anno', qcNuovoAnno, '')),
+      h('div', { class: 'qc-home' }, T.map(([ic, nome, ek, cnt]) => h('a', { class: 'qc-tile', href: ek ? '#/campagna/' + ek : '#/impostazioni' }, h('span', { class: 'qc-i' }, ic), h('b', {}, nome), cnt ? h('small', {}, rows(cnt).length + ' registrati') : null))));
+  }
+
   function viewModule(mod, ek) {
     if (mod.id === 'casa' && ['vasi', 'mezzi', 'interventi'].includes(ek)) { location.replace('#/cascina/' + ek); return h('div'); } // vecchi link
+    if (mod.id === 'campagna' && (!ek || ek === 'home')) return viewCampagnaHome(mod);
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
     const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcAzienda' ? viewQuaderno() : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
@@ -2035,7 +2049,7 @@
     return h('div', {}, h('h2', {}, mod.icon + ' ' + mod.label),
       SUMMARY[mod.id] && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
-      mod.ents.length > 1 && h('div', { class: 'chips' }, mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
+      mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
   }
 
@@ -3644,7 +3658,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v129';
+  const APP_VERSION = 'v130';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -613,3 +613,8 @@ body.has-side{padding-right:min(520px,42vw)}
 
 .sc-azioni .bar{flex-wrap:wrap}.sc-azioni .bar .btn,.sc-azioni .bar button{font-size:1rem;padding:12px 14px}
 .sc-det>summary{cursor:pointer;font-weight:600;padding:6px 0}
+
+/* Quaderno: home a riquadri */
+.qc-home{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.qc-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:112px;padding:12px;text-align:center;text-decoration:none;color:inherit;background:#fff;border:1px solid rgba(128,128,128,.22);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.qc-tile:hover{box-shadow:0 3px 10px rgba(0,0,0,.14)}.qc-tile .qc-i{font-size:1.6rem}.qc-tile b{font-size:.95rem}.qc-tile small{opacity:.6}

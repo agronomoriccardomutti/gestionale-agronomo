@@ -2071,22 +2071,41 @@
     if (ui.oggiArea && !presenti.some((m) => m.id === ui.oggiArea)) ui.oggiArea = '';
     const open = ui.oggiArea ? tutti.filter((e) => areaOf(e).id === ui.oggiArea) : tutti;
     const dd = (e) => L.diffDays(t, e.date);
-    const groups = [['Scadute', (e) => dd(e) < 0], ['Oggi', (e) => dd(e) === 0], ['Prossimi 7 giorni', (e) => dd(e) >= 1 && dd(e) <= 7], ['Entro 30 giorni', (e) => dd(e) >= 8 && dd(e) <= 30], ['Più avanti', (e) => dd(e) > 30]];
-    const root = h('div', {}, h('h2', {}, '📅 Oggi — ' + L.fmtDate(t)),
+    if (!ui.agGiorno || ui.agGiorno < t && ui.agFissa !== true) ui.agGiorno = t;
+    const sel = ui.agGiorno, isOggi = sel === t;
+    const dt = (d) => new Date(String(d).slice(0, 10) + 'T12:00:00');
+    const wd = (d, lungo) => dt(d).toLocaleDateString('it-IT', lungo ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short' }).replace('.', '');
+    const vai = (d) => { ui.agGiorno = d; ui.agFissa = d !== t; route(); };
+    const evDel = (d) => open.filter((e) => e.date === d || (d === t && e.date < t));
+    const blocco = (e) => h('div', { class: 'row ag-ev ar-' + areaOf(e).id + (e.date < t ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
+      h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, (e.date < t ? 'scaduto ' + L.fmtDate(e.date) + ' · ' : '') + areaOf(e).icon + ' ' + ENT[e.entKey].label));
+    const root = h('div', { class: 'agenda' }, h('h2', {}, '📅 Agenda'),
       tiles([['Scadute', open.filter((e) => dd(e) < 0).length, open.some((e) => dd(e) < 0)], ['Oggi', open.filter((e) => dd(e) === 0).length], ['Prossimi 7 gg', open.filter((e) => dd(e) >= 1 && dd(e) <= 7).length],
         ['Da incassare', L.eur(sum(rows('fatture').filter((r) => !r.incassata), 'importo'))]]),
       h('div', { class: 'bar' },
-        btn('+ Promemoria rapido', () => openForm('promemoria'), 'pri'),
+        btn('+ Promemoria rapido', () => openForm('promemoria', null, { data: sel }), 'pri'),
         btn('📅 Esporta in Calendario', () => exportICS(open.filter((e) => e.date >= t), 'scadenze-gestionale.ics'), ''),
         btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')));
     if (presenti.length > 1) root.append(h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
       ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label))));
-    if (!open.length) root.append(h('div', { class: 'empty' }, 'Nessuna scadenza. Aggiungi dati dalle sezioni qui sotto o carica i dati di esempio da Impostazioni.'));
-    for (const [name, fn] of groups) {
-      const list = open.filter(fn); if (!list.length) continue;
-      root.append(h('h3', {}, name), ...list.map((e) => h('div', { class: 'row ar-' + areaOf(e).id + (dd(e) < 0 ? ' late' : ''), onclick: () => openForm(e.entKey, byId(e.entKey, e.id)) },
-        h('span', { class: 'date' }, L.fmtDate(e.date) + (e.time ? ' ' + e.time : '')), h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, areaOf(e).icon + ' ' + ENT[e.entKey].label))));
-    }
+    // agenda settimanale a colonne, come un planner cartaceo
+    const dow = (dt(sel).getDay() + 6) % 7, lun = L.addDays(sel, -dow), dom = L.addDays(lun, 6);
+    const mese = dt(lun).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+    root.append(h('div', { class: 'ag-nav' }, btn('‹', () => vai(L.addDays(lun, -7)), ''), h('b', { class: 'ag-tit' }, mese + ' · ' + dt(lun).getDate() + '–' + dt(dom).getDate()), btn('›', () => vai(L.addDays(lun, 7)), ''), (lun <= t && t <= dom) ? '' : btn('Oggi', () => vai(t), 'pri')));
+    const late = open.filter((e) => e.date < t);
+    if (late.length) root.append(h('details', { class: 'ag-late', open: lun <= t && t <= dom }, h('summary', {}, '⚠ ' + late.length + ' scadute da prima di oggi'), ...late.map(blocco)));
+    const settimana = Array.from({ length: 7 }, (_, i) => L.addDays(lun, i)), ev7 = (d) => open.filter((e) => e.date === d);
+    const oreTutte = open.filter((e) => e.time && e.date >= lun && e.date <= dom).map((e) => +e.time.slice(0, 2)), da = Math.min(8, ...oreTutte), a2 = Math.max(19, ...oreTutte);
+    const nowH = new Date().toTimeString().slice(0, 2);
+    root.append(h('div', { class: 'ag-scroll' }, h('div', { class: 'ag-grid' }, ...settimana.map((d, i) => {
+      const ev = ev7(d), sen = ev.filter((e) => !e.time), con = ev.filter((e) => e.time);
+      return h('div', { class: 'ag-col c' + i + (d === t ? ' today' : '') },
+        h('a', { class: 'ag-head', href: 'javascript:void 0', onclick: () => openForm('promemoria', null, { data: d }) }, h('span', {}, wd(d, false)), h('b', {}, String(dt(d).getDate()))),
+        h('div', { class: 'ag-allday' }, ...sen.map(blocco)),
+        ...Array.from({ length: a2 - da + 1 }, (_, k) => { const o = da + k, hh = String(o).padStart(2, '0'), es = con.filter((e) => +e.time.slice(0, 2) === o);
+          return h('div', { class: 'ag-hr' + (d === t && hh === nowH ? ' cur' : '') }, h('small', {}, hh), h('div', {}, ...es.map((e) => h('div', { class: 'ag-wrap' }, h('small', {}, e.time.slice(3) !== '00' ? e.time : ''), blocco(e))))); }),
+        h('div', { class: 'ag-note' }, btn('+', () => openForm('promemoria', null, { data: d }), '')));
+    }))));
     root.append(automOggi());
     return root;
   }
@@ -3574,7 +3593,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v125';
+  const APP_VERSION = 'v126';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

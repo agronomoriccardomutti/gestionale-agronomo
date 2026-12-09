@@ -591,3 +591,22 @@ body.has-side{padding-right:min(520px,42vw)}
 .sc-r{display:grid;grid-template-columns:auto 1fr 52px auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,#ddd)}
 .sc-r select{grid-column:2/4;font-size:13px}.sc-r small{grid-column:1/-1}.sc-p{font-weight:600;white-space:nowrap}
 .sc-h{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}.sc-o{display:block;margin:6px 0}
+
+/* Agenda (Oggi) - planner settimanale */
+.agenda .ag-nav{display:flex;align-items:center;gap:8px;margin:12px 0 8px}
+.agenda .ag-tit{flex:1;text-align:center;text-transform:capitalize;font-size:1.05rem}
+.agenda .ag-late{margin:6px 0;padding:6px 10px;border:1px solid #d93025;border-radius:8px}.agenda .ag-late summary{cursor:pointer;color:#d93025;font-weight:600}
+.agenda .ag-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px 8px}
+.agenda .ag-grid{display:grid;grid-template-columns:repeat(7,minmax(104px,1fr));gap:6px;min-width:760px}
+.agenda .ag-col{border:1px solid rgba(128,128,128,.25);border-radius:8px;overflow:hidden;background:#fff;color:#222}
+.agenda .ag-head{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;color:#fff;text-decoration:none;text-transform:uppercase;font-size:.72rem;font-weight:700;letter-spacing:.04em}
+.agenda .ag-head b{font-size:1.15rem}
+.agenda .c0 .ag-head{background:#f39200}.agenda .c1 .ag-head{background:#29b6d8}.agenda .c2 .ag-head{background:#e5534b}.agenda .c3 .ag-head{background:#3f6fb5}.agenda .c4 .ag-head{background:#f5c400;color:#333}.agenda .c5 .ag-head{background:#8bc34a}.agenda .c6 .ag-head{background:#e8542a}
+.agenda .ag-col.today{box-shadow:0 0 0 2px #d93025}
+.agenda .ag-allday{min-height:8px;padding:2px 4px;border-bottom:1px dashed rgba(128,128,128,.35)}
+.agenda .ag-hr{display:flex;gap:4px;min-height:26px;border-bottom:1px solid rgba(128,128,128,.2);padding:1px 4px}
+.agenda .ag-hr>small{flex:0 0 16px;font-size:.62rem;opacity:.55;padding-top:3px}.agenda .ag-hr>div{flex:1;min-width:0}
+.agenda .ag-hr.cur{background:rgba(217,48,37,.08);border-bottom:2px solid #d93025}
+.agenda .ag-ev{margin:2px 0;padding:3px 6px;font-size:.78rem;cursor:pointer;display:block}.agenda .ag-ev .tag{display:block;font-size:.65rem;margin:0}
+.agenda .ag-wrap>small{font-size:.6rem;opacity:.7}
+.agenda .ag-note{padding:6px;text-align:center;background:repeating-linear-gradient(#fff,#fff 17px,rgba(230,120,100,.35) 18px);min-height:46px}

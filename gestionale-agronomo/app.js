@@ -1735,7 +1735,8 @@
       h('div', { class: 'az-h' }, h('h3', {}, titolo, h('span', { class: 'az-n' }, String(lista.length))), h('div', { class: 'bar' }, btn('+ Aggiungi', () => openForm(ek, null, preset), 'pri'))),
       lista.length ? h('div', {}, lista.map(render)) : h('p', { class: 'note' }, vuotoTxt));
     /* avvisi dei dati mancanti di questo campo (in cima alla pagina) */
-    const avvisi = h('section', { class: 'pr-sec' }, h('p', { class: 'note' }, 'Controllo dati…'));
+    const avvisi = h('div', {}, h('p', { class: 'note' }, 'Controllo dati…')), avvSum = h('summary', {}, '⚠️ Controllo dati…');
+    const reg = [...tr.map((r) => ({ k: 't', r })), ...op.map((r) => ({ k: 'o', r })), ...se.map((r) => ({ k: 's', r }))].sort((a, b) => String(b.r.data || '').localeCompare(String(a.r.data || '')));
     const riempi = (Q) => {
       const d = qcData(+anno), ck = Q.checks(d), ids = (cc) => new Set([cc.id, ...rows('qcTrattamenti').filter((t) => t.campo === cc.idc && inAnno(t.data)).map((t) => t.id)]);
       const di = (cc) => { const s = ids(cc); return ck.filter((x) => x.ref && x.ref.r && s.has(x.ref.r.id)); };
@@ -1743,10 +1744,11 @@
       const vai = (x) => { const el = x.ref.e === 'qcCampi' && x.ref.f && document.querySelector('.sc-grid [data-k="' + x.ref.f + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else qcFix(x.ref); };
       const altri = campi.filter((x) => x.id !== c.id).map((x) => [x, di(x).length]).filter(([, n]) => n);
       const corto = (x) => String(x.voce).replace(new RegExp('^' + c.idc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*'), '').replace(/^./, (m) => m.toUpperCase());
-      avvisi.replaceChildren(h('div', { class: 'az-h' }, h('h3', {}, mine.length ? '⚠️ Da completare in ' + c.idc : '✅ ' + c.idc + ': dati completi', mine.length ? h('span', { class: 'az-n' }, String(mine.length)) : null)),
+      avvSum.textContent = mine.length ? '⚠️ ' + mine.length + ' dati da completare in ' + c.idc : '✅ ' + c.idc + ': dati completi'; if (mine.length) avvSum.parentNode && (avvSum.parentNode.open = true);
+      avvisi.replaceChildren(...[
         mine.length ? h('div', { class: 'sc-chs' }, mine.map((x) => h('button', { type: 'button', class: 'sc-pill warn', title: x.azione, onclick: () => vai(x) }, corto(x) + ' ›'))) : null,
         altri.length ? h('div', { class: 'sc-alt' }, h('span', { class: 'note' }, 'Altri campi da completare'), h('div', { class: 'sc-chs' }, altri.map(([x, n]) => h('button', { type: 'button', class: 'sc-pill', onclick: () => { ui.scCampo = x.id; route(); } }, x.idc, h('b', {}, String(n)))))) : null,
-        globali.length ? h('div', { class: 'bar' }, h('a', { class: 'sc-pill link', href: '#/campagna/qcAzienda' }, 'Dati azienda, prodotti e acquisti: ' + globali.length + ' da completare ›')) : null);
+        globali.length ? h('div', { class: 'bar' }, h('a', { class: 'sc-pill link', href: '#/campagna/qcAzienda' }, 'Dati azienda, prodotti e acquisti: ' + globali.length + ' da completare ›')) : null].filter(Boolean));
     };
     if (window.Quaderno) riempi(window.Quaderno); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => riempi(window.Quaderno); sc.onerror = () => avvisi.replaceChildren(); document.head.append(sc); }
     const i = campi.indexOf(c), vai = (k) => { ui.scCampo = campi[(i + k + campi.length) % campi.length].id; route(); };
@@ -1755,18 +1757,22 @@
         h('div', { class: 'sc-top' }, h('label', { class: 'sc-f' }, h('span', {}, 'Campagna'), sel(anno, anni.map((a) => [String(a), String(a)]), (v) => { ui.scAnno = v; route(); })),
           h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
           h('div', { class: 'bar' }, btn('◀', () => vai(-1), 'sm'), btn('▶', () => vai(1), 'sm'), btn('✎ Campo', () => openForm('qcCampi', c), 'sm')))),
-      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
+      h('section', { class: 'pr-sec sc-azioni' }, h('p', { class: 'note' }, 'Cosa hai fatto oggi in ' + c.idc + '? Tocca un pulsante e compila:'),
+        h('div', { class: 'bar' }, btn('💧 Trattamento', () => openForm('qcTrattamenti', null, { campo: c.idc, ha: c.ha, data: anno === T.slice(0, 4) ? T : anno + '-01-01' }), 'pri'),
+          btn('🚜 Lavoro (potatura, trinciatura…)', () => openForm('qcOperazioni', null, { campi: c.idc }), ''), btn('🌱 Concimazione / semina', () => openForm('qcSemine', null, { campi: c.idc, ha: c.ha }), ''))),
+      h('section', { class: 'pr-sec' }, h('div', { class: 'az-h' }, h('h3', {}, 'Registro ' + c.idc + ' · ' + anno, h('span', { class: 'az-n' }, String(reg.length)))),
+        reg.length ? h('div', {}, reg.map((x) => x.k === 't' ? riga('qcTrattamenti', x.r, '💧 ' + (x.r.prodotto || '?') + (x.r.avversita ? ' – ' + x.r.avversita : ''), [x.r.fase, x.r.doseHa ? x.r.doseHa + ' /ha' : '', x.r.quantita ? 'tot. ' + L.num(x.r.quantita) : ''].filter(Boolean).join(' · '), manca(x.r))
+          : x.k === 'o' ? riga('qcOperazioni', x.r, '🚜 ' + (x.r.operazione || 'Lavoro'), x.r.note) : riga('qcSemine', x.r, '🌱 ' + (x.r.prodotto || 'Concimazione / semina'), [x.r.quantita ? L.num(x.r.quantita) + ' kg' : '', x.r.doseHa ? x.r.doseHa + ' kg/ha' : ''].filter(Boolean).join(' · '))))
+          : h('p', { class: 'note' }, 'Ancora niente in questa campagna.')),
+      h('details', { class: 'pr-sec sc-det' }, h('summary', {}, '📝 Dati del campo (superficie, fioritura, raccolta)'), h('div', {}, h('div', { class: 'az-h' }, h('h3', {}, 'Dati del campo')),
         h('label', { class: 'sc-f' }, h('span', {}, 'Coltura'), (() => { const COL = ['Pesco', 'Albicocco', 'Ciliegio', 'Uva da Tavola', 'Nocciolo', 'Prato', 'Seminativo']; const opts = c.coltura && !COL.includes(c.coltura) ? [c.coltura, ...COL] : COL;
           return h('select', { onchange: (e) => { c.coltura = e.target.value; c.updated = NOW(); save(); route(); toast('Salvato'); } }, h('option', { value: '' }, '— scegli —'), opts.map((o) => h('option', { value: o, selected: o === c.coltura }, o))); })()),
         h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.allev, onchange: (e) => { c.allev = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
         !c.allev && h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.nessunaRacc, onchange: (e) => { c.nessunaRacc = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Nessuna raccolta (la data di raccolta non è richiesta)')),
         h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
           ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), ...(c.nessunaRacc ? [] : [campo('racc', 'Data raccolta', 'date')])]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
-        h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.')),
-      sez('Trattamenti fitosanitari ' + anno, tr, 'qcTrattamenti', { campo: c.idc, ha: c.ha, data: anno === T.slice(0, 4) ? T : anno + '-01-01' },
-        (t) => riga('qcTrattamenti', t, (t.prodotto || '?') + (t.avversita ? ' – ' + t.avversita : ''), [t.fase, t.doseHa ? t.doseHa + ' /ha' : '', t.quantita ? 'tot. ' + L.num(t.quantita) : ''].filter(Boolean).join(' · '), manca(t)), 'Nessun trattamento in questa campagna.'),
-      sez('Operazioni colturali ' + anno, op, 'qcOperazioni', { campi: c.idc }, (o) => riga('qcOperazioni', o, o.operazione || 'Operazione', o.note), 'Nessuna operazione (potatura, trinciatura, raccolta…).'),
-      sez('Semine / concimazioni ' + anno, se, 'qcSemine', { campi: c.idc, ha: c.ha }, (o) => riga('qcSemine', o, o.prodotto || 'Semina', [o.quantita ? L.num(o.quantita) + ' kg' : '', o.doseHa ? o.doseHa + ' kg/ha' : ''].filter(Boolean).join(' · ')), 'Nessuna semina o concimazione.'));
+        h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.'))),
+      h('details', { class: 'pr-sec sc-det' }, avvSum, avvisi));
   }
 
 
@@ -3638,7 +3644,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v128';
+  const APP_VERSION = 'v129';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

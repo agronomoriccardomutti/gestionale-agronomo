@@ -610,3 +610,6 @@ body.has-side{padding-right:min(520px,42vw)}
 .agenda .ag-ev{margin:2px 0;padding:3px 6px;font-size:.78rem;cursor:pointer;display:block}.agenda .ag-ev .tag{display:block;font-size:.65rem;margin:0}
 .agenda .ag-wrap>small{font-size:.6rem;opacity:.7}
 .agenda .ag-note{padding:6px;text-align:center;background:repeating-linear-gradient(#fff,#fff 17px,rgba(230,120,100,.35) 18px);min-height:46px}
+
+.sc-azioni .bar{flex-wrap:wrap}.sc-azioni .bar .btn,.sc-azioni .bar button{font-size:1rem;padding:12px 14px}
+.sc-det>summary{cursor:pointer;font-weight:600;padding:6px 0}

@@ -664,3 +664,5 @@ main:has(.qc-wrap){max-width:none}
 .rc-calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--chip);margin-bottom:14px}.rc-calc>small{grid-column:1/-1}.rc-calc small{color:var(--mut)}.rc-calc b{display:block;font-size:1.2rem}
 .rc-rel h3{margin:18px 0 6px}.rc-sum td{font-weight:700;background:var(--chip);cursor:default}
 .rc-g.az{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 20px}.rc-g.az .rc-f.w .rc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05rem}
+.rc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc-f.ta .rc-v{white-space:pre-wrap;overflow:visible}
+.rc-g{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}.rc-g.az{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}

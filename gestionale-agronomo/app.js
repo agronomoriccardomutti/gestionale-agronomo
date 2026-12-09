@@ -2089,7 +2089,7 @@
     const lk = QCL[R.ek] || {};
     const campi = ent.fields.filter((f) => rec[f.k] !== undefined && rec[f.k] !== '' && rec[f.k] !== false).map((f) => {
       const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
-      return h('div', { class: 'rc-f' + (f.t === 'textarea' || (R.ek === 'qcAzienda' && f.k === 'ragione') ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v' }, v)); });
+      return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w ta' : R.ek === 'qcAzienda' && f.k === 'ragione' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v', title: String(v) }, v)); });
     const calc = [];
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
@@ -3763,7 +3763,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v140';
+  const APP_VERSION = 'v141';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

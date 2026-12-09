@@ -2045,7 +2045,9 @@
   const qcAnni = () => { const yy = (x) => +String(x || '').slice(0, 4), az = rows('qcAzienda')[0] || {};
     return [...new Set([+az.campagna || year(), ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100))].sort((a, b) => a - b); };
   function viewGrid(ek) {
-    const G = GRID[ek]; if (ui.qcRec && ui.qcRec.from === ek) return viewRecord();
+    const G = GRID[ek];
+    if (ek === 'qcAzienda' && rows('qcAzienda')[0]) { const a = rows('qcAzienda')[0]; if (!ui.qcRec || ui.qcRec.from !== ek) ui.qcRec = { ek, id: a.id, from: ek, ids: [a.id], prev: [] }; }
+    if (ui.qcRec && ui.qcRec.from === ek) return viewRecord();
     if (G.rows.toString().includes('Quaderno') && !window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); }
     let ord = G.ord ? [G.cols.findIndex((c) => c[0] === G.ord[0]), G.ord[1]] : [0, 1], q = '';
     const tb = h('tbody'), th = h('thead'), nz = (x) => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -2098,11 +2100,12 @@
           sk ? h('tr', { class: 'rc-sum' }, ...cols.map((c, j) => h('td', { class: c[2] ? 'gr-r' : '' }, j === 0 ? 'Σ' : c[0].toLowerCase().includes('quantit') ? L.num(sum(list, sk)) : ''))) : null))) : h('p', { class: 'note' }, 'Nessun elemento.'),
       h('div', { class: 'bar' }, btn('＋ Crea scheda', () => openForm(tek, null, preset), ''))));
     return h('div', { class: 'rc' },
-      h('div', { class: 'gr-bar' }, btn('‹ ' + (R.prev.length ? 'Indietro' : 'Tabella'), indietro, ''), h('b', { class: 'rc-t' }, ent.title(rec)), h('span', { class: 'gr-sp' }),
+      h('div', { class: 'gr-bar' }, R.from === 'qcAzienda' && !R.prev.length ? null : btn('‹ ' + (R.prev.length ? 'Indietro' : 'Tabella'), indietro, ''), h('b', { class: 'rc-t' }, ent.title(rec)), h('span', { class: 'gr-sp' }),
         R.ids.length > 1 ? btn('◀', () => vai(-1), '') : null, R.ids.length > 1 ? btn('▶', () => vai(1), '') : null, btn('🖨️', () => window.print(), ''), btn('✎ Modifica', () => openForm(R.ek, rec), 'pri')),
       h('div', { class: 'rc-g' }, ...campi), ...calc, ...rel);
   }
-  function qcTabs() {
+  function qcTabs(ek) {
+    if (ek === 'qcAzienda') return null;
     const anni = qcAnni(), t = (v, l) => h('a', { class: 'qc-tab' + ((ui.qcAnno || '') === v ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcAnno = v; route(); } }, l);
     return h('div', { class: 'qc-tabs' }, t('', 'Tutto'), ...anni.map((a) => t(String(a), String(a))), h('a', { class: 'qc-tab', href: 'javascript:void 0', title: 'Nuovo anno', onclick: qcNuovoAnno }, '＋'));
   }
@@ -2152,7 +2155,7 @@
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
-    return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(), pagina), M.fi); })() : pagina;
+    return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(ek), pagina), M.fi); })() : pagina;
   }
 
   /* ---------- Magazzino vasi (composta e confettura): giacenze, incassi, import ---------- */
@@ -3760,7 +3763,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v138';
+  const APP_VERSION = 'v139';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

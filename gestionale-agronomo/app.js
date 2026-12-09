@@ -1755,7 +1755,7 @@
     };
     if (window.Quaderno) riempi(window.Quaderno); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => riempi(window.Quaderno); sc.onerror = () => avvisi.replaceChildren(); document.head.append(sc); }
     const i = campi.indexOf(c), vai = (k) => { ui.scCampo = campi[(i + k + campi.length) % campi.length].id; route(); };
-    return h('div', { class: 'pr' }, avvisi,
+    return h('div', { class: 'pr' },
       h('section', { class: 'pr-sec' },
         h('div', { class: 'sc-top' }, h('label', { class: 'sc-f' }, h('span', {}, 'Campagna'), sel(anno, anni.map((a) => [String(a), String(a)]), (v) => { ui.scAnno = v; route(); })),
           h('label', { class: 'sc-f sc-w' }, h('span', {}, 'Campo / coltura'), sel(c.id, campi.map((x) => [x.id, x.idc + (x.coltura ? ' · ' + x.coltura : '')]), (v) => { ui.scCampo = v; route(); })),
@@ -3717,7 +3717,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v136';
+  const APP_VERSION = 'v137';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

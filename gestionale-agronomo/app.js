@@ -1974,7 +1974,7 @@
   const qcNuovoAnno = () => {
     const az = rows('qcAzienda')[0]; if (!az) return toast('Compila prima i dati azienda');
     const yy = (x) => +String(x || '').slice(0, 4), cur = +az.campagna || +year();
-    const noti = [cur, ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100);
+    const noti = [cur, ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data)), ...rows('qcCampiAnno').map((t) => +t.anno), ...rows('qcAsporti').map((t) => +t.anno)].filter((a) => a >= 2000 && a <= 2100);
     const nuovo = Math.max(...noti) + 1, dn = qcData(nuovo), conGiac = dn.prodotti.filter((p) => (+p.giacIniz || 0) > 0).length;
     const dlg = document.getElementById('dlg'); dlg.replaceChildren();
     dlg.append(h('h3', {}, '➕ Nuova campagna ' + nuovo),
@@ -2108,7 +2108,8 @@
   const GR_C = { qcCampi: (r) => r.coltura, tabRegCampo: (r) => r.coltura, qcTrattamenti: (r) => { const c = rows('qcCampi').find((x) => x.idc === r.campo); return c && c.coltura; } };
   const PLUR = { albicocco: 'Albicocche', ciliegio: 'Ciliegie', nocciolo: 'Nocciole', pesco: 'Pesche', melo: 'Mele', pero: 'Pere', susino: 'Susine', vite: 'Uva', uva: 'Uva', prato: 'Prato', noce: 'Noci', castagno: 'Castagne', kiwi: 'Kiwi', olivo: 'Olive' };
   const qcAnni = () => { const yy = (x) => +String(x || '').slice(0, 4), az = rows('qcAzienda')[0] || {};
-    return [...new Set([+az.campagna || year(), ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data))].filter((a) => a >= 2000 && a <= 2100))].sort((a, b) => a - b); };
+    qcMigraCampiAnno();
+    return [...new Set([+az.campagna || year(), ...(az.anni || []), ...rows('qcTrattamenti').map((t) => yy(t.data)), ...rows('qcAcquisti').map((t) => yy(t.data)), ...rows('qcCampiAnno').map((t) => +t.anno), ...rows('qcAsporti').map((t) => +t.anno)].filter((a) => a >= 2000 && a <= 2100))].sort((a, b) => a - b); };
   function viewGrid(ek) {
     qcMigraAutocert(); qcMigraCampiAnno(); qcMigraAsporti();
     const G = GRID[ek];
@@ -3849,7 +3850,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v149';
+  const APP_VERSION = 'v150';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

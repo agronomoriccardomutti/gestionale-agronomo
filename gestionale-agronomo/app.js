@@ -2088,7 +2088,8 @@
       if (SEL) { const tutti = G.rows(), scelti = tutti.filter((r) => ui.qcSel.has(r.id)), ha = scelti.reduce((t, r) => t + (+r.ha || 0), 0), idc = scelti.map((r) => r.idc);
         selBar.replaceChildren(...(scelti.length ? [h('b', {}, scelti.length + ' campi · ' + L.num(Math.round(ha * 10000) / 10000) + ' ha'), h('span', {}, 'Inserisci su questi campi:'),
           btn('💧 Trattamento', () => openForm('qcTrattamenti', null, { campo: idc[0], ha: scelti[0].ha, data: L.today(), _altri: idc.slice(1) }), 'pri'),
-          btn('🚜 Lavoro', () => openForm('qcOperazioni', null, { campi: idc.join(', ') }), ''),
+          h('select', { class: 'gr-op', title: 'Altra operazione sui campi selezionati', onchange: (e) => { const v = e.target.value; e.target.value = ''; if (v) openForm('qcOperazioni', null, { campi: idc.join(', '), operazione: v }); } },
+            h('option', { value: '' }, '🚜 Altra operazione…'), ...ENT.qcOperazioni.fields.find((f) => f.k === 'operazione').list.map((o) => h('option', { value: o }, o))),
           btn('🌱 Concimazione / semina', () => openForm('qcSemine', null, { campi: idc.join(', '), ha: Math.round(ha * 10000) / 10000 }), ''),
           btn('Deseleziona', () => { ui.qcSel.clear(); draw(); }, '')] : [h('small', {}, '☑ Spunta i campi (o scegli una coltura e la casella in alto) per inserire un trattamento, un lavoro o una concimazione su più campi insieme.')])); }
     };
@@ -3800,7 +3801,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v144';
+  const APP_VERSION = 'v145';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

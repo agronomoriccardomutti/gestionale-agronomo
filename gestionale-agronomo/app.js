@@ -2074,6 +2074,9 @@
     const SEL = ek === 'qcCampi', selBar = h('div', { class: 'gr-sel' });
     if (SEL && !(ui.qcSel instanceof Set)) ui.qcSel = new Set();
     const tb = h('tbody'), th = h('thead'), nz = (x) => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const COL_E = { pesc: ['🍑', '#f08a5d'], albic: ['🟠', '#f2a33a'], cilieg: ['🍒', '#d6455d'], noccio: ['🌰', '#a1744a'], uva: ['🍇', '#8e5bd1'], prato: ['🌿', '#5aa469'], semin: ['🌾', '#c9b13f'] };
+    const idChip = (r) => { const k = Object.keys(COL_E).find((x) => String(r.coltura || r.idc || '').toLowerCase().includes(x)), [em, co] = k ? COL_E[k] : ['🌱', '#8a8a8a'], m = String(r.idc || '').match(/^(.*?)\s*[-–]\s*(\d{4})$/);
+      return h('span', { class: 'id-chip', style: '--c:' + co, title: r.idc }, h('i', {}, em), h('b', {}, m ? m[1] : r.idc), m ? h('em', {}, m[2]) : null); };
     const show = (c, r) => { const v = c[1](r); return v == null || v === '' ? '' : c[3] === 'd' ? L.fmtDate(v) : c[2] ? (typeof v === 'number' ? L.num(v) : v) : String(v); };
     let vis = [];
     const draw = () => {
@@ -2083,7 +2086,7 @@
         return (c[2] ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'it', { numeric: true })) * ord[1]; });
       vis = list;
       th.replaceChildren(h('tr', {}, SEL ? h('th', { class: 'gr-n' }, h('input', { type: 'checkbox', title: 'Seleziona tutti i visibili', checked: list.length && list.every((r) => ui.qcSel.has(r.id)), onchange: (e) => { list.forEach((r) => (e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id))); draw(); } })) : h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
-      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc) => h('td', { class: cc[2] ? 'gr-r' : '' }, show(cc, r)))))
+      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc, ci) => h('td', { class: cc[2] ? 'gr-r' : '' }, ek === 'qcCampi' && ci === 0 ? idChip(r) : show(cc, r)))))
         : [h('tr', {}, h('td', { colspan: G.cols.length + 1, class: 'note' }, 'Nessun dato.'))]));
       if (SEL) { const tutti = G.rows(), scelti = tutti.filter((r) => ui.qcSel.has(r.id)), ha = scelti.reduce((t, r) => t + (+r.ha || 0), 0), idc = scelti.map((r) => r.idc);
         selBar.replaceChildren(...(scelti.length ? [h('b', {}, scelti.length + ' campi · ' + L.num(Math.round(ha * 10000) / 10000) + ' ha'), h('span', {}, 'Inserisci su questi campi:'),
@@ -3801,7 +3804,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v145';
+  const APP_VERSION = 'v146';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

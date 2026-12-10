@@ -11,7 +11,7 @@
   cfg.on = !!(cfg.supabaseUrl && cfg.supabaseKey);
   const synced = (ek) => !cfg.localOnly.includes(ek);
   // dati sensibili: si sincronizzano tra i dispositivi ma non entrano mai nel calendario condiviso (webcal)
-  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'vasi', 'mezzi', 'interventi', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const FEED_NO = ['schedaCampo', 'fatture', 'ricorrenti', 'movimenti', 'pagamenti', 'spesePratica', 'preventivi', 'denunce', 'noteSpese', 'versamenti', 'diario', 'figlie', 'studenti', 'valutazioni', 'verbali', 'contatti', 'oreExtra', 'spesaArt', 'prodotti', 'dispensa', 'vasi', 'mezzi', 'interventi', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcCampiAnno', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
 
   /* ---------- DOM helper (nessun innerHTML: i dati utente sono sempre testo) ---------- */
   function h(tag, attrs, ...kids) {
@@ -225,6 +225,16 @@
         { k: 'disciplinare', l: 'Regime / disciplinare', t: 'text', def: 'PSR - Produzione Integrata' }],
       title: (r) => r.ragione || 'Dati azienda', cols: ['cuaa'],
     },
+    qcCampiAnno: {
+      label: 'Dati annuali del campo', one: 'dati annuali del campo', order: { k: 'anno', dir: -1 },
+      fields: [
+        { k: 'campo', l: 'ID campo', t: 'text', req: 1, listFn: () => rows('qcCampi').map((x) => x.idc) },
+        { k: 'anno', l: 'Anno (campagna)', t: 'number', step: '1', req: 1, def: new Date().getFullYear() },
+        { k: 'fascicolo', l: 'Superficie da fascicolo aziendale vidimato (ha)', t: 'number', step: 'any' },
+        { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' }],
+      dlg: { name: () => 'dati annuali del campo', focus: 'fascicolo', rows: [['campo', 'anno'], ['fascicolo'], ['fio1', 'fio2'], ['racc']] },
+      title: (r) => (r.campo || '') + ' · ' + (r.anno || ''), cols: ['anno', 'fascicolo'],
+    },
     qcAutocert: {
       label: 'Autocertificazione irroratrice', one: 'autocertificazione', order: { k: 'anno', dir: -1 },
       fields: [
@@ -242,10 +252,8 @@
         { k: 'anno', l: 'Anno di impianto', t: 'number', step: '1' },
         { k: 'particelle', l: 'Particelle (es. SSM 21/185, SSM 21/333)', t: 'text' },
         { k: 'ha', l: 'Superficie (ha)', t: 'number', step: 'any' },
-        { k: 'fascicolo', l: 'Superficie fascicolo aziendale (ha)', t: 'number', step: 'any' },
         { k: 'nessunaRacc', l: 'Nessuna raccolta (data di raccolta non richiesta)', t: 'checkbox' },
         { k: 'allev', l: 'Ancora in fase di allevamento (fioritura e raccolta non richieste)', t: 'checkbox' },
-        { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' },
         { k: 'prodAttesa', l: 'Produzione attesa (q/ha)', t: 'number', step: 'any' },
         { k: 'asN', l: 'Asporto unitario N (kg/q)', t: 'number', step: 'any' }, { k: 'asP', l: 'Asporto unitario P2O5 (kg/q)', t: 'number', step: 'any' }, { k: 'asK', l: 'Asporto unitario K2O (kg/q)', t: 'number', step: 'any' },
         { k: 'note', l: 'Note', t: 'textarea' },
@@ -1735,8 +1743,11 @@
     const vuoto = (v) => v === undefined || v === null || String(v).trim() === '';
     const REQ_C = c.allev ? ['ha', 'fascicolo'] : c.nessunaRacc ? ['ha', 'fascicolo', 'fio1', 'fio2'] : ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
     const campo = (k, l, type, extra) => {
-      const inp = h('input', Object.assign({ type, 'data-k': k, value: c[k] == null ? '' : c[k], class: vuoto(c[k]) && REQ_C.includes(k) ? 'sc-req' : '' }, extra || {}));
-      inp.addEventListener('change', () => { c[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; c.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(c[k]) && REQ_C.includes(k)); toast('Salvato'); });
+      const an = CA_K.includes(k), src = an ? (caDi(c.idc, anno) || {}) : c;
+      const inp = h('input', Object.assign({ type, 'data-k': k, value: src[k] == null ? '' : src[k], class: vuoto(src[k]) && REQ_C.includes(k) ? 'sc-req' : '' }, extra || {}));
+      inp.addEventListener('change', () => { const nv = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; let tgt = c;
+        if (an) { tgt = caDi(c.idc, anno); if (!tgt) { tgt = { id: uid(), campo: c.idc, anno: +anno }; rows('qcCampiAnno').push(tgt); } }
+        tgt[k] = nv; tgt.updated = NOW(); save(); inp.classList.toggle('sc-req', vuoto(tgt[k]) && REQ_C.includes(k)); toast('Salvato'); });
       return h('label', { class: 'sc-f' }, h('span', {}, l), inp);
     };
     const nota = h('textarea', { rows: '2' }); nota.value = c.note || '';
@@ -1754,9 +1765,9 @@
     const reg = [...tr.map((r) => ({ k: 't', r })), ...op.map((r) => ({ k: 'o', r })), ...se.map((r) => ({ k: 's', r }))].sort((a, b) => String(b.r.data || '').localeCompare(String(a.r.data || '')));
     const riempi = (Q) => {
       const d = qcData(+anno), ck = Q.checks(d), ids = (cc) => new Set([cc.id, ...rows('qcTrattamenti').filter((t) => t.campo === cc.idc && inAnno(t.data)).map((t) => t.id)]);
-      const di = (cc) => { const s = ids(cc); return ck.filter((x) => x.ref && x.ref.r && s.has(x.ref.r.id)); };
+      const di = (cc) => { const s = ids(cc); return ck.filter((x) => x.ref && ((x.ref.cid && x.ref.cid === cc.id) || (x.ref.r && s.has(x.ref.r.id)))); };
       const mine = di(c), globali = ck.filter((x) => x.t === 'm' && ['Anagrafica', 'Autocertificazione', 'Magazzino', 'Schede di sicurezza', 'Acquisti'].includes(x.doc));
-      const vai = (x) => { const el = x.ref.e === 'qcCampi' && x.ref.f && document.querySelector('.sc-grid [data-k="' + x.ref.f + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else qcFix(x.ref); };
+      const vai = (x) => { const el = (x.ref.e === 'qcCampi' || x.ref.e === 'qcCampiAnno') && x.ref.f && document.querySelector('.sc-grid [data-k="' + x.ref.f + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else qcFix(x.ref); };
       const altri = campi.filter((x) => x.id !== c.id).map((x) => [x, di(x).length]).filter(([, n]) => n);
       const corto = (x) => String(x.voce).replace(new RegExp('^' + c.idc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*'), '').replace(/^./, (m) => m.toUpperCase());
       avvSum.textContent = mine.length ? '⚠️ ' + mine.length + ' dati da completare in ' + c.idc : '✅ ' + c.idc + ': dati completi'; if (mine.length) avvSum.parentNode && (avvSum.parentNode.open = true);
@@ -1784,8 +1795,8 @@
           return h('select', { onchange: (e) => { c.coltura = e.target.value; c.updated = NOW(); save(); route(); toast('Salvato'); } }, h('option', { value: '' }, '— scegli —'), opts.map((o) => h('option', { value: o, selected: o === c.coltura }, o))); })()),
         h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.allev, onchange: (e) => { c.allev = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
         !c.allev && h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.nessunaRacc, onchange: (e) => { c.nessunaRacc = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Nessuna raccolta (la data di raccolta non è richiesta)')),
-        h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo aziendale (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
-          ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura', 'date'), campo('fio2', 'Fine fioritura', 'date'), ...(c.nessunaRacc ? [] : [campo('racc', 'Data raccolta', 'date')])]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
+        h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo vidimato ' + anno + ' (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
+          ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura ' + anno, 'date'), campo('fio2', 'Fine fioritura ' + anno, 'date'), ...(c.nessunaRacc ? [] : [campo('racc', 'Data raccolta ' + anno, 'date')])]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
         h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.'))),
       h('details', { class: 'pr-sec sc-det' }, avvSum, avvisi));
   }
@@ -1912,6 +1923,21 @@
   /* dati del quaderno per la campagna in corso: registri, trattamenti, semine e acquisti dell'anno; la giacenza iniziale del magazzino
      è quella finale delle campagne precedenti; le date di fioritura/raccolta di altri anni non vengono riportate */
   /* una volta sola: macchina e data autocertificazione, che stavano nell'anagrafica, diventano l'autocertificazione dell'anno */
+  /* dati annuali del campo (superficie da fascicolo, fioritura, raccolta): un record per campo e per anno */
+  const CA_K = ['fascicolo', 'fio1', 'fio2', 'racc'];
+  let caMig = false;
+  const caDi = (idc, anno) => { if (!caMig && rows('qcCampi').some((c) => CA_K.some((k) => c[k] !== undefined))) { caMig = true; try { qcMigraCampiAnno(); } finally { caMig = false; } } return caDi0(idc, anno); };
+  const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
+  const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
+  const caReq = (c, k) => c.tipologia === 'Fruttifero' && !c.allev && !(k === 'racc' && c.nessunaRacc);
+  const caCell = (c, k) => { const y = caY(), ca = caDi(c.idc, y), v = ca && ca[k], vuoto = v === undefined || v === null || v === '';
+    const txt = vuoto ? '' : k === 'fascicolo' ? L.num(+v) : L.fmtDate(v), ap = (e) => { e.stopPropagation(); openForm('qcCampiAnno', ca, ca ? undefined : { campo: c.idc, anno: y }); setTimeout(() => { const el = document.querySelector('#dlg [name="' + k + '"]'); if (el) el.focus(); }, 80); };
+    if (vuoto && !caReq(c, k)) return h('span', { class: 'ca-na', title: 'Non richiesto' }, '–');
+    return h('span', { class: 'ca-c' + (vuoto ? ' ca-vuoto' : ''), title: (vuoto ? 'Da inserire per la campagna ' : 'Campagna ') + y + ' – clic per modificare', onclick: ap }, vuoto ? '⚠ da inserire' : txt); };
+  const qcMigraCampiAnno = () => { const az = rows('qcAzienda')[0] || {}, y0 = +az.campagna || new Date().getFullYear(); let mod = 0;
+    for (const c of rows('qcCampi')) { if (!CA_K.some((k) => c[k] !== undefined)) continue;
+      for (const k of CA_K) { const v = c[k]; if (v !== undefined && v !== '' && v != null) { const y = k === 'fascicolo' ? y0 : +String(v).slice(0, 4) || y0; let r = caDi0(c.idc, y); if (!r) { r = { id: uid(), campo: c.idc, anno: y, updated: new Date().toISOString() }; rows('qcCampiAnno').push(r); } if (r[k] === undefined || r[k] === '') r[k] = v; } delete c[k]; mod = 1; } }
+    if (mod) save(); };
   const qcMigraAutocert = () => { const az = rows('qcAzienda')[0]; if (!az || rows('qcAutocert').length || !(az.macchina || az.dataAutocert)) return;
     const y = +az.campagna || +year(); db.data.qcAutocert = [{ id: uid(), anno: y, macchina: az.macchina || '', data: az.dataAutocert || '', updated: NOW() }]; delete az.macchina; delete az.dataAutocert; save(); };
   const qcData = (annoSel) => {
@@ -1923,10 +1949,9 @@
       const pre = acq.filter((a) => a.prodotto === p.nome && prima(a)).reduce((t, a) => t + (+a.quantita || 0), 0) - usi.filter((u) => u.prodotto === p.nome && prima(u)).reduce((t, u) => t + (+u.quantita || 0), 0);
       return pre ? Object.assign({}, p, { giacIniz: Math.round(((+p.giacIniz || 0) + pre) * 1000) / 1000 }) : p;
     });
-    const fenol = (v) => (!v || yr(v) === anno ? v : '');
-    qcMigraAutocert();
+    qcMigraAutocert(); qcMigraCampiAnno();
     const ac = rows('qcAutocert').find((x) => +x.anno === anno) || null;
-    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => (fenol(c.fio1) === c.fio1 && fenol(c.fio2) === c.fio2 && fenol(c.racc) === c.racc ? c : Object.assign({}, c, { fio1: fenol(c.fio1), fio2: fenol(c.fio2), racc: fenol(c.racc) }))),
+    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => { const ca = caDi(c.idc, anno) || {}; return Object.assign({}, c, { fascicolo: ca.fascicolo == null ? '' : ca.fascicolo, fio1: ca.fio1 || '', fio2: ca.fio2 || '', racc: ca.racc || '', _ca: ca.id ? ca : null }); }),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
   /* nuovo anno di campagna: si parte dal quaderno corrente (azienda, campi, prodotti, giacenze finali -> iniziali) con registri vuoti */
@@ -1990,7 +2015,7 @@
         return h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: go(x.list, p[4], p[5]), onkeydown: (ev) => { if (ev.key === 'Enter') go(x.list, p[4], p[5])(); } },
           h('b', {}, (x.ok ? '✅ ' : x.list.length ? '⚠️ ' : '⬜ ') + x.t), h('div', { class: 'note' }, x.ok ? 'Completo' : x.list.length ? x.list.length + ' da completare – tocca per correggere il primo: ' + x.list[0].voce : x.vuoto + ' – tocca per aggiungere')); })));
   }
-  const QC_KEYS = ['qcAzienda', 'qcAutocert', 'qcCampi', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const QC_KEYS = ['qcAzienda', 'qcAutocert', 'qcCampi', 'qcCampiAnno', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
   async function qcPdf() {
     toast('Preparo il quaderno…');
     const need = (src, test) => test() ? 0 : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('file ' + src + ' non disponibile')); document.head.append(sc); });
@@ -2002,7 +2027,7 @@
   }
   /* apre il record da correggere e porta il cursore sul campo segnalato */
   function qcFix(ref) {
-    openForm(ref.e, ref.r || null);
+    openForm(ref.e, ref.r || null, ref.p);
     if (!ref.f) return;
     setTimeout(() => { const el = document.querySelector('#dlg [name="' + ref.f + '"]'); if (!el) return; el.classList.add('fix'); try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) { /* campo non visibile */ } }, 80);
   }
@@ -2051,7 +2076,9 @@
   const GRID = {
     qcAzienda: { t: 'Anagrafica', ek: 'qcAzienda', rows: () => rows('qcAzienda'), cols: [['Ragione sociale', (r) => r.ragione], ['CUAA', (r) => r.cuaa], ['Indirizzo', (r) => r.indirizzo], ['Comune', (r) => r.comune], ['Prov.', (r) => r.prov], ['Campagna', (r) => r.campagna, 1]] },
     qcAutocert: { t: 'Autocertificazione macchina irroratrice (da compilare ogni anno)', ek: 'qcAutocert', rows: () => rows('qcAutocert'), cols: [['Anno', (r) => r.anno], ['Macchina irroratrice', (r) => r.macchina], ['Data', (r) => r.data, 0, 'd']], ord: ['Anno', -1] },
-    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie (ha)', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1]] },
+    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie (ha)', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1],
+      ['Fascicolo (ha)', (r) => (caDi(r.idc, caY()) || {}).fascicolo, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => (caDi(r.idc, caY()) || {}).fio1, 0, 'd', (r) => caCell(r, 'fio1')],
+      ['Fine fioritura', (r) => (caDi(r.idc, caY()) || {}).fio2, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => (caDi(r.idc, caY()) || {}).racc, 0, 'd', (r) => caCell(r, 'racc')]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
     qcSemine: { t: 'Registro fertilizzazioni e semine', ek: 'qcSemine', rows: () => rows('qcSemine'), cols: [['Data', (r) => r.data, 0, 'd'], ['Prodotto', (r) => r.prodotto], ['Campi', (r) => r.campi], ['Ha', (r) => r.ha, 1], ['Quantità (kg)', (r) => r.quantita, 1], ['Dose /ha', (r) => r.doseHa, 1], ['Tipo', (r) => r.tipo]], ord: ['Data', -1] },
     qcOperazioni: { t: 'Registro operazioni colturali', ek: 'qcOperazioni', rows: () => rows('qcOperazioni'), cols: [['Data', (r) => r.data, 0, 'd'], ['Operazione', (r) => r.operazione], ['Campi', (r) => r.campi], ['Note', (r) => r.note]], ord: ['Data', -1] },
@@ -2086,7 +2113,7 @@
         return (c[2] ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'it', { numeric: true })) * ord[1]; });
       vis = list;
       th.replaceChildren(h('tr', {}, SEL ? h('th', { class: 'gr-n' }, h('input', { type: 'checkbox', title: 'Seleziona tutti i visibili', checked: list.length && list.every((r) => ui.qcSel.has(r.id)), onchange: (e) => { list.forEach((r) => (e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id))); draw(); } })) : h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
-      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc, ci) => h('td', { class: cc[2] ? 'gr-r' : '' }, ek === 'qcCampi' && ci === 0 ? idChip(r) : show(cc, r)))))
+      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc, ci) => h('td', { class: cc[2] ? 'gr-r' : '' }, ek === 'qcCampi' && ci === 0 ? idChip(r) : cc[4] ? cc[4](r) : show(cc, r)))))
         : [h('tr', {}, h('td', { colspan: G.cols.length + 1, class: 'note' }, 'Nessun dato.'))]));
       if (SEL) { const tutti = G.rows(), scelti = tutti.filter((r) => ui.qcSel.has(r.id)), ha = scelti.reduce((t, r) => t + (+r.ha || 0), 0), idc = scelti.map((r) => r.idc);
         selBar.replaceChildren(...(scelti.length ? [h('b', {}, scelti.length + ' campi · ' + L.num(Math.round(ha * 10000) / 10000) + ' ha'), h('span', {}, 'Inserisci su questi campi:'),
@@ -3804,7 +3831,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v147';
+  const APP_VERSION = 'v148';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

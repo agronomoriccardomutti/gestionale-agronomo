@@ -1939,8 +1939,13 @@
   const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
   const caReq = (c, k) => c.tipologia === 'Fruttifero' && !c.allev && !(k === 'racc' && c.nessunaRacc);
-  const caCell = (c, k) => { const y = caY(), ca = caDi(c.idc, y), v = ca && ca[k], vuoto = v === undefined || v === null || v === '';
-    const txt = vuoto ? '' : k === 'fascicolo' ? L.num(+v) : L.fmtDate(v), ap = (e) => { e.stopPropagation(); openForm('qcCampiAnno', ca, ca ? undefined : { campo: c.idc, anno: y }); setTimeout(() => { const el = document.querySelector('#dlg [name="' + k + '"]'); if (el) el.focus(); }, 80); };
+  const caVuoto = (v) => v === undefined || v === null || v === '';
+  /* valore da mostrare: con un anno scelto solo quell'anno; con "Tutto" l'anno della campagna oppure, se vuoto, l'ultimo anno che ha il dato (mai perdere le date già inserite) */
+  const caVal = (c, k) => { const sel = +ui.qcAnno || 0, y0 = caY(), tutti = rows('qcCampiAnno').filter((x) => x.campo === c.idc && !caVuoto(x[k])).sort((a, b) => b.anno - a.anno);
+    if (sel) { const r = tutti.find((x) => +x.anno === sel); return { v: r ? r[k] : '', y: sel }; }
+    const r = tutti.find((x) => +x.anno === y0) || tutti[0]; return r ? { v: r[k], y: +r.anno } : { v: '', y: y0 }; };
+  const caCell = (c, k) => { const { v, y } = caVal(c, k), vuoto = caVuoto(v), ca = caDi(c.idc, y), y0 = caY();
+    const txt = vuoto ? '' : (k === 'fascicolo' ? L.num(+v) : L.fmtDate(v)) + (!ui.qcAnno && y !== y0 ? ' (' + y + ')' : ''), ap = (e) => { e.stopPropagation(); openForm('qcCampiAnno', ca, ca ? undefined : { campo: c.idc, anno: y }); setTimeout(() => { const el = document.querySelector('#dlg [name="' + k + '"]'); if (el) el.focus(); }, 80); };
     if (vuoto && !caReq(c, k)) return h('span', { class: 'ca-na', title: 'Non richiesto' }, '–');
     return h('span', { class: 'ca-c' + (vuoto ? ' ca-vuoto' : ''), title: (vuoto ? 'Da inserire per la campagna ' : 'Campagna ') + y + ' – clic per modificare', onclick: ap }, vuoto ? '⚠ da inserire' : txt); };
   const asDi = (coltura, anno) => { const n = (x) => String(x || '').trim().toLowerCase(); return rows('qcAsporti').find((x) => +x.anno === +anno && n(x.coltura) === n(coltura)) || null; };
@@ -1952,6 +1957,7 @@
     if (mod) save(); } finally { asMig = false; } };
   const qcMigraCampiAnno = () => { const az = rows('qcAzienda')[0] || {}, y0 = +az.campagna || new Date().getFullYear(); let mod = 0;
     for (const c of rows('qcCampi')) { if (!CA_K.some((k) => c[k] !== undefined)) continue;
+      c.legacyAnnuali = Object.assign({}, c.legacyAnnuali, CA_K.reduce((o, k) => (c[k] !== undefined && c[k] !== '' ? Object.assign(o, { [k]: c[k] }) : o), {}));
       for (const k of CA_K) { const v = c[k]; if (v !== undefined && v !== '' && v != null) { const y = k === 'fascicolo' ? y0 : +String(v).slice(0, 4) || y0; let r = caDi0(c.idc, y); if (!r) { r = { id: uid(), campo: c.idc, anno: y, updated: new Date().toISOString() }; rows('qcCampiAnno').push(r); } if (r[k] === undefined || r[k] === '') r[k] = v; } delete c[k]; mod = 1; } }
     if (mod) save(); };
   const qcMigraAutocert = () => { const az = rows('qcAzienda')[0]; if (!az || rows('qcAutocert').length || !(az.macchina || az.dataAutocert)) return;
@@ -2094,8 +2100,8 @@
     qcAsporti: { t: 'Asporti unitari N-P-K – disciplinare Regione Piemonte (da caricare ogni anno)', ek: 'qcAsporti', rows: () => rows('qcAsporti'), cols: [['Anno', (r) => r.anno], ['Coltura', (r) => r.coltura], ['N (kg/q)', (r) => r.asN, 1], ['P2O5 (kg/q)', (r) => r.asP, 1], ['K2O (kg/q)', (r) => r.asK, 1], ['Note', (r) => r.note]], ord: ['Anno', -1] },
     qcAutocert: { t: 'Autocertificazione macchina irroratrice (da compilare ogni anno)', ek: 'qcAutocert', rows: () => rows('qcAutocert'), cols: [['Anno', (r) => r.anno], ['Macchina irroratrice', (r) => r.macchina], ['Data', (r) => r.data, 0, 'd']], ord: ['Anno', -1] },
     qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie (ha)', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1],
-      ['Fascicolo (ha)', (r) => (caDi(r.idc, caY()) || {}).fascicolo, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => (caDi(r.idc, caY()) || {}).fio1, 0, 'd', (r) => caCell(r, 'fio1')],
-      ['Fine fioritura', (r) => (caDi(r.idc, caY()) || {}).fio2, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => (caDi(r.idc, caY()) || {}).racc, 0, 'd', (r) => caCell(r, 'racc')]] },
+      ['Fascicolo (ha)', (r) => caVal(r, 'fascicolo').v, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => caVal(r, 'fio1').v, 0, 'd', (r) => caCell(r, 'fio1')],
+      ['Fine fioritura', (r) => caVal(r, 'fio2').v, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => caVal(r, 'racc').v, 0, 'd', (r) => caCell(r, 'racc')]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
     qcSemine: { t: 'Registro fertilizzazioni e semine', ek: 'qcSemine', rows: () => rows('qcSemine'), cols: [['Data', (r) => r.data, 0, 'd'], ['Prodotto', (r) => r.prodotto], ['Campi', (r) => r.campi], ['Ha', (r) => r.ha, 1], ['Quantità (kg)', (r) => r.quantita, 1], ['Dose /ha', (r) => r.doseHa, 1], ['Tipo', (r) => r.tipo]], ord: ['Data', -1] },
     qcOperazioni: { t: 'Registro operazioni colturali', ek: 'qcOperazioni', rows: () => rows('qcOperazioni'), cols: [['Data', (r) => r.data, 0, 'd'], ['Operazione', (r) => r.operazione], ['Campi', (r) => r.campi], ['Note', (r) => r.note]], ord: ['Data', -1] },
@@ -3850,7 +3856,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v150';
+  const APP_VERSION = 'v151';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

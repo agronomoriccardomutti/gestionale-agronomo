@@ -61,7 +61,7 @@
       if (c.tipologia === 'Fruttifero' && !has(c.fascicolo)) m('Campi', c.idc + ': superficie fascicolo aziendale ' + (d.anno || ''), 'Indicare la superficie da fascicolo vidimato per la campagna ' + (d.anno || ''), { e: 'qcCampiAnno', r: c._ca || null, f: 'fascicolo', p: { campo: c.idc, anno: d.anno }, cid: c.id });
       if (c.tipologia === 'Fruttifero' && !c.allev) [['fio1', 'Inizio fioritura'], ['fio2', 'Fine fioritura'], ['racc', 'Data di raccolta']].filter(([k]) => !(k === 'racc' && c.nessunaRacc)).forEach(([k, l]) => { if (!has(c[k])) m('Fenologia', c.idc + ': ' + l.toLowerCase(), 'Inserire la data per la campagna ' + (d.anno || ''), { e: 'qcCampiAnno', r: c._ca || null, f: k, p: { campo: c.idc, anno: d.anno }, cid: c.id }); });
       if (has(c.verifica)) v('Campi', c.idc, c.verifica, { e: 'qcCampi', r: c, f: 'verifica' });
-      else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) v('Stima asporti', c.idc, 'Asporti unitari N / P2O5 / K2O mancanti', { e: 'qcCampi', r: c, f: 'asN' });
+      else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) m('Stima asporti', c.idc + ': asporti unitari ' + (d.anno || ''), 'Caricare gli asporti N / P2O5 / K2O della coltura ' + (c.coltura || '') + ' dal disciplinare ' + (d.anno || ''), { e: 'qcAsporti', r: null, f: 'asN', p: { anno: d.anno, coltura: c.coltura }, cid: c.id });
     }
     for (const c of campi) if (c.tipologia === 'Fruttifero' && !(d.operazioni || []).some((o) => campiDi(o.campi).includes(c.idc))) v('Operazioni', c.idc, 'Nessuna operazione colturale registrata (potatura, trinciatura, raccolta…)', { e: 'qcOperazioni', r: null });
     for (const p of fito(d)) {

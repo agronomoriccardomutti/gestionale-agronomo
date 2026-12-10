@@ -666,3 +666,4 @@ main:has(.qc-wrap){max-width:none}
 .rc-g.az{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 20px}.rc-g.az .rc-f.w .rc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05rem}
 .rc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc-f.ta .rc-v{white-space:pre-wrap;overflow:visible}
 .rc-g{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}.rc-g.az{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.gr-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px dashed var(--bd);border-radius:10px;background:var(--chip)}.gr-sel small{color:var(--mut)}.gr-n input{width:16px;height:16px;cursor:pointer}

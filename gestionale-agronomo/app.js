@@ -1153,8 +1153,15 @@
         r[f.k] = v; if (f.learn && v) learn(ek, f.k, v);
       }
       r.updated = new Date().toISOString();
+      const altri = r._altri; delete r._altri;
       const i = rows(ek).findIndex((x) => x.id === r.id);
       if (i >= 0) rows(ek)[i] = r; else rows(ek).push(r);
+      if (ek === 'qcTrattamenti' && isNew && altri && altri.length) { /* stesso trattamento su più campi: copie con superficie e quantità del singolo campo */
+        const rd = (x) => Math.round(x * 1000) / 1000;
+        for (const idc of altri) { const c = rows('qcCampi').find((x) => x.idc === idc), ha = c && +c.ha ? +c.ha : r.ha, n = Object.assign({}, r, { id: uid(), campo: idc, ha });
+          if (+r.hlHa && ha) n.volume = rd(+r.hlHa * ha); if (+r.doseHa && ha) n.quantita = rd(+r.doseHa * ha); rows(ek).push(n); }
+        save(); close(); route(); toast('Trattamento inserito su ' + (altri.length + 1) + ' campi'); return;
+      }
       save(); close(); route(); toast('Salvato');
       for (const f of ent.fields) if (f.t === 'doc') {
         const st = inputs[f.k].docState, key = r.id + ':' + f.k;
@@ -2064,21 +2071,32 @@
     if (ui.qcRec && ui.qcRec.from === ek) return viewRecord();
     if (G.rows.toString().includes('Quaderno') && !window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); }
     let ord = G.ord ? [G.cols.findIndex((c) => c[0] === G.ord[0]), G.ord[1]] : [0, 1], q = '';
+    const SEL = ek === 'qcCampi', selBar = h('div', { class: 'gr-sel' });
+    if (SEL && !(ui.qcSel instanceof Set)) ui.qcSel = new Set();
     const tb = h('tbody'), th = h('thead'), nz = (x) => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const show = (c, r) => { const v = c[1](r); return v == null || v === '' ? '' : c[3] === 'd' ? L.fmtDate(v) : c[2] ? (typeof v === 'number' ? L.num(v) : v) : String(v); };
+    let vis = [];
     const draw = () => {
       let list = G.rows(); if (GR_Y[ek] && ui.qcAnno) list = list.filter((r) => String(GR_Y[ek](r) || '').slice(0, 4) === ui.qcAnno); if (GR_C[ek] && ui.qcColt) list = list.filter((r) => String(GR_C[ek](r) || '').toLowerCase() === ui.qcColt); const toks = nz(q).split(/\s+/).filter(Boolean);
       if (toks.length) list = list.filter((r) => { const hay = nz(G.cols.map((c) => show(c, r)).join(' ')); return toks.every((t) => hay.includes(t)); });
       const c = G.cols[ord[0]]; list = list.slice().sort((a, b) => { const x = c[1](a), y = c[1](b); if ((x == null || x === '') && !(y == null || y === '')) return 1; if (!(x == null || x === '') && (y == null || y === '')) return -1;
         return (c[2] ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'it', { numeric: true })) * ord[1]; });
-      th.replaceChildren(h('tr', {}, h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
-      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc) => h('td', { class: cc[2] ? 'gr-r' : '' }, show(cc, r)))))
+      vis = list;
+      th.replaceChildren(h('tr', {}, SEL ? h('th', { class: 'gr-n' }, h('input', { type: 'checkbox', title: 'Seleziona tutti i visibili', checked: list.length && list.every((r) => ui.qcSel.has(r.id)), onchange: (e) => { list.forEach((r) => (e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id))); draw(); } })) : h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
+      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc) => h('td', { class: cc[2] ? 'gr-r' : '' }, show(cc, r)))))
         : [h('tr', {}, h('td', { colspan: G.cols.length + 1, class: 'note' }, 'Nessun dato.'))]));
+      if (SEL) { const tutti = G.rows(), scelti = tutti.filter((r) => ui.qcSel.has(r.id)), ha = scelti.reduce((t, r) => t + (+r.ha || 0), 0), idc = scelti.map((r) => r.idc);
+        selBar.replaceChildren(...(scelti.length ? [h('b', {}, scelti.length + ' campi · ' + L.num(Math.round(ha * 10000) / 10000) + ' ha'), h('span', {}, 'Inserisci su questi campi:'),
+          btn('💧 Trattamento', () => openForm('qcTrattamenti', null, { campo: idc[0], ha: scelti[0].ha, data: L.today(), _altri: idc.slice(1) }), 'pri'),
+          btn('🚜 Lavoro', () => openForm('qcOperazioni', null, { campi: idc.join(', ') }), ''),
+          btn('🌱 Concimazione / semina', () => openForm('qcSemine', null, { campi: idc.join(', '), ha: Math.round(ha * 10000) / 10000 }), ''),
+          btn('Deseleziona', () => { ui.qcSel.clear(); draw(); }, '')] : [h('small', {}, '☑ Spunta i campi (o scegli una coltura e la casella in alto) per inserire un trattamento, un lavoro o una concimazione su più campi insieme.')])); }
     };
     draw();
     return h('div', { class: 'gr' }, h('h2', { class: 'gr-t' }, G.t),
       h('div', { class: 'gr-bar' }, h('input', { type: 'search', placeholder: 'Cerca in ' + G.t, 'aria-label': 'Cerca', oninput: (e) => { q = e.target.value; draw(); } }), h('span', { class: 'gr-sp' }),
         btn('🖨️', () => window.print(), ''), G.ek && btn('＋', () => openForm(G.ek, null, G.ek === 'qcTrattamenti' ? { data: L.today() } : undefined), 'pri')),
+      SEL ? selBar : null,
       GR_C[ek] ? (() => { const all = G.rows().map((r) => String(GR_C[ek](r) || '').trim()).filter(Boolean), cnt = {}; all.forEach((c) => { cnt[c.toLowerCase()] = (cnt[c.toLowerCase()] || 0) + 1; });
         const nomi = {}; all.forEach((c) => { nomi[c.toLowerCase()] = c; });
         const chip = (v, l, n) => h('a', { class: 'chip' + ((ui.qcColt || '') === v ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcColt = v; route(); } }, l + (n != null ? ' · ' + n : ''));
@@ -3782,7 +3800,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v143';
+  const APP_VERSION = 'v144';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -1938,7 +1938,7 @@
   const caDi = (idc, anno) => { if (!caMig && rows('qcCampi').some((c) => CA_K.some((k) => c[k] !== undefined))) { caMig = true; try { qcMigraCampiAnno(); } finally { caMig = false; } } return caDi0(idc, anno); };
   const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
-  const caReq = (c, k) => c.tipologia === 'Fruttifero' && !c.allev && !(k === 'racc' && c.nessunaRacc);
+  const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || !c.allev) && !(k === 'racc' && c.nessunaRacc);
   const caVuoto = (v) => v === undefined || v === null || v === '';
   /* valore da mostrare: con un anno scelto solo quell'anno; con "Tutto" l'anno della campagna oppure, se vuoto, l'ultimo anno che ha il dato (mai perdere le date già inserite) */
   const caVal = (c, k) => { const sel = +ui.qcAnno || 0, y0 = caY(), tutti = rows('qcCampiAnno').filter((x) => x.campo === c.idc && !caVuoto(x[k])).sort((a, b) => b.anno - a.anno);
@@ -2192,7 +2192,11 @@
       calc.push(h('section', { class: 'rc-an' }, h('div', { class: 'rc-an-h' }, h('b', {}, '📅 Dati dell\'anno'),
         h('select', { onchange: (e) => { ui.qcCaAnno = +e.target.value; route(); } }, ...anni.map((y) => h('option', Object.assign({ value: y }, y === an ? { selected: true } : {}), String(y)))),
         h('small', {}, 'da inserire ogni anno · in rosso se mancano')),
-        h('div', { class: 'rc-an-g' }, casella('fascicolo', 'Superficie da fascicolo aziendale vidimato (ha)', 'number', { step: 'any' }), casella('fio1', 'Inizio fioritura', 'date'), casella('fio2', 'Fine fioritura', 'date'), casella('racc', 'Data raccolta', 'date'))));
+        h('div', { class: 'rc-an-f' },
+          h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!rec.allev, onchange: (e) => { rec.allev = e.target.checked; rec.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
+          rec.allev ? null : h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!rec.nessunaRacc, onchange: (e) => { rec.nessunaRacc = e.target.checked; rec.updated = NOW(); save(); route(); } }), h('span', {}, 'Nessuna raccolta (data di raccolta non richiesta)'))),
+        h('div', { class: 'rc-an-g' }, casella('fascicolo', 'Superficie da fascicolo aziendale vidimato (ha)', 'number', { step: 'any' }),
+          ...(rec.allev ? [] : [casella('fio1', 'Inizio fioritura', 'date'), casella('fio2', 'Fine fioritura', 'date'), ...(rec.nessunaRacc ? [] : [casella('racc', 'Data raccolta', 'date')])]))));
     }
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
@@ -3867,7 +3871,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v152';
+  const APP_VERSION = 'v153';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

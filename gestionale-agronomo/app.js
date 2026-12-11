@@ -2235,7 +2235,7 @@
       await deliver(JSON.stringify(o), 'quaderno-' + anno + '.json', 'application/json'); toast('Dati esportati'); };
     const go = (ek) => () => { ui.qcRec = null; location.hash = '#/campagna/' + ek; route(); }, nuovo = (ek, p) => () => openForm(ek, null, p);
     const T = [
-      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi'), 'qcCampi'], ['Registro Campo - STAMPA', '🖨️', go('tabRegCampo'), 'tabRegCampo'], ['Fitosanitari - STAMPA', '🖨️', go('tabFito'), 'tabFito'],
+      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi'), 'qcCampi'], ['Registro Campo', '🖨️', go('tabRegCampo'), 'tabRegCampo'], ['Fitosanitari', '🖨️', go('tabFito'), 'tabFito'],
       ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
       ['Fasi Fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', go('qcOperazioni'), 'qcOperazioni'], ['Fertilizzanti', '🧪', go('qcProdotti'), 'qcProdotti'],
       ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Stima Asporti - STAMPA', '🖨️', pdf], ['Inserimento Sementi', '➕', nuovo('qcSemine', {})], ['Fitosanitari', '🧴', go('qcProdotti')],
@@ -3880,7 +3880,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v156';
+  const APP_VERSION = 'v157';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

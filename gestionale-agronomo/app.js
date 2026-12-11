@@ -2099,7 +2099,7 @@
     qcAzienda: { t: 'Anagrafica', ek: 'qcAzienda', rows: () => rows('qcAzienda'), cols: [['Ragione sociale', (r) => r.ragione], ['CUAA', (r) => r.cuaa], ['Indirizzo', (r) => r.indirizzo], ['Comune', (r) => r.comune], ['Prov.', (r) => r.prov], ['Campagna', (r) => r.campagna, 1]] },
     qcAsporti: { t: 'Asporti unitari N-P-K – disciplinare Regione Piemonte (da caricare ogni anno)', ek: 'qcAsporti', rows: () => rows('qcAsporti'), cols: [['Anno', (r) => r.anno], ['Coltura', (r) => r.coltura], ['N (kg/q)', (r) => r.asN, 1], ['P2O5 (kg/q)', (r) => r.asP, 1], ['K2O (kg/q)', (r) => r.asK, 1], ['Note', (r) => r.note]], ord: ['Anno', -1] },
     qcAutocert: { t: 'Autocertificazione macchina irroratrice (da compilare ogni anno)', ek: 'qcAutocert', rows: () => rows('qcAutocert'), cols: [['Anno', (r) => r.anno], ['Macchina irroratrice', (r) => r.macchina], ['Data', (r) => r.data, 0, 'd']], ord: ['Anno', -1] },
-    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie - ha', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1],
+    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie - ha', (r) => r.ha, 1, 0, (r) => (+r.ha > 0 ? h('span', {}, L.num(+r.ha)) : h('span', { class: 'ca-c ca-vuoto', title: 'Superficie da inserire' }, '⚠ da inserire'))], ['Anno impianto', (r) => r.anno, 1],
       ['Fascicolo - ha', (r) => caVal(r, 'fascicolo').v, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => caVal(r, 'fio1').v, 0, 'd', (r) => caCell(r, 'fio1')],
       ['Fine fioritura', (r) => caVal(r, 'fio2').v, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => caVal(r, 'racc').v, 0, 'd', (r) => caCell(r, 'racc')]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
@@ -2185,7 +2185,10 @@
     const i = R.ids.indexOf(R.id), vai = (k) => { const n = R.ids[(i + k + R.ids.length) % R.ids.length]; if (n && R.ids.length > 1) { ui.qcRec = { ...R, id: n, prev: R.prev }; route(); } };
     const indietro = () => { if (R.prev.length) { const p = R.prev[R.prev.length - 1]; ui.qcRec = { ...R, ek: p.ek, id: p.id, prev: R.prev.slice(0, -1) }; route(); } else chiudi(); };
     const lk = QCL[R.ek] || {};
-    const campi = ent.fields.filter((f) => rec[f.k] !== undefined && rec[f.k] !== '' && rec[f.k] !== false).map((f) => {
+    const campi = ent.fields.filter((f) => (R.ek === 'qcCampi' && f.k === 'ha') || (rec[f.k] !== undefined && rec[f.k] !== '' && rec[f.k] !== false)).map((f) => {
+      if (R.ek === 'qcCampi' && f.k === 'ha') { const inp = h('input', { type: 'number', step: 'any', value: rec.ha == null ? '' : rec.ha, 'aria-label': 'Superficie - ha', class: caVuoto(rec.ha) || !(+rec.ha > 0) ? 'sc-req' : '' });
+        inp.addEventListener('change', () => { rec.ha = inp.value === '' ? '' : +inp.value; rec.updated = NOW(); save(); inp.classList.toggle('sc-req', !(+rec.ha > 0)); toast('Salvato'); });
+        return h('div', { class: 'rc-f' }, h('small', {}, 'Superficie - ha'), inp, !(+rec.ha > 0) ? h('small', { class: 'ca-vuoto-t' }, '⚠ da inserire') : null); }
       const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
       return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w ta' : R.ek === 'qcAzienda' && f.k === 'ragione' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v', title: String(v) }, v)); });
     const calc = [];
@@ -3880,7 +3883,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v158';
+  const APP_VERSION = 'v159';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

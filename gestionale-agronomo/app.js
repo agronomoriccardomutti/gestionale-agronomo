@@ -2196,7 +2196,21 @@
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
       if (p) { const b = window.Quaderno.bilancio(d, p); calc.push(h('div', { class: 'rc-calc' }, h('small', {}, 'Calcoli ' + y), [['Giacenza iniziale', b.iniziale], ['Acquistato', b.acquistato], ['Utilizzato', b.utilizzato], ['Giacenza finale', b.finale]].map(([l, v]) => h('div', {}, h('small', {}, l), h('b', {}, L.num(v)))))); } } }
-    const rel = qcRels(R.ek, rec).map(([nome, list, cols, tek, preset, sk, tutti]) => h('section', { class: 'rc-rel' }, h('h3', {}, nome + ' (' + list.length + ')'),
+    /* Registro Campo: una riga per campagna con le caselle direttamente modificabili (si salva da sola) */
+    const caTabella = () => {
+      const anniR = [...new Set([...rows('qcCampiAnno').filter((x) => x.campo === rec.idc).map((x) => +x.anno), caY()])].sort((x, y) => y - x),
+        cella = (an, k, type, step) => { const r0 = caDi(rec.idc, an) || {}, req = caReq(rec, k) && !(rec.allev && k !== 'fascicolo');
+          if (!req) return h('td', { class: 'ca-na' }, '–');
+          const inp = h('input', Object.assign({ type, value: r0[k] == null ? '' : r0[k], 'aria-label': k + ' ' + an, class: caVuoto(r0[k]) ? 'sc-req' : '' }, step ? { step } : {}));
+          inp.addEventListener('change', () => { let t = caDi(rec.idc, an); if (!t) { t = { id: uid(), campo: rec.idc, anno: an }; rows('qcCampiAnno').push(t); }
+            t[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; t.updated = NOW(); save(); inp.classList.toggle('sc-req', caVuoto(t[k])); toast('Salvato'); });
+          return h('td', {}, inp); };
+      return h('section', { class: 'rc-rel' }, h('h3', {}, 'Registro Campo (' + anniR.length + ')'),
+        h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab ca-tab' }, h('thead', {}, h('tr', {}, ...['Campagna', 'Superficie fascicolo (ha)', 'Inizio fioritura', 'Fine fioritura', 'Data raccolta'].map((t) => h('th', {}, t)))),
+          h('tbody', {}, ...anniR.map((an) => h('tr', {}, h('td', {}, h('b', {}, String(an))), cella(an, 'fascicolo', 'number', 'any'), cella(an, 'fio1', 'date'), cella(an, 'fio2', 'date'), cella(an, 'racc', 'date')))))),
+        h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniR) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniR) + 1, updated: NOW() }); save(); route(); }, '')));
+    };
+    const rel = qcRels(R.ek, rec).map(([nome, list, cols, tek, preset, sk, tutti]) => R.ek === 'qcCampi' && nome === 'Registro Campo' ? caTabella() : h('section', { class: 'rc-rel' }, h('h3', {}, nome + ' (' + list.length + ')'),
       list.length ? h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c[2] ? 'gr-r' : '' }, c[0])))),
         h('tbody', {}, ...list.map((x) => h('tr', { onclick: () => apri(tek, x.id) }, ...cols.map((c) => h('td', { class: (c[2] ? 'gr-r' : '') + (c[5] && c[5]() && caVuoto(c[1](x)) ? ' ca-vuoto' : '') }, c[1](x) == null || c[1](x) === '' ? (c[5] && c[5]() ? '⚠ da inserire' : '') : c[3] === 'd' ? L.fmtDate(c[1](x)) : c[2] && typeof c[1](x) === 'number' ? L.num(c[1](x)) : String(c[1](x)))))),
           sk ? h('tr', { class: 'rc-sum' }, ...cols.map((c, j) => h('td', { class: c[2] ? 'gr-r' : '' }, j === 0 ? 'Σ' : c[0].toLowerCase().includes('quantit') ? L.num(sum(list, sk)) : ''))) : null))) : h('p', { class: 'note' }, 'Nessun elemento.'),
@@ -3866,7 +3880,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v155';
+  const APP_VERSION = 'v156';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

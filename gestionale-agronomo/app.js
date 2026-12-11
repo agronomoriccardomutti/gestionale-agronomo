@@ -2192,10 +2192,14 @@
       const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
       return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w ta' : R.ek === 'qcAzienda' && f.k === 'ragione' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v', title: String(v) }, v)); });
     const calc = [];
+    const caBan = h('div', { class: 'rc-ban' });
+    const caAgg = () => { if (R.ek !== 'qcCampi') return; const y = caY(), r0 = caDi(rec.idc, y) || {}, L0 = { fascicolo: 'superficie fascicolo', fio1: 'inizio fioritura', fio2: 'fine fioritura', racc: 'data raccolta' };
+      const man = ['fascicolo', 'fio1', 'fio2', 'racc'].filter((k) => caReq(rec, k) && !(rec.allev && k !== 'fascicolo') && caVuoto(r0[k]));
+      caBan.replaceChildren(...(man.length ? [btn('⚠ Campagna ' + y + ': mancano ' + man.map((k) => L0[k]).join(', '), () => { const el = document.querySelector('.ca-tab input[aria-label="' + man[0] + ' ' + y + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } else openForm('qcCampiAnno', null, { campo: rec.idc, anno: y }); }, 'ca-vuoto')] : [])); };
     if (R.ek === 'qcCampi') calc.push(h('section', { class: 'rc-an' }, h('div', { class: 'rc-an-f' },
       h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!rec.allev, onchange: (e) => { rec.allev = e.target.checked; rec.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
       rec.allev ? null : h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!rec.nessunaRacc, onchange: (e) => { rec.nessunaRacc = e.target.checked; rec.updated = NOW(); save(); route(); } }), h('span', {}, 'Nessuna raccolta (data di raccolta non richiesta)'))),
-      !caDi(rec.idc, caY()) && rec.tipologia === 'Fruttifero' ? btn('⚠ Campagna ' + caY() + ' da compilare: superficie fascicolo, fioritura, raccolta', () => openForm('qcCampiAnno', null, { campo: rec.idc, anno: caY() }), 'ca-vuoto') : null));
+      caBan));
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
       if (p) { const b = window.Quaderno.bilancio(d, p); calc.push(h('div', { class: 'rc-calc' }, h('small', {}, 'Calcoli ' + y), [['Giacenza iniziale', b.iniziale], ['Acquistato', b.acquistato], ['Utilizzato', b.utilizzato], ['Giacenza finale', b.finale]].map(([l, v]) => h('div', {}, h('small', {}, l), h('b', {}, L.num(v)))))); } } }
@@ -2206,13 +2210,14 @@
           if (!req) return h('td', { class: 'ca-na' }, '–');
           const inp = h('input', Object.assign({ type, value: r0[k] == null ? '' : r0[k], 'aria-label': k + ' ' + an, class: caVuoto(r0[k]) ? 'sc-req' : '' }, step ? { step } : {}));
           inp.addEventListener('change', () => { let t = caDi(rec.idc, an); if (!t) { t = { id: uid(), campo: rec.idc, anno: an }; rows('qcCampiAnno').push(t); }
-            t[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; t.updated = NOW(); save(); inp.classList.toggle('sc-req', caVuoto(t[k])); toast('Salvato'); });
+            t[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; t.updated = NOW(); save(); inp.classList.toggle('sc-req', caVuoto(t[k])); caAgg(); toast('Salvato'); });
           return h('td', {}, inp); };
       return h('section', { class: 'rc-rel' }, h('h3', {}, 'Registro Campo (' + anniR.length + ')'),
         h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab ca-tab' }, h('thead', {}, h('tr', {}, ...['Campagna', 'Superficie fascicolo - ha', 'Inizio fioritura', 'Fine fioritura', 'Data raccolta'].map((t) => h('th', {}, t)))),
           h('tbody', {}, ...anniR.map((an) => h('tr', {}, h('td', {}, h('b', {}, String(an))), cella(an, 'fascicolo', 'number', 'any'), cella(an, 'fio1', 'date'), cella(an, 'fio2', 'date'), cella(an, 'racc', 'date')))))),
         h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniR) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniR) + 1, updated: NOW() }); save(); route(); }, '')));
     };
+    caAgg();
     const rel = qcRels(R.ek, rec).map(([nome, list, cols, tek, preset, sk, tutti]) => R.ek === 'qcCampi' && nome === 'Registro Campo' ? caTabella() : h('section', { class: 'rc-rel' }, h('h3', {}, nome + ' (' + list.length + ')'),
       list.length ? h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c[2] ? 'gr-r' : '' }, c[0])))),
         h('tbody', {}, ...list.map((x) => h('tr', { onclick: () => apri(tek, x.id) }, ...cols.map((c) => h('td', { class: (c[2] ? 'gr-r' : '') + (c[5] && c[5]() && caVuoto(c[1](x)) ? ' ca-vuoto' : '') }, c[1](x) == null || c[1](x) === '' ? (c[5] && c[5]() ? '⚠ da inserire' : '') : c[3] === 'd' ? L.fmtDate(c[1](x)) : c[2] && typeof c[1](x) === 'number' ? L.num(c[1](x)) : String(c[1](x)))))),
@@ -3883,7 +3888,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v159';
+  const APP_VERSION = 'v160';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

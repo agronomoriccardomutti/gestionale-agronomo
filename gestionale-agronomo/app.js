@@ -2183,6 +2183,17 @@
       const v = disp(f, rec[f.k]), L2 = lk[f.k], t2 = L2 && rows(L2[0]).find((x) => x[L2[1]] === rec[f.k]);
       return h('div', { class: 'rc-f' + (f.t === 'textarea' ? ' w ta' : R.ek === 'qcAzienda' && f.k === 'ragione' ? ' w' : '') }, h('small', {}, f.l.replace(/\s*\(.*$/, '')), t2 ? h('a', { class: 'rc-v lk', href: 'javascript:void 0', onclick: () => apri(L2[0], t2.id) }, v) : h('div', { class: 'rc-v', title: String(v) }, v)); });
     const calc = [];
+    if (R.ek === 'qcCampi') { /* dati annuali: sempre visibili e modificabili nella scheda del campo */
+      const anni = [...new Set([...qcAnni(), caY(), +ui.qcCaAnno || 0].filter(Boolean))].sort((x, y) => x - y), an = +ui.qcCaAnno || caY();
+      const casella = (k, l, type, extra) => { const ca0 = caDi(rec.idc, an) || {}, req = caReq(rec, k), inp = h('input', Object.assign({ type, name: 'ca_' + k, value: ca0[k] == null ? '' : ca0[k], class: caVuoto(ca0[k]) && req ? 'sc-req' : '' }, extra || {}));
+        inp.addEventListener('change', () => { let t = caDi(rec.idc, an); if (!t) { t = { id: uid(), campo: rec.idc, anno: an }; rows('qcCampiAnno').push(t); }
+          t[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; t.updated = NOW(); save(); inp.classList.toggle('sc-req', caVuoto(t[k]) && req); toast('Salvato'); });
+        return h('label', { class: 'rc-in' }, h('small', {}, l + (req ? '' : ' (non richiesto)')), inp); };
+      calc.push(h('section', { class: 'rc-an' }, h('div', { class: 'rc-an-h' }, h('b', {}, '📅 Dati dell\'anno'),
+        h('select', { onchange: (e) => { ui.qcCaAnno = +e.target.value; route(); } }, ...anni.map((y) => h('option', Object.assign({ value: y }, y === an ? { selected: true } : {}), String(y)))),
+        h('small', {}, 'da inserire ogni anno · in rosso se mancano')),
+        h('div', { class: 'rc-an-g' }, casella('fascicolo', 'Superficie da fascicolo aziendale vidimato (ha)', 'number', { step: 'any' }), casella('fio1', 'Inizio fioritura', 'date'), casella('fio2', 'Fine fioritura', 'date'), casella('racc', 'Data raccolta', 'date'))));
+    }
     if (R.ek === 'qcProdotti') { if (!window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); } else {
       const y = +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || +year(), d = qcData(y), p = d.prodotti.find((x) => x.id === rec.id);
       if (p) { const b = window.Quaderno.bilancio(d, p); calc.push(h('div', { class: 'rc-calc' }, h('small', {}, 'Calcoli ' + y), [['Giacenza iniziale', b.iniziale], ['Acquistato', b.acquistato], ['Utilizzato', b.utilizzato], ['Giacenza finale', b.finale]].map(([l, v]) => h('div', {}, h('small', {}, l), h('b', {}, L.num(v)))))); } } }
@@ -3856,7 +3867,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v151';
+  const APP_VERSION = 'v152';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

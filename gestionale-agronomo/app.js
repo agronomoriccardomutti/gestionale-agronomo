@@ -230,7 +230,7 @@
       fields: [
         { k: 'campo', l: 'ID campo', t: 'text', req: 1, listFn: () => rows('qcCampi').map((x) => x.idc) },
         { k: 'anno', l: 'Anno (campagna)', t: 'number', step: '1', req: 1, def: new Date().getFullYear() },
-        { k: 'fascicolo', l: 'Superficie da fascicolo aziendale vidimato (ha)', t: 'number', step: 'any' },
+        { k: 'fascicolo', l: 'Superficie da fascicolo aziendale vidimato - ha', t: 'number', step: 'any' },
         { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' }],
       dlg: { name: () => 'dati annuali del campo', focus: 'fascicolo', rows: [['campo', 'anno'], ['fascicolo'], ['fio1', 'fio2'], ['racc']] },
       title: (r) => (r.campo || '') + ' · ' + (r.anno || ''), cols: ['anno', 'fascicolo'],
@@ -261,7 +261,7 @@
         { k: 'coltura', l: 'Coltura', t: 'text', list: ['Pesco', 'Albicocco', 'Ciliegio', 'Uva da Tavola', 'Nocciolo', 'Prato', 'Seminativo'] },
         { k: 'anno', l: 'Anno di impianto', t: 'number', step: '1' },
         { k: 'particelle', l: 'Particelle (es. SSM 21/185, SSM 21/333)', t: 'text' },
-        { k: 'ha', l: 'Superficie (ha)', t: 'number', step: 'any' },
+        { k: 'ha', l: 'Superficie - ha', t: 'number', step: 'any' },
         { k: 'nessunaRacc', l: 'Nessuna raccolta (data di raccolta non richiesta)', t: 'checkbox' },
         { k: 'allev', l: 'Ancora in fase di allevamento (fioritura e raccolta non richieste)', t: 'checkbox' },
         { k: 'prodAttesa', l: 'Produzione attesa (q/ha)', t: 'number', step: 'any' },
@@ -1804,7 +1804,7 @@
           return h('select', { onchange: (e) => { c.coltura = e.target.value; c.updated = NOW(); save(); route(); toast('Salvato'); } }, h('option', { value: '' }, '— scegli —'), opts.map((o) => h('option', { value: o, selected: o === c.coltura }, o))); })()),
         h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.allev, onchange: (e) => { c.allev = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Ancora in fase di allevamento (fioritura e raccolta non richieste)')),
         !c.allev && h('label', { class: 'sc-chk' }, h('input', { type: 'checkbox', checked: !!c.nessunaRacc, onchange: (e) => { c.nessunaRacc = e.target.checked; c.updated = NOW(); save(); route(); } }), h('span', {}, 'Nessuna raccolta (la data di raccolta non è richiesta)')),
-        h('div', { class: 'sc-grid' }, campo('ha', 'Superficie (ha)', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo vidimato ' + anno + ' (ha)', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
+        h('div', { class: 'sc-grid' }, campo('ha', 'Superficie - ha', 'number', { step: 'any' }), campo('fascicolo', 'Superficie fascicolo vidimato ' + anno + ' - ha', 'number', { step: 'any' }), campo('anno', 'Anno di impianto', 'number', { step: '1' }),
           ...(c.allev ? [] : [campo('fio1', 'Inizio fioritura ' + anno, 'date'), campo('fio2', 'Fine fioritura ' + anno, 'date'), ...(c.nessunaRacc ? [] : [campo('racc', 'Data raccolta ' + anno, 'date')])]), campo('prodAttesa', 'Produzione attesa (q/ha)', 'number', { step: 'any' })),
         h('label', { class: 'sc-f' }, h('span', {}, 'Nota'), nota), h('p', { class: 'note' }, 'I campi in rosso sono dati obbligatori ancora vuoti. Si salva da solo quando esci dal campo.'))),
       h('details', { class: 'pr-sec sc-det' }, avvSum, avvisi));
@@ -2099,8 +2099,8 @@
     qcAzienda: { t: 'Anagrafica', ek: 'qcAzienda', rows: () => rows('qcAzienda'), cols: [['Ragione sociale', (r) => r.ragione], ['CUAA', (r) => r.cuaa], ['Indirizzo', (r) => r.indirizzo], ['Comune', (r) => r.comune], ['Prov.', (r) => r.prov], ['Campagna', (r) => r.campagna, 1]] },
     qcAsporti: { t: 'Asporti unitari N-P-K – disciplinare Regione Piemonte (da caricare ogni anno)', ek: 'qcAsporti', rows: () => rows('qcAsporti'), cols: [['Anno', (r) => r.anno], ['Coltura', (r) => r.coltura], ['N (kg/q)', (r) => r.asN, 1], ['P2O5 (kg/q)', (r) => r.asP, 1], ['K2O (kg/q)', (r) => r.asK, 1], ['Note', (r) => r.note]], ord: ['Anno', -1] },
     qcAutocert: { t: 'Autocertificazione macchina irroratrice (da compilare ogni anno)', ek: 'qcAutocert', rows: () => rows('qcAutocert'), cols: [['Anno', (r) => r.anno], ['Macchina irroratrice', (r) => r.macchina], ['Data', (r) => r.data, 0, 'd']], ord: ['Anno', -1] },
-    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie (ha)', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1],
-      ['Fascicolo (ha)', (r) => caVal(r, 'fascicolo').v, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => caVal(r, 'fio1').v, 0, 'd', (r) => caCell(r, 'fio1')],
+    qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie - ha', (r) => r.ha, 1], ['Anno impianto', (r) => r.anno, 1],
+      ['Fascicolo - ha', (r) => caVal(r, 'fascicolo').v, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => caVal(r, 'fio1').v, 0, 'd', (r) => caCell(r, 'fio1')],
       ['Fine fioritura', (r) => caVal(r, 'fio2').v, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => caVal(r, 'racc').v, 0, 'd', (r) => caCell(r, 'racc')]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
     qcSemine: { t: 'Registro fertilizzazioni e semine', ek: 'qcSemine', rows: () => rows('qcSemine'), cols: [['Data', (r) => r.data, 0, 'd'], ['Prodotto', (r) => r.prodotto], ['Campi', (r) => r.campi], ['Ha', (r) => r.ha, 1], ['Quantità (kg)', (r) => r.quantita, 1], ['Dose /ha', (r) => r.doseHa, 1], ['Tipo', (r) => r.tipo]], ord: ['Data', -1] },
@@ -2169,8 +2169,8 @@
     if (ek === 'qcCampi') { const T3 = (x) => caReq(r, x); const anniC = rows('qcCampiAnno').filter((x) => x.campo === r.idc).sort((a, b) => b.anno - a.anno);
       return [['Registro dei Trattamenti Fitosanitari', f(rows('qcTrattamenti').filter((t) => t.campo === r.idc)), tr.filter((c) => c[0] !== 'ID Campo'), 'qcTrattamenti', { campo: r.idc, ha: r.ha, data: T }, 'quantita'],
         ['Stima asporti', rows('qcAsporti').filter((a) => String(a.coltura || '').toLowerCase() === String(r.coltura || '').toLowerCase()).sort((a, b) => b.anno - a.anno),
-          [['Anno', (x) => x.anno], ['Superficie ha', () => r.ha, 1], ['Produzione attesa (q/ha)', () => r.prodAttesa, 1], ['Azoto – asporto unitario', (x) => x.asN, 1], ['Fosforo – asporto unitario', (x) => x.asP, 1], ['Potassio – asporto unitario', (x) => x.asK, 1]], 'qcAsporti', { coltura: r.coltura, anno: caY() }],
-        ['Registro Campo', anniC, [['Campagna', (x) => x.anno], ['Superficie fascicolo ha', (x) => x.fascicolo, 1, 0, 0, () => T3('fascicolo')], ['Data fioritura', (x) => x.fio1, 0, 'd', 0, () => T3('fio1')], ['Fine fioritura', (x) => x.fio2, 0, 'd', 0, () => T3('fio2')], ['Data raccolta', (x) => x.racc, 0, 'd', 0, () => T3('racc')]], 'qcCampiAnno',
+          [['Anno', (x) => x.anno], ['Superficie - ha', () => r.ha, 1], ['Produzione attesa (q/ha)', () => r.prodAttesa, 1], ['Azoto – asporto unitario', (x) => x.asN, 1], ['Fosforo – asporto unitario', (x) => x.asP, 1], ['Potassio – asporto unitario', (x) => x.asK, 1]], 'qcAsporti', { coltura: r.coltura, anno: caY() }],
+        ['Registro Campo', anniC, [['Campagna', (x) => x.anno], ['Superficie fascicolo - ha', (x) => x.fascicolo, 1, 0, 0, () => T3('fascicolo')], ['Data fioritura', (x) => x.fio1, 0, 'd', 0, () => T3('fio1')], ['Fine fioritura', (x) => x.fio2, 0, 'd', 0, () => T3('fio2')], ['Data raccolta', (x) => x.racc, 0, 'd', 0, () => T3('racc')]], 'qcCampiAnno',
           { campo: r.idc, anno: (anniC.some((x) => +x.anno === caY()) ? Math.max(...anniC.map((x) => +x.anno)) + 1 : caY()) }, null, true],
         ['Registro Fertilizzazioni', f(rows('qcSemine').filter((o) => ids(o.campi).includes(r.idc))), se, 'qcSemine', { campi: r.idc, ha: r.ha }, 'quantita'],
         ['Operazioni colturali', f(rows('qcOperazioni').filter((o) => ids(o.campi).includes(r.idc))), op, 'qcOperazioni', { campi: r.idc }]]; }
@@ -2206,7 +2206,7 @@
             t[k] = type === 'number' ? (inp.value === '' ? '' : +inp.value) : inp.value; t.updated = NOW(); save(); inp.classList.toggle('sc-req', caVuoto(t[k])); toast('Salvato'); });
           return h('td', {}, inp); };
       return h('section', { class: 'rc-rel' }, h('h3', {}, 'Registro Campo (' + anniR.length + ')'),
-        h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab ca-tab' }, h('thead', {}, h('tr', {}, ...['Campagna', 'Superficie fascicolo (ha)', 'Inizio fioritura', 'Fine fioritura', 'Data raccolta'].map((t) => h('th', {}, t)))),
+        h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab ca-tab' }, h('thead', {}, h('tr', {}, ...['Campagna', 'Superficie fascicolo - ha', 'Inizio fioritura', 'Fine fioritura', 'Data raccolta'].map((t) => h('th', {}, t)))),
           h('tbody', {}, ...anniR.map((an) => h('tr', {}, h('td', {}, h('b', {}, String(an))), cella(an, 'fascicolo', 'number', 'any'), cella(an, 'fio1', 'date'), cella(an, 'fio2', 'date'), cella(an, 'racc', 'date')))))),
         h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniR) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniR) + 1, updated: NOW() }); save(); route(); }, '')));
     };
@@ -3880,7 +3880,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v157';
+  const APP_VERSION = 'v158';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

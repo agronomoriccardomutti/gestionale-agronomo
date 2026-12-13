@@ -2335,7 +2335,7 @@
         if (r.status === 401) { AG.gtok = null; try { sessionStorage.removeItem('ag:gtok'); } catch (e) { /* niente */ } throw new Error('Google Calendar: sessione scaduta, ricollega'); }
         if (!r.ok) throw new Error('Google Calendar: errore ' + r.status + (r.status === 403 ? ' (abilita Calendar API nel progetto Google)' : ''));
         for (const e of (await r.json()).items || []) { if (e.status === 'cancelled') continue; const s0 = e.start || {}, d = s0.date || (s0.dateTime || '').slice(0, 10); if (!d) continue;
-          out.push({ ext: 'gcal', id: 'gc-' + e.id, date: d, time: s0.dateTime ? s0.dateTime.slice(11, 16) : '', title: e.summary || '(senza titolo)', url: e.htmlLink }); } }
+          out.push({ ext: 'gcal', id: 'gc-' + e.id, date: d, time: s0.dateTime ? s0.dateTime.slice(11, 16) : '', end: e.end && e.end.dateTime ? e.end.dateTime.slice(11, 16) : '', title: e.summary || '(senza titolo)', url: e.htmlLink }); } }
       AG.ev = out;
     } catch (e) { AG.err = /Failed to fetch|NetworkError/i.test(e.message) ? 'Connessione non riuscita (offline o accesso bloccato dal servizio)' : e.message; }
     AG.busy = false; AG.at = Date.now();
@@ -2383,9 +2383,44 @@
         btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')));
     if (presenti.length > 1) root.append(h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
       ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label))));
-    const vista = ui.agVista || 'lista';
-    root.append(h('div', { class: 'bar ag-vista' }, btn('📋 Lista', () => { ui.agVista = 'lista'; route(); }, vista === 'lista' ? 'pri' : ''), btn('🗓 Settimana', () => { ui.agVista = 'sett'; route(); }, vista === 'sett' ? 'pri' : ''),
+    const vista = ui.agVista || 'cal';
+    root.append(h('div', { class: 'bar ag-vista' }, btn('📆 Calendario', () => { ui.agVista = 'cal'; route(); }, vista === 'cal' ? 'pri' : ''), btn('📋 Lista', () => { ui.agVista = 'lista'; route(); }, vista === 'lista' ? 'pri' : ''), btn('🗓 Planner', () => { ui.agVista = 'sett'; route(); }, vista === 'sett' ? 'pri' : ''),
       btn('🔄 Aggiorna', () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
+    if (vista === 'cal') { /* vista tipo Calendario di macOS: Giorno / Settimana / Mese con fasce orarie */
+      const modo = ui.calModo || 'sett', PX = 54, pad2 = (n) => String(n).padStart(2, '0'), iso = (x) => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
+      const mins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5), apri = (e) => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id)));
+      const dow0 = (dt(sel).getDay() + 6) % 7, lun0 = L.addDays(sel, -dow0), maiu = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+      const vaiM = (dir) => { const d0 = dt(sel); vai(iso(new Date(d0.getFullYear(), d0.getMonth() + dir, 1))); };
+      const tit = modo === 'giorno' ? maiu(wd(sel, true)) + ' ' + dt(sel).getFullYear() : (() => { const d0 = modo === 'mese' ? dt(sel) : dt(L.addDays(lun0, 3)); return [maiu(d0.toLocaleDateString('it-IT', { month: 'long' })), String(d0.getFullYear())]; })();
+      const prev = () => (modo === 'mese' ? vaiM(-1) : vai(L.addDays(sel, modo === 'giorno' ? -1 : -7))), next = () => (modo === 'mese' ? vaiM(1) : vai(L.addDays(sel, modo === 'giorno' ? 1 : 7)));
+      const seg = h('div', { class: 'cal-seg' }, ...[['giorno', 'Giorno'], ['sett', 'Settimana'], ['mese', 'Mese']].map(([k, l]) => h('a', { href: 'javascript:void 0', class: modo === k ? 'on' : '', onclick: () => { ui.calModo = k; route(); } }, l)));
+      const top = h('div', { class: 'cal-top' }, h('div', { class: 'cal-tit' }, Array.isArray(tit) ? [h('b', {}, tit[0] + ' '), h('span', {}, tit[1])] : h('b', {}, tit)),
+        h('div', { class: 'cal-nav' }, btn('‹', prev, ''), btn('Oggi', () => vai(t), ''), btn('›', next, '')));
+      root.append(seg, top);
+      const chip = (e) => h('div', { class: 'cal-chip ar-' + areaOf(e).id, title: e.title, onclick: (ev) => { ev.stopPropagation(); apri(e); } }, (e.time ? e.time + ' ' : '') + e.title);
+      if (modo === 'mese') {
+        const d0 = dt(sel), primo = iso(new Date(d0.getFullYear(), d0.getMonth(), 1)), off = (dt(primo).getDay() + 6) % 7, ini = L.addDays(primo, -off), nset = Math.ceil((off + new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate()) / 7);
+        root.append(h('div', { class: 'cal-mese' }, ...['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((x) => h('div', { class: 'cal-mh' }, x)),
+          ...Array.from({ length: nset * 7 }, (_, i) => { const d = L.addDays(ini, i), es = open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+            return h('div', { class: 'cal-mc' + (dt(d).getMonth() !== d0.getMonth() ? ' fuori' : '') + (d === t ? ' today' : ''), onclick: () => { ui.calModo = 'giorno'; vai(d); } }, h('i', {}, String(dt(d).getDate())), ...es.slice(0, 3).map(chip), es.length > 3 ? h('small', {}, '+' + (es.length - 3) + ' altri') : null); })));
+      } else {
+        const giorniV = modo === 'giorno' ? [sel] : Array.from({ length: 7 }, (_, i) => L.addDays(lun0, i)), evs = (d) => open.filter((e) => e.date === d);
+        const tuttiT = giorniV.flatMap((d) => evs(d)).filter((e) => e.time), ore = tuttiT.flatMap((e) => [+e.time.slice(0, 2), e.end ? Math.ceil(mins(e.end) / 60) : +e.time.slice(0, 2) + 1]);
+        const h0 = Math.min(7, ...ore), h1 = Math.min(24, Math.max(19, ...ore)), nowM = new Date().getHours() * 60 + new Date().getMinutes();
+        const col = (d) => { const lst = evs(d).filter((e) => e.time).map((e) => { const s0 = mins(e.time), f0 = Math.max(s0 + 30, e.end && mins(e.end) > s0 ? mins(e.end) : s0 + 60); return { e, s: s0, f: f0 }; }).sort((a, b) => a.s - b.s || b.f - a.f), lanes = [];
+          lst.forEach((x) => { let i = lanes.findIndex((f) => f <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.f; x.l = i; });
+          lst.forEach((x) => { x.n = 1 + Math.max(...lst.filter((y) => y.s < x.f && y.f > x.s).map((y) => y.l)); });
+          return h('div', { class: 'cal-col' + (d === t ? ' today' : ''), style: 'height:' + (h1 - h0 + 1) * PX + 'px', onclick: () => openForm('promemoria', null, { data: d }) },
+            ...lst.map((x) => h('div', { class: 'cal-ev ar-' + areaOf(x.e).id, style: 'top:' + ((x.s - h0 * 60) / 60 * PX) + 'px;height:' + Math.max(24, (x.f - x.s) / 60 * PX - 2) + 'px;left:' + (x.l * 100 / x.n) + '%;width:calc(' + (100 / x.n) + '% - 2px)', title: x.e.title, onclick: (ev) => { ev.stopPropagation(); apri(x.e); } }, h('b', {}, x.e.title), h('small', {}, x.e.time + (x.e.end ? '–' + x.e.end : '')))),
+            d === t && nowM >= h0 * 60 ? h('div', { class: 'cal-now', style: 'top:' + ((nowM - h0 * 60) / 60 * PX) + 'px' }) : null); };
+        const n = giorniV.length, gt = 'grid-template-columns:46px repeat(' + n + ',minmax(' + (n === 1 ? 200 : 74) + 'px,1fr))';
+        const body = h('div', { class: 'cal-body', style: gt }, h('div', { class: 'cal-ore' }, ...Array.from({ length: h1 - h0 + 1 }, (_, k) => h('div', { style: 'height:' + PX + 'px' }, h('small', {}, pad2(h0 + k) + ':00')))), ...giorniV.map(col));
+        root.append(h('div', { class: 'cal-w' }, h('div', { class: 'cal-grid', style: gt },
+          h('div', {}), ...giorniV.map((d) => h('a', { href: 'javascript:void 0', class: 'cal-dh' + (d === t ? ' today' : ''), onclick: () => { ui.calModo = 'giorno'; vai(d); } }, h('small', {}, wd(d, false)), h('b', {}, String(dt(d).getDate())))),
+          h('small', { class: 'cal-ad' }, 'tutto il g.'), ...giorniV.map((d) => h('div', { class: 'cal-adc' }, ...evs(d).filter((e) => !e.time).map(chip)))), body));
+        setTimeout(() => { body.scrollTop = Math.max(0, ((Math.min(new Date().getHours(), 9) - h0) * PX) - 8); }, 0);
+      }
+      root.append(agCollega(), automOggi()); return root; }
     if (vista === 'lista') { /* elenco leggibile: un blocco per giorno, righe grandi */
       const giorni = []; const late0 = open.filter((e) => e.date < t);
       if (late0.length) giorni.push([h('span', { class: 'ag-dh' }, '⚠ Scaduti'), late0, 'late']);
@@ -3903,7 +3938,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v164';
+  const APP_VERSION = 'v165';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

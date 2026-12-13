@@ -2380,7 +2380,7 @@
       ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label)))) : null;
     const vista = 'cal';
     if (vista === 'cal') { /* vista tipo Calendario di macOS: Giorno / Settimana / Mese con fasce orarie */
-      const modo = ui.calModo || (window.innerWidth < 700 ? 'giorno' : 'sett'), PX = 54, pad2 = (n) => String(n).padStart(2, '0'), iso = (x) => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
+      const modo = ui.calModo || (window.innerWidth < 700 ? 'giorno' : 'sett'), PX = Math.max(34, Math.min(56, Math.floor((window.innerHeight - 330) / 13))), pad2 = (n) => String(n).padStart(2, '0'), iso = (x) => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
       const mins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5), apri = (e) => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id)));
       const dow0 = (dt(sel).getDay() + 6) % 7, lun0 = L.addDays(sel, -dow0), maiu = (x) => x.charAt(0).toUpperCase() + x.slice(1);
       const vaiM = (dir) => { const d0 = dt(sel); vai(iso(new Date(d0.getFullYear(), d0.getMonth() + dir, 1))); };
@@ -3917,7 +3917,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v166';
+  const APP_VERSION = 'v167';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

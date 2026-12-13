@@ -706,3 +706,10 @@ main:has(.qc-wrap){max-width:none}
 .agenda .ag-altro{margin:18px 0 8px;border-top:1px solid var(--bd);padding-top:8px}.agenda .ag-altro summary{cursor:pointer;color:var(--mut);font-weight:600;padding:6px 0}
 .agenda .cal-nav .pri{font-weight:700}
 .qc-fin{display:flex;flex-direction:column;gap:4px;margin:10px 0}.qc-fin .qc-li{display:flex;gap:10px;padding:12px 10px;border-radius:8px;background:var(--chip);color:var(--nero)}
+/* tabelle compatte: tutte le colonne visibili senza scorrere */
+.gr-tab{font-size:clamp(.7rem,.82vw,.86rem)}
+.gr-tab th,.gr-tab td{padding:5px 7px;white-space:normal;line-height:1.25;max-width:240px;overflow:visible;text-overflow:clip;vertical-align:middle}
+.gr-tab th{white-space:normal}
+.gr-tab .id-chip{font-size:1.05em;padding:1px 8px 1px 5px;gap:4px;white-space:nowrap}
+.gr-tab .ca-c,.gr-tab .ca-vuoto{padding:2px 7px;font-size:.92em;white-space:nowrap}
+.gr-n{width:26px}.gr-n input{width:14px;height:14px}

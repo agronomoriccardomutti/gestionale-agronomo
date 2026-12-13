@@ -2388,9 +2388,9 @@
       btn('🔄 Aggiorna', () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
     if (vista === 'lista') { /* elenco leggibile: un blocco per giorno, righe grandi */
       const giorni = []; const late0 = open.filter((e) => e.date < t);
-      if (late0.length) giorni.push(['⚠ Scaduti', late0, 'late']);
+      if (late0.length) giorni.push([h('span', { class: 'ag-dh' }, '⚠ Scaduti'), late0, 'late']);
       const futuri = [...new Set(open.filter((e) => e.date >= t).map((e) => e.date))].sort(), tut = [...new Set([t, L.addDays(t, 1), ...futuri.filter((d) => dd({ date: d }) <= (ui.agTutti ? 400 : 21))])].sort();
-      for (const d of tut) { const k = dd({ date: d }), nome = k === 0 ? 'Oggi' : k === 1 ? 'Domani' : ''; giorni.push([(nome ? nome + ' · ' : '') + wd(d, true), open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), k === 0 ? 'oggi' : '', d]); }
+      for (const d of tut) { const k = dd({ date: d }), nome = k === 0 ? 'Oggi' : k === 1 ? 'Domani' : ''; giorni.push([h('span', { class: 'ag-dh' }, nome ? h('em', { class: 'ag-pill' }, nome) : null, h('span', {}, wd(d, true))), open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), k === 0 ? 'oggi' : '', d]); }
       const riga = (e) => h('div', { class: 'ag-li ar-' + areaOf(e).id, onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
         h('span', { class: 'ag-ora' }, e.time ? e.time : (e.date < t ? L.fmtDate(e.date) : 'tutto il giorno')),
         h('span', { class: 'ag-tt' }, h('b', {}, e.title), h('small', {}, e.ext ? (e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario') : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
@@ -3903,7 +3903,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v162';
+  const APP_VERSION = 'v164';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

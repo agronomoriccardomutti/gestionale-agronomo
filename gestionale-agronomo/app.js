@@ -2383,6 +2383,21 @@
         btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')));
     if (presenti.length > 1) root.append(h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
       ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label))));
+    const vista = ui.agVista || 'lista';
+    root.append(h('div', { class: 'bar ag-vista' }, btn('📋 Lista', () => { ui.agVista = 'lista'; route(); }, vista === 'lista' ? 'pri' : ''), btn('🗓 Settimana', () => { ui.agVista = 'sett'; route(); }, vista === 'sett' ? 'pri' : ''),
+      btn('🔄 Aggiorna', () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
+    if (vista === 'lista') { /* elenco leggibile: un blocco per giorno, righe grandi */
+      const giorni = []; const late0 = open.filter((e) => e.date < t);
+      if (late0.length) giorni.push(['⚠ Scaduti', late0, 'late']);
+      const futuri = [...new Set(open.filter((e) => e.date >= t).map((e) => e.date))].sort(), tut = [...new Set([t, L.addDays(t, 1), ...futuri.filter((d) => dd({ date: d }) <= (ui.agTutti ? 400 : 21))])].sort();
+      for (const d of tut) { const k = dd({ date: d }), nome = k === 0 ? 'Oggi' : k === 1 ? 'Domani' : ''; giorni.push([(nome ? nome + ' · ' : '') + wd(d, true), open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), k === 0 ? 'oggi' : '', d]); }
+      const riga = (e) => h('div', { class: 'ag-li ar-' + areaOf(e).id, onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
+        h('span', { class: 'ag-ora' }, e.time ? e.time : (e.date < t ? L.fmtDate(e.date) : 'tutto il giorno')),
+        h('span', { class: 'ag-tt' }, h('b', {}, e.title), h('small', {}, e.ext ? (e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario') : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
+      root.append(...giorni.map(([tit, lst, cls, d]) => h('section', { class: 'ag-day ' + cls }, h('h3', {}, tit, d ? h('a', { class: 'ag-plus', href: 'javascript:void 0', onclick: () => openForm('promemoria', null, { data: d }) }, '＋') : null),
+        lst.length ? h('div', {}, ...lst.map(riga)) : h('p', { class: 'note' }, 'Nessun impegno'))));
+      if (!ui.agTutti && futuri.some((d) => dd({ date: d }) > 21)) root.append(btn('Mostra anche gli impegni oltre 3 settimane', () => { ui.agTutti = true; route(); }, ''));
+      root.append(agCollega(), automOggi()); return root; }
     // agenda settimanale a colonne, come un planner cartaceo
     const dow = (dt(sel).getDay() + 6) % 7, lun = L.addDays(sel, -dow), dom = L.addDays(lun, 6);
     const mese = dt(lun).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
@@ -2430,7 +2445,7 @@
     if (!forza && (s.notifUltima === L.today() || hm < (s.notifOra || '07:45'))) return;
     s.notifUltima = L.today(); save(); mostraNotifica(digestOggi());
   };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notificaGiorno(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { notificaGiorno(); if (/^#\/oggi/.test(location.hash) || location.hash === '' || location.hash === '#') { AG.at = 0; route(); } } });
   function automOggi() {
     const t = L.today(), r = A() ? A().oggi(t) : [], now = new Date().toTimeString().slice(0, 5);
     const riga = (x) => h('div', { class: 'row', style: 'cursor:default' }, h('span', { class: 'date' }, x.molte ? x.ore[0] + '–' + x.ore[x.ore.length - 1] : x.ora),
@@ -3888,7 +3903,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v161';
+  const APP_VERSION = 'v162';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

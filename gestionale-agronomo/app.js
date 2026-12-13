@@ -1940,6 +1940,20 @@
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
   const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || !c.allev) && !(k === 'racc' && c.nessunaRacc);
   const caVuoto = (v) => v === undefined || v === null || v === '';
+  /* copia le date di fioritura e raccolta dell'anno precedente (spostate di un anno) nella campagna mostrata; non sovrascrive le date già inserite */
+  const caCopiaPrec = () => {
+    const y = caY(), pr = y - 1, sposta = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return ''; let dd = +m[3]; if (m[2] === '02' && dd === 29) dd = 28; return y + '-' + m[2] + '-' + String(dd).padStart(2, '0'); };
+    const piano = [];
+    for (const c of rows('qcCampi')) { const src = caDi(c.idc, pr), dst = caDi(c.idc, y); if (!src) continue;
+      for (const k of ['fio1', 'fio2', 'racc']) { if (caVuoto(src[k]) || !caReq(c, k) || !caVuoto(dst && dst[k])) continue; piano.push([c, k, sposta(src[k])]); } }
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    const nc = new Set(piano.map((p) => p[0].idc)).size;
+    dlg.append(h('h3', {}, '📋 Copia date dal ' + pr + ' al ' + y),
+      h('p', {}, piano.length ? 'Verranno compilate ' + piano.length + ' date (fioritura e raccolta) su ' + nc + ' campi, riportando giorno e mese del ' + pr + ' nell\'anno ' + y + '.' : 'Nessuna data da copiare: nel ' + pr + ' non ci sono date oppure nel ' + y + ' sono già tutte inserite.'),
+      h('p', { class: 'note' }, 'Le date già inserite nel ' + y + ' non vengono toccate. Dopo la copia correggi quelle che quest\'anno sono diverse.'),
+      h('div', { class: 'bar' }, piano.length ? btn('Copia', () => { for (const [c, k, v] of piano) { let t = caDi(c.idc, y); if (!t) { t = { id: uid(), campo: c.idc, anno: y }; rows('qcCampiAnno').push(t); } t[k] = v; t.updated = NOW(); } save(); dlg.close(); route(); toast('Copiate ' + piano.length + ' date'); }, 'pri') : null, btn(piano.length ? 'Annulla' : 'Chiudi', () => dlg.close(), '')));
+    dlg.showModal();
+  };
   /* valore da mostrare: con un anno scelto solo quell'anno; con "Tutto" l'anno della campagna oppure, se vuoto, l'ultimo anno che ha il dato (mai perdere le date già inserite) */
   const caVal = (c, k) => { const sel = +ui.qcAnno || 0, y0 = caY(), tutti = rows('qcCampiAnno').filter((x) => x.campo === c.idc && !caVuoto(x[k])).sort((a, b) => b.anno - a.anno);
     if (sel) { const r = tutti.find((x) => +x.anno === sel); return { v: r ? r[k] : '', y: sel }; }
@@ -2151,7 +2165,7 @@
     draw();
     return h('div', { class: 'gr' }, h('h2', { class: 'gr-t' }, G.t),
       h('div', { class: 'gr-bar' }, h('input', { type: 'search', placeholder: 'Cerca in ' + G.t, 'aria-label': 'Cerca', oninput: (e) => { q = e.target.value; draw(); } }), h('span', { class: 'gr-sp' }),
-        btn('🖨️', () => window.print(), ''), G.ek && btn('＋', () => openForm(G.ek, null, G.ek === 'qcTrattamenti' ? { data: L.today() } : undefined), 'pri')),
+        SEL ? btn('📋 Copia date', caCopiaPrec, '') : null, btn('🖨️', () => window.print(), ''), G.ek && btn('＋', () => openForm(G.ek, null, G.ek === 'qcTrattamenti' ? { data: L.today() } : undefined), 'pri')),
       SEL ? selBar : null,
       GR_C[ek] ? (() => { const all = G.rows().map((r) => String(GR_C[ek](r) || '').trim()).filter(Boolean), cnt = {}; all.forEach((c) => { cnt[c.toLowerCase()] = (cnt[c.toLowerCase()] || 0) + 1; });
         const nomi = {}; all.forEach((c) => { nomi[c.toLowerCase()] = c; });
@@ -3919,7 +3933,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v169';
+  const APP_VERSION = 'v170';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

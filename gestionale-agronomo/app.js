@@ -2242,14 +2242,16 @@
     const esporta = async () => { const o = { formato: 'gestionale-quaderno', anno }; for (const k of QC_KEYS) o[k] = rows(k);
       await deliver(JSON.stringify(o), 'quaderno-' + anno + '.json', 'application/json'); toast('Dati esportati'); };
     const go = (ek) => () => { ui.qcRec = null; location.hash = '#/campagna/' + ek; route(); }, nuovo = (ek, p) => () => openForm(ek, null, p);
+    const finestra = (tit, voci) => () => { const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+      dlg.append(h('h3', {}, tit), h('div', { class: 'qc-fin' }, ...voci.map(([n, ic, fn]) => h('a', { class: 'qc-li', href: 'javascript:void 0', onclick: () => { dlg.close(); fn(); } }, h('span', {}, ic), n))), h('div', { class: 'bar' }, btn('Chiudi', () => dlg.close(), ''))); dlg.showModal(); };
+    const stampe = finestra('🖨️ Stampe', [['Registro Campo', '🖨️', go('tabRegCampo')], ['Registro Fitosanitari', '🖨️', go('tabFito')], ['Registro Operazioni Colturali', '🖨️', go('qcOperazioni')], ['Registro Fertilizzazioni e Semine', '🖨️', pdf],
+      ['Stima Asporti', '🖨️', pdf], ['Autocertificazione Irroratrice', '🖨️', go('qcAutocert')]]);
+    const dati = finestra('⇅ Importa / Esporta dati', [['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]]);
     const T = [
-      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Identificativo dei Campi e delle Colture', '🌳', go('qcCampi'), 'qcCampi'], ['Registro Campo', '🖨️', go('tabRegCampo'), 'tabRegCampo'], ['Fitosanitari', '🖨️', go('tabFito'), 'tabFito'],
-      ['Registro dei Trattamenti Fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'], ['Inserimento Fitosanitari', '➕', nuovo('qcTrattamenti', { data: L.today() })],
-      ['Fasi Fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'], ['Avversità', '🐛', go('qcTrattamenti')], ['Registro Operazioni Colturali - STAMPA', '🖨️', go('qcOperazioni'), 'qcOperazioni'], ['Fertilizzanti', '🧪', go('qcProdotti'), 'qcProdotti'],
-      ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Stima Asporti - STAMPA', '🖨️', pdf], ['Inserimento Sementi', '➕', nuovo('qcSemine', {})], ['Fitosanitari', '🧴', go('qcProdotti')],
-      ['Inserimento Fertilizzanti', '➕', nuovo('qcSemine', {})], ['Fertilizzanti - STAMPA', '🖨️', pdf], ['Registro Fertilizzazioni', '🌱', go('qcSemine'), 'qcSemine'], ['Registro Semine - STAMPA', '🖨️', pdf],
-      ['Autocertificazione Irroratrice - STAMPA', '🖨️', go('qcAutocert'), 'qcAutocert'], ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'],
-      ['Controlli e PDF quaderno', '📘', go('qcControlli'), 'qcControlli'], ['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]];
+      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Campi e colture', '🌳', go('qcCampi'), 'qcCampi'], ['Trattamenti fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'],
+      ['Concimazioni e semine', '🌱', go('qcSemine'), 'qcSemine'], ['Operazioni colturali', '🚜', go('qcOperazioni'), 'qcOperazioni'], ['Prodotti (fitosanitari e fertilizzanti)', '🧴', go('qcProdotti'), 'qcProdotti'],
+      ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'], ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Fasi fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'],
+      ['Controlli e PDF quaderno', '📘', go('qcControlli'), 'qcControlli'], ['Stampe', '🖨️', stampe], ['Importa / Esporta', '⇅', dati]];
     return { T, fi, anno, az };
   }
   /* barra laterale sempre presente in tutte le pagine del quaderno (su schermo largo) */
@@ -3917,7 +3919,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v167';
+  const APP_VERSION = 'v168';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

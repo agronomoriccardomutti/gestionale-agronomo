@@ -705,3 +705,4 @@ main:has(.qc-wrap){max-width:none}
 @media (max-width:600px){.cal-tit{font-size:1.4rem}.cal-mc{min-height:70px}.cal-mc .cal-chip{font-size:.62rem;padding:1px 3px}}
 .agenda .ag-altro{margin:18px 0 8px;border-top:1px solid var(--bd);padding-top:8px}.agenda .ag-altro summary{cursor:pointer;color:var(--mut);font-weight:600;padding:6px 0}
 .agenda .cal-nav .pri{font-weight:700}
+.qc-fin{display:flex;flex-direction:column;gap:4px;margin:10px 0}.qc-fin .qc-li{display:flex;gap:10px;padding:12px 10px;border-radius:8px;background:var(--chip);color:var(--nero)}

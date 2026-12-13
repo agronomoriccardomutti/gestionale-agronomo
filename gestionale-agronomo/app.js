@@ -2374,28 +2374,21 @@
     const evDel = (d) => open.filter((e) => e.date === d || (d === t && e.date < t));
     const blocco = (e) => h('div', { class: 'row ag-ev ar-' + areaOf(e).id + (e.date < t ? ' late' : ''), onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
       h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, (e.date < t ? 'scaduto ' + L.fmtDate(e.date) + ' · ' : '') + (e.ext ? e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario' : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
-    const root = h('div', { class: 'agenda' }, h('h2', {}, '📅 Agenda'),
-      tiles([['Scadute', open.filter((e) => dd(e) < 0).length, open.some((e) => dd(e) < 0)], ['Oggi', open.filter((e) => dd(e) === 0).length], ['Prossimi 7 gg', open.filter((e) => dd(e) >= 1 && dd(e) <= 7).length],
-        ['Da incassare', L.eur(sum(rows('fatture').filter((r) => !r.incassata), 'importo'))]]),
-      h('div', { class: 'bar' },
-        btn('+ Promemoria rapido', () => openForm('promemoria', null, { data: sel }), 'pri'),
-        btn('📅 Esporta in Calendario', () => exportICS(open.filter((e) => e.date >= t), 'scadenze-gestionale.ics'), ''),
-        btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')));
-    if (presenti.length > 1) root.append(h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
-      ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label))));
-    const vista = ui.agVista || 'cal';
-    root.append(h('div', { class: 'bar ag-vista' }, btn('📆 Calendario', () => { ui.agVista = 'cal'; route(); }, vista === 'cal' ? 'pri' : ''), btn('📋 Lista', () => { ui.agVista = 'lista'; route(); }, vista === 'lista' ? 'pri' : ''), btn('🗓 Planner', () => { ui.agVista = 'sett'; route(); }, vista === 'sett' ? 'pri' : ''),
-      btn('🔄 Aggiorna', () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
+    const refresh = () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); };
+    const root = h('div', { class: 'agenda' });
+    const chipsArea = presenti.length > 1 ? (h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
+      ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label)))) : null;
+    const vista = 'cal';
     if (vista === 'cal') { /* vista tipo Calendario di macOS: Giorno / Settimana / Mese con fasce orarie */
-      const modo = ui.calModo || 'sett', PX = 54, pad2 = (n) => String(n).padStart(2, '0'), iso = (x) => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
+      const modo = ui.calModo || (window.innerWidth < 700 ? 'giorno' : 'sett'), PX = 54, pad2 = (n) => String(n).padStart(2, '0'), iso = (x) => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
       const mins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5), apri = (e) => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id)));
       const dow0 = (dt(sel).getDay() + 6) % 7, lun0 = L.addDays(sel, -dow0), maiu = (x) => x.charAt(0).toUpperCase() + x.slice(1);
       const vaiM = (dir) => { const d0 = dt(sel); vai(iso(new Date(d0.getFullYear(), d0.getMonth() + dir, 1))); };
-      const tit = modo === 'giorno' ? maiu(wd(sel, true)) + ' ' + dt(sel).getFullYear() : (() => { const d0 = modo === 'mese' ? dt(sel) : dt(L.addDays(lun0, 3)); return [maiu(d0.toLocaleDateString('it-IT', { month: 'long' })), String(d0.getFullYear())]; })();
+      const tit = modo === 'giorno' ? maiu(dt(sel).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')) : (() => { const d0 = modo === 'mese' ? dt(sel) : dt(L.addDays(lun0, 3)); return [maiu(d0.toLocaleDateString('it-IT', { month: 'long' })), String(d0.getFullYear())]; })();
       const prev = () => (modo === 'mese' ? vaiM(-1) : vai(L.addDays(sel, modo === 'giorno' ? -1 : -7))), next = () => (modo === 'mese' ? vaiM(1) : vai(L.addDays(sel, modo === 'giorno' ? 1 : 7)));
       const seg = h('div', { class: 'cal-seg' }, ...[['giorno', 'Giorno'], ['sett', 'Settimana'], ['mese', 'Mese']].map(([k, l]) => h('a', { href: 'javascript:void 0', class: modo === k ? 'on' : '', onclick: () => { ui.calModo = k; route(); } }, l)));
       const top = h('div', { class: 'cal-top' }, h('div', { class: 'cal-tit' }, Array.isArray(tit) ? [h('b', {}, tit[0] + ' '), h('span', {}, tit[1])] : h('b', {}, tit)),
-        h('div', { class: 'cal-nav' }, btn('‹', prev, ''), btn('Oggi', () => vai(t), ''), btn('›', next, '')));
+        h('div', { class: 'cal-nav' }, btn('‹', prev, ''), btn('Oggi', () => vai(t), ''), btn('›', next, ''), btn('＋', () => openForm('promemoria', null, { data: sel }), 'pri'), btn('🔄', refresh, '')));
       root.append(seg, top);
       const chip = (e) => h('div', { class: 'cal-chip ar-' + areaOf(e).id, title: e.title, onclick: (ev) => { ev.stopPropagation(); apri(e); } }, (e.time ? e.time + ' ' : '') + e.title);
       if (modo === 'mese') {
@@ -2420,11 +2413,13 @@
           h('small', { class: 'cal-ad' }, 'tutto il g.'), ...giorniV.map((d) => h('div', { class: 'cal-adc' }, ...evs(d).filter((e) => !e.time).map(chip)))), body));
         setTimeout(() => { body.scrollTop = Math.max(0, ((Math.min(new Date().getHours(), 9) - h0) * PX) - 8); }, 0);
       }
-      root.append(agCollega(), automOggi()); return root; }
-    if (vista === 'lista') { /* elenco leggibile: un blocco per giorno, righe grandi */
+    }
+    { /* sotto il calendario: elenco leggibile dei prossimi impegni */
+      if (chipsArea) root.append(chipsArea);
+      void 0; /* elenco leggibile: un blocco per giorno, righe grandi */
       const giorni = []; const late0 = open.filter((e) => e.date < t);
       if (late0.length) giorni.push([h('span', { class: 'ag-dh' }, '⚠ Scaduti'), late0, 'late']);
-      const futuri = [...new Set(open.filter((e) => e.date >= t).map((e) => e.date))].sort(), tut = [...new Set([t, L.addDays(t, 1), ...futuri.filter((d) => dd({ date: d }) <= (ui.agTutti ? 400 : 21))])].sort();
+      const futuri = [...new Set(open.filter((e) => e.date >= t).map((e) => e.date))].sort(), tut = [...new Set([t, ...futuri.filter((d) => dd({ date: d }) <= (ui.agTutti ? 400 : 21))])].sort();
       for (const d of tut) { const k = dd({ date: d }), nome = k === 0 ? 'Oggi' : k === 1 ? 'Domani' : ''; giorni.push([h('span', { class: 'ag-dh' }, nome ? h('em', { class: 'ag-pill' }, nome) : null, h('span', {}, wd(d, true))), open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), k === 0 ? 'oggi' : '', d]); }
       const riga = (e) => h('div', { class: 'ag-li ar-' + areaOf(e).id, onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
         h('span', { class: 'ag-ora' }, e.time ? e.time : (e.date < t ? L.fmtDate(e.date) : 'tutto il giorno')),
@@ -2432,27 +2427,11 @@
       root.append(...giorni.map(([tit, lst, cls, d]) => h('section', { class: 'ag-day ' + cls }, h('h3', {}, tit, d ? h('a', { class: 'ag-plus', href: 'javascript:void 0', onclick: () => openForm('promemoria', null, { data: d }) }, '＋') : null),
         lst.length ? h('div', {}, ...lst.map(riga)) : h('p', { class: 'note' }, 'Nessun impegno'))));
       if (!ui.agTutti && futuri.some((d) => dd({ date: d }) > 21)) root.append(btn('Mostra anche gli impegni oltre 3 settimane', () => { ui.agTutti = true; route(); }, ''));
-      root.append(agCollega(), automOggi()); return root; }
-    // agenda settimanale a colonne, come un planner cartaceo
-    const dow = (dt(sel).getDay() + 6) % 7, lun = L.addDays(sel, -dow), dom = L.addDays(lun, 6);
-    const mese = dt(lun).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-    root.append(h('div', { class: 'ag-nav' }, btn('‹', () => vai(L.addDays(lun, -7)), ''), h('b', { class: 'ag-tit' }, mese + ' · ' + dt(lun).getDate() + '–' + dt(dom).getDate()), btn('›', () => vai(L.addDays(lun, 7)), ''), (lun <= t && t <= dom) ? '' : btn('Oggi', () => vai(t), 'pri')));
-    const late = open.filter((e) => e.date < t);
-    if (late.length) root.append(h('details', { class: 'ag-late', open: lun <= t && t <= dom }, h('summary', {}, '⚠ ' + late.length + ' scadute da prima di oggi'), ...late.map(blocco)));
-    const settimana = Array.from({ length: 7 }, (_, i) => L.addDays(lun, i)), ev7 = (d) => open.filter((e) => e.date === d);
-    const oreTutte = open.filter((e) => e.time && e.date >= lun && e.date <= dom).map((e) => +e.time.slice(0, 2)), da = Math.min(8, ...oreTutte), a2 = Math.max(19, ...oreTutte);
-    const nowH = new Date().toTimeString().slice(0, 2);
-    root.append(h('div', { class: 'ag-scroll' }, h('div', { class: 'ag-grid' }, ...settimana.map((d, i) => {
-      const ev = ev7(d), sen = ev.filter((e) => !e.time), con = ev.filter((e) => e.time);
-      return h('div', { class: 'ag-col c' + i + (d === t ? ' today' : '') },
-        h('a', { class: 'ag-head', href: 'javascript:void 0', onclick: () => openForm('promemoria', null, { data: d }) }, h('span', {}, wd(d, false)), h('b', {}, String(dt(d).getDate()))),
-        h('div', { class: 'ag-allday' }, ...sen.map(blocco)),
-        ...Array.from({ length: a2 - da + 1 }, (_, k) => { const o = da + k, hh = String(o).padStart(2, '0'), es = con.filter((e) => +e.time.slice(0, 2) === o);
-          return h('div', { class: 'ag-hr' + (d === t && hh === nowH ? ' cur' : '') }, h('small', {}, hh), h('div', {}, ...es.map((e) => h('div', { class: 'ag-wrap' }, h('small', {}, e.time.slice(3) !== '00' ? e.time : ''), blocco(e))))); }),
-        h('div', { class: 'ag-note' }, btn('+', () => openForm('promemoria', null, { data: d }), '')));
-    }))));
-    root.append(agCollega(), automOggi());
-    return root;
+      root.append(h('details', { class: 'ag-altro' }, h('summary', {}, 'Altro'),
+        h('div', { class: 'bar' }, btn('📅 Esporta in Calendario', () => exportICS(open.filter((e) => e.date >= t), 'scadenze-gestionale.ics'), ''),
+          btn('🔔 Invia a Promemoria', () => { const f = open.filter((e) => e.date >= t); f.length ? showReminders(f) : toast('Nessuna scadenza'); }, '')),
+        h('p', { class: 'note' }, 'Da incassare: ' + L.eur(sum(rows('fatture').filter((r) => !r.incassata), 'importo'))), agCollega(), automOggi()));
+      return root; }
   }
 
   /* ---------- Automazioni di Claude + notifiche del giorno ---------- */
@@ -3938,7 +3917,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v165';
+  const APP_VERSION = 'v166';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

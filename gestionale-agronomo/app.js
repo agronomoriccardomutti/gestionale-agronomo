@@ -882,7 +882,7 @@
       label: 'Impegni', one: 'impegno', order: { k: 'data', dir: 1 },
       fields: [
         { k: 'titolo', l: 'Titolo', t: 'text', req: 1 },
-        { k: 'tipo', l: 'Tipo', t: 'text', list: ['Consiglio di classe', 'Scrutinio', 'Collegio docenti', 'Programmazione', 'Verifica', 'Colloqui', 'Uscita didattica', 'Altro'] },
+        { k: 'tipo', l: 'Tipo', t: 'text', list: ['Consiglio di classe', 'Scrutinio', 'Collegio docenti', 'Programmazione', 'Verifica', 'Lezione', 'Colloqui', 'Uscita didattica', 'Altro'] },
         { k: 'classe', l: 'Classe', t: 'ref', to: 'classi' },
         { k: 'data', l: 'Data', t: 'date', req: 1, def: 'today' },
         { k: 'ora', l: 'Ora', t: 'time' },
@@ -2383,9 +2383,14 @@
         (agTodoist() || AG.gtok) && btn('Aggiorna ora', () => { AG.at = 0; agSync().then(() => { route(); toast(AG.err || 'Aggiornato'); }); }, '')));
   }
 
+  const TP = { verifica: { k: 'verifica', ico: '📝', l: 'Verifica' }, riunione: { k: 'riunione', ico: '👥', l: 'Riunione' }, lezione: { k: 'lezione', ico: '📖', l: 'Lezione' }, ispezione: { k: 'ispezione', ico: '🔍', l: 'Ispezione' }, uscita: { k: 'uscita', ico: '🚌', l: 'Uscita' } };
   function viewOggi() {
     const t = L.today();
     const areaOf = (e) => (MODS.find((m) => (m.ents || []).includes(e.entKey)) || { id: 'altro', label: 'Altro', icon: '•' });
+    /* tipo dell'impegno → colore e icona propri (verifica, riunione, lezione, ispezione, uscita) */
+    const tpOf = (e) => { const k = e.entKey; if (!k) return null; if (k === 'verifiche') return TP.verifica; if (k === 'ispezioni') return TP.ispezione; if (k === 'riunioni' || k === 'verbali') return TP.riunione;
+      if (k === 'impegni') { const r = byId('impegni', e.id) || {}, t = String(r.tipo || '').toLowerCase(); if (/verific/.test(t)) return TP.verifica; if (/lezion/.test(t)) return TP.lezione; if (/consigli|scrutin|collegi|programmaz|colloqu|riunion|dipartim/.test(t)) return TP.riunione; if (/uscit/.test(t)) return TP.uscita; } return null; };
+    const tpC = (e) => { const t = tpOf(e); return t ? ' tp-' + t.k : ''; }, tpT = (e) => { const t = tpOf(e); return t && !String(e.title || '').startsWith(t.ico) ? t.ico + ' ' + e.title : e.title; };
     const tutti = allEvents().concat(agExt()).filter((e) => !e.done && (e.date >= t || !e.info)).sort(cmpEv);
     agAuto();
     const presenti = MODS.filter((m) => tutti.some((e) => areaOf(e).id === m.id));
@@ -2419,8 +2424,8 @@
       const seg = h('div', { class: 'cal-seg' }, ...[['giorno', 'Giorno'], ['sett', 'Settimana'], ['mese', 'Mese']].map(([k, l]) => h('a', { href: 'javascript:void 0', class: modo === k ? 'on' : '', onclick: () => { ui.calModo = k; route(); } }, l)));
       const top = h('div', { class: 'cal-top' }, h('div', { class: 'cal-tit' }, Array.isArray(tit) ? [h('b', {}, tit[0] + ' '), h('span', {}, tit[1])] : h('b', {}, tit)),
         h('div', { class: 'cal-nav' }, btn('‹', prev, ''), btn('Oggi', () => vai(t), ''), btn('›', next, ''), btn('＋', () => openForm('promemoria', null, { data: sel }), 'pri'), btn('🔄', refresh, '')));
-      root.append(seg, top);
-      const chip = (e) => h('div', { class: 'cal-chip ar-' + areaOf(e).id, title: e.title, onclick: (ev) => { ev.stopPropagation(); apri(e); } }, (e.time ? e.time + ' ' : '') + e.title);
+      root.append(seg, top, h('div', { class: 'cal-leg' }, ...Object.values(TP).map((t) => h('span', { class: 'tp-' + t.k }, t.ico + ' ' + t.l))));
+      const chip = (e) => h('div', { class: 'cal-chip ar-' + areaOf(e).id + tpC(e), title: e.title, onclick: (ev) => { ev.stopPropagation(); apri(e); } }, (e.time ? e.time + ' ' : '') + tpT(e));
       if (modo === 'mese') {
         const d0 = dt(sel), primo = iso(new Date(d0.getFullYear(), d0.getMonth(), 1)), off = (dt(primo).getDay() + 6) % 7, ini = L.addDays(primo, -off), nset = Math.ceil((off + new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate()) / 7);
         root.append(h('div', { class: 'cal-mese' }, ...['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((x) => h('div', { class: 'cal-mh' }, x)),
@@ -2434,9 +2439,9 @@
           lst.forEach((x) => { let i = lanes.findIndex((f) => f <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.f; x.l = i; });
           lst.forEach((x) => { x.n = 1 + Math.max(...lst.filter((y) => y.s < x.f && y.f > x.s).map((y) => y.l)); });
           return h('div', { class: 'cal-col' + (d === t ? ' today' : ''), style: 'height:' + (h1 - h0 + 1) * PX + 'px', onclick: () => openForm('promemoria', null, { data: d }) },
-            ...lst.map((x) => h('div', { class: 'cal-ev ar-' + areaOf(x.e).id, style: 'top:' + ((x.s - h0 * 60) / 60 * PX) + 'px;height:' + Math.max(24, (x.f - x.s) / 60 * PX - 2) + 'px;left:' + (x.l * 100 / x.n) + '%;width:calc(' + (100 / x.n) + '% - 2px)', title: x.e.title, onclick: (ev) => { ev.stopPropagation(); apri(x.e); } }, h('b', {}, x.e.title), h('small', {}, x.e.time + (x.e.end ? '–' + x.e.end : '')))),
+            ...lst.map((x) => h('div', { class: 'cal-ev ar-' + areaOf(x.e).id + tpC(x.e), style: 'top:' + ((x.s - h0 * 60) / 60 * PX) + 'px;height:' + Math.max(24, (x.f - x.s) / 60 * PX - 2) + 'px;left:' + (x.l * 100 / x.n) + '%;width:calc(' + (100 / x.n) + '% - 2px)', title: x.e.title, onclick: (ev) => { ev.stopPropagation(); apri(x.e); } }, h('b', {}, tpT(x.e)), h('small', {}, x.e.time + (x.e.end ? '–' + x.e.end : '')))),
             d === t && nowM >= h0 * 60 ? h('div', { class: 'cal-now', style: 'top:' + ((nowM - h0 * 60) / 60 * PX) + 'px' }) : null); };
-        const n = giorniV.length, gt = 'grid-template-columns:46px repeat(' + n + ',minmax(' + (n === 1 ? 200 : 74) + 'px,1fr))';
+        const n = giorniV.length, gt = 'min-width:' + (46 + n * (n === 1 ? 200 : 74)) + 'px;grid-template-columns:46px repeat(' + n + ',minmax(' + (n === 1 ? 200 : 74) + 'px,1fr))';
         const body = h('div', { class: 'cal-body', style: gt }, h('div', { class: 'cal-ore' }, ...Array.from({ length: h1 - h0 + 1 }, (_, k) => h('div', { style: 'height:' + PX + 'px' }, h('small', {}, pad2(h0 + k) + ':00')))), ...giorniV.map(col));
         root.append(h('div', { class: 'cal-w' }, h('div', { class: 'cal-grid', style: gt },
           h('div', {}), ...giorniV.map((d) => h('a', { href: 'javascript:void 0', class: 'cal-dh' + (d === t ? ' today' : ''), onclick: () => { ui.calModo = 'giorno'; vai(d); } }, h('small', {}, wd(d, false)), h('b', {}, String(dt(d).getDate())))),
@@ -2451,7 +2456,7 @@
       if (late0.length) giorni.push([h('span', { class: 'ag-dh' }, '⚠ Scaduti'), late0, 'late']);
       const futuri = [...new Set(open.filter((e) => e.date >= t).map((e) => e.date))].sort(), tut = [...new Set([t, ...futuri.filter((d) => dd({ date: d }) <= (ui.agTutti ? 400 : 21))])].sort();
       for (const d of tut) { const k = dd({ date: d }), nome = k === 0 ? 'Oggi' : k === 1 ? 'Domani' : ''; giorni.push([h('span', { class: 'ag-dh' }, nome ? h('em', { class: 'ag-pill' }, nome) : null, h('span', {}, wd(d, true))), open.filter((e) => e.date === d).sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), k === 0 ? 'oggi' : '', d]); }
-      const riga = (e) => h('div', { class: 'ag-li ar-' + areaOf(e).id, onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
+      const riga = (e) => h('div', { class: 'ag-li ar-' + areaOf(e).id + tpC(e), onclick: () => (e.ext ? e.url && window.open(e.url, '_blank', 'noopener') : openForm(e.entKey, byId(e.entKey, e.id))) },
         h('span', { class: 'ag-ora' }, e.time ? e.time : (e.date < t ? L.fmtDate(e.date) : 'tutto il giorno')),
         h('span', { class: 'ag-tt' }, h('b', {}, e.title), h('small', {}, e.ext ? (e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario') : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
       root.append(...giorni.map(([tit, lst, cls, d]) => h('section', { class: 'ag-day ' + cls }, h('h3', {}, tit, d ? h('a', { class: 'ag-plus', href: 'javascript:void 0', onclick: () => openForm('promemoria', null, { data: d }) }, '＋') : null),
@@ -3952,7 +3957,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v175';
+  const APP_VERSION = 'v176';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

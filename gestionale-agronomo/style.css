@@ -755,3 +755,5 @@ textarea{overflow:hidden!important;resize:none}
 .ped-t{margin-left:4px}
 .ns-g .pedw{grid-column:auto}
 .tpw input.luogo{width:100%;min-width:70px}
+.sug{border:0;background:none;cursor:pointer;padding:2px 4px;font-size:1.05em}
+.sug2{border:1px solid var(--bd);background:var(--card);border-radius:8px;padding:5px 10px;cursor:pointer}

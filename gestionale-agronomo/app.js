@@ -1218,6 +1218,35 @@
   /* ---------- Ispezioni: Modello 22, periodi e schede azienda ---------- */
   const r2 = (x) => Math.round(x * 100) / 100;
   /* Menu a tendina «Pedaggi»: più voci autostradali (tratta + importo) con somma automatica */
+  /* Luoghi di default della nota spese: partenza = Impostazioni (San Salvatore Monferrato), arrivo = sede dell'azienda in archivio */
+  const PART_DEF = 'San Salvatore Monferrato';
+  const partDef = () => db.settings.partenza || PART_DEF;
+  const sedeAz = (a) => { if (!a) return ''; const u = (a.ubicazione || '').trim(), c = (a.comune || '').trim(); return u && c && !u.toLowerCase().includes(c.toLowerCase()) ? u + ', ' + c : (u || c); };
+  /* Suggerimento km e pedaggio: percorso stradale da OpenStreetMap (OSRM); il pedaggio è una STIMA (km su tratti a pedaggio × tariffa media) */
+  const TARIFFA_AUT = 0.085;
+  const geoCache = {};
+  const geocode = async (q) => {
+    if (geoCache[q]) return geoCache[q];
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&q=' + encodeURIComponent(q + ', Italia'));
+    const j = await r.json(); if (!j.length) throw new Error('Luogo non trovato: ' + q);
+    return (geoCache[q] = { lat: j[0].lat, lon: j[0].lon });
+  };
+  const suggerisciPercorso = async (x, a, dopo) => {
+    const da = (x.partenza || partDef()).trim(), verso = (x.destinazione || sedeAz(a)).trim();
+    if (!da || !verso) return toast('Indica partenza e arrivo');
+    toast('Calcolo il percorso…');
+    try {
+      const [p, q] = await Promise.all([geocode(da), geocode(verso)]);
+      const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + p.lon + ',' + p.lat + ';' + q.lon + ',' + q.lat + '?overview=false&steps=true');
+      const j = await r.json(); if (!j.routes || !j.routes[0]) throw new Error('Percorso non trovato');
+      let m = 0, mt = 0;
+      for (const leg of j.routes[0].legs) for (const st of leg.steps) { const cl = [].concat(...(st.intersections || []).map((i) => i.classes || [])); if (cl.includes('toll')) m += st.distance; if (cl.includes('motorway')) mt += st.distance; }
+      const km1 = Math.round(j.routes[0].distance / 1000), aut1 = r2(((m || mt) / 1000) * TARIFFA_AUT);
+      const km = km1 * 2, aut = r2(aut1 * 2);
+      if (!confirm('Percorso ' + da + ' → ' + verso + '\nAndata ' + km1 + ' km · andata+ritorno ' + km + ' km\nPedaggio stimato andata+ritorno ≈ ' + L.eur(aut) + ' (andata ' + L.eur(aut1) + ')\n\nStima indicativa: controlla con le ricevute.\nInserire km e autostrada (andata+ritorno)?')) return;
+      x.partenza = da; x.destinazione = verso; x.km = km; x.altreSpese = aut || ''; x.altreSpeseVoci = aut ? [{ v: aut }] : []; x.updated = NOW(); save(); dopo();
+    } catch (e) { toast('Non riesco a calcolare ora: ' + (e.message || 'rete assente')); }
+  };
   const pedaggiBox = (voci, onChange, titolo) => {
     const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
     const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' }), tt = h('b', { class: 'ped-t' });
@@ -3642,7 +3671,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', {}, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione')), h('td', {}, dt),
           h('td', {}, pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')),
-          h('td', {}, luogoIn(x, 'partenza', db.settings.partenza || '')), h('td', {}, luogoIn(x, 'destinazione', a.comune || '')), h('td', {}, numIn(x, 'km', '1')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', {}, luogoIn(x, 'partenza', partDef())), h('td', {}, luogoIn(x, 'destinazione', sedeAz(a))), h('td', {}, numIn(x, 'km', '1'), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -3670,7 +3699,7 @@
     };
     const notaRows = () => rows('ispezioni').filter((i) => inPer(i, p) && i.azienda && (i.stato !== 'Programmata' || (+i.km || 0) + (+i.kmExtra || 0) + (+i.altreSpese || 0) > 0)).sort((a, b) => (a.data || '').localeCompare(b.data || '')).map((i) => {
       const a = azOf(i.azienda);
-      return { operatore: a.ragione || '', codice: a.codice || '', data: i.data, partenza: i.partenza || db.settings.partenza || '', destinazione: i.destinazione || a.comune || '', km: i.km, kmExtra: i.kmExtra, altre: i.altreSpese, complessita: i.complessita || '', importo: importoOf(i) };
+      return { operatore: a.ragione || '', codice: a.codice || '', data: i.data, partenza: i.partenza || partDef(), destinazione: i.destinazione || sedeAz(a), km: i.km, kmExtra: i.kmExtra, altre: i.altreSpese, complessita: i.complessita || '', importo: importoOf(i) };
     });
     const download = async () => {
       try {
@@ -3878,9 +3907,9 @@
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
-          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', db.settings.partenza || ''), txt('destinazione', 'Destinazione', a.comune || ''), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
+          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', partDef()), txt('destinazione', 'Destinazione', sedeAz(a)), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
             h('label', { class: 'nf' }, h('small', {}, 'Complessità'), comp), h('label', { class: 'nf' }, h('small', {}, 'Importo ispezione €'), imp), h('label', { class: 'nf w2' }, h('small', {}, 'Periodo ispettivo (la nota spese confluisce qui)'), per)),
-          h('div', { class: 'ns-t' }, h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
+          h('div', { class: 'ns-t' }, h('button', { type: 'button', class: 'sug2', onclick: () => suggerisciPercorso(x, a, drawNota) }, '📍 Suggerisci km e autostrada'), h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
       });
       const tot = h('div', { class: 'ns-sum' });
       const totAll = () => { const t = cs.reduce((s, x) => s + ispCalc(x).tot, 0); tot.textContent = cs.length > 1 ? 'Totale complessivo ' + eurTxt(r2(t)) : ''; };
@@ -3888,7 +3917,7 @@
       notaBox.replaceChildren(...(cards.length ? cards : [h('p', { class: 'note' }, 'Nessuna ispezione: usa “+ Ispezione” per aggiungerla e inserire km e autostrada.')]), tot);
     };
     drawNota();
-    const notaRowsAz = () => { const l = ispAll.filter((i) => i.stato !== 'Programmata' || (+i.km || 0) + (+i.kmExtra || 0) + (+i.altreSpese || 0) > 0); return (l.length ? l : ispAll).slice().sort((x, y) => (x.data || '').localeCompare(y.data || '')).map((i) => ({ operatore: a.ragione || '', codice: a.codice || '', data: i.data, partenza: i.partenza || db.settings.partenza || '', destinazione: i.destinazione || a.comune || '', km: i.km, kmExtra: i.kmExtra, altre: i.altreSpese, complessita: i.complessita || '', importo: importoOf(i) })); };
+    const notaRowsAz = () => { const l = ispAll.filter((i) => i.stato !== 'Programmata' || (+i.km || 0) + (+i.kmExtra || 0) + (+i.altreSpese || 0) > 0); return (l.length ? l : ispAll).slice().sort((x, y) => (x.data || '').localeCompare(y.data || '')).map((i) => ({ operatore: a.ragione || '', codice: a.codice || '', data: i.data, partenza: i.partenza || partDef(), destinazione: i.destinazione || sedeAz(a), km: i.km, kmExtra: i.kmExtra, altre: i.altreSpese, complessita: i.complessita || '', importo: importoOf(i) })); };
     const tab = ui.azt || 'riep', TABS = [['riep', 'Riepilogo'], ['nota', 'Nota spese · ' + ispAll.length], ['att', 'Attività · ' + items.length]];
     const tabs = h('div', { class: 'chips az-tabs' }, TABS.map(([k, l]) => h('a', { class: 'chip' + (tab === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.azt = k; route(); } }, l)));
     const notaTab = h('div', {}, h('div', { class: 'az-h' }, h('h3', {}, 'Nota spese'), h('div', { class: 'bar' }, btn('+ Ispezione', () => openForm('ispezioni', null, { azienda: id, periodo: periodoPerData(L.today()) || undefined }), ''), btn('⬇️ Scarica Excel', () => scaricaNota(notaRowsAz()), 'pri'))), notaBox);
@@ -4010,7 +4039,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v188';
+  const APP_VERSION = 'v189';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

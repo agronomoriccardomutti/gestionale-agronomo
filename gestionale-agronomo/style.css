@@ -739,3 +739,4 @@ article.card.sda{border-left:6px solid #2e7d32!important;background:#e3f1e4!impo
 .pr-n b{color:var(--nero)}.pr-n small{color:var(--mut)}.pr-s{display:flex;gap:6px;flex-wrap:wrap}
 .pr-b{padding:7px 12px;border-radius:8px;border:2px solid var(--bd);background:var(--chip);color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem}
 .pr-b.on.pr-P{background:#2e7d32;border-color:#2e7d32;color:#fff}.pr-b.on.pr-G{background:#e0a100;border-color:#e0a100;color:#000}.pr-b.on.pr-A{background:#c62828;border-color:#c62828;color:#fff}
+textarea{overflow:hidden!important;resize:none}

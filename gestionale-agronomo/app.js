@@ -2393,6 +2393,15 @@
   }
 
   const TP = { verifica: { k: 'verifica', ico: '📝', l: 'Verifica' }, riunione: { k: 'riunione', ico: '👥', l: 'Riunione' }, lezione: { k: 'lezione', ico: '📖', l: 'Lezione' }, ispezione: { k: 'ispezione', ico: '🔍', l: 'Ispezione' }, uscita: { k: 'uscita', ico: '🚌', l: 'Uscita' } };
+  /* le caselle di testo si adattano al contenuto: niente barra di scorrimento interna */
+  (() => {
+    const fit = (t) => { if (!t.offsetParent && t.getClientRects().length === 0) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+    const all = (root) => (root.querySelectorAll ? root.querySelectorAll('textarea') : []);
+    document.addEventListener('input', (e) => { if (e.target && e.target.tagName === 'TEXTAREA') fit(e.target); });
+    let q = 0; const run = () => { q = 0; all(document).forEach(fit); };
+    new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    window.addEventListener('resize', () => { if (!q) q = requestAnimationFrame(run); });
+  })();
   function viewOggi() {
     const t = L.today();
     const areaOf = (e) => (MODS.find((m) => (m.ents || []).includes(e.entKey)) || { id: 'altro', label: 'Altro', icon: '•' });
@@ -3981,7 +3990,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v184';
+  const APP_VERSION = 'v185';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -3649,7 +3649,10 @@
     const tbl = h('div', { class: 'scroll tpw' });
     const draw = () => {
       cellsOf.clear();
-      const trs = list.map((a) => {
+      /* ordine: per data di ispezione (le più vicine in alto); senza data in fondo; non da ispezionare per ultime */
+      const keyD = (a) => { const i = ispOf(a.id); return !i ? '3' : i.data ? '1' + i.data : '2'; };
+      const ord = list.slice().sort((a, b) => keyD(a).localeCompare(keyD(b)) || a.ragione.localeCompare(b.ragione, 'it'));
+      const trs = ord.map((a) => {
         const x = ispOf(a.id), pr = pianoOf(a.id), note = (pr && pr.note) || (x && x.note) || '', camp = (pr && pr.campionamento) || (x && x.campionamento) || '';
         const cb = h('input', { type: 'checkbox', 'aria-label': 'Da ispezionare: ' + a.ragione }); cb.checked = !!x;
         cb.addEventListener('change', () => {
@@ -3666,7 +3669,7 @@
         const name = h('td', { class: 'nm' }, h('a', { href: '#/ispezioni/azienda/' + a.id }, a.ragione), h('div', { class: 'note' }, [a.comune, a.codice].filter(Boolean).join(' · ')));
         if (!x) return h('tr', { class: 'off' }, h('td', {}, cb), name, h('td', { class: 'note', colspan: 10 }, ['Non da ispezionare', pr && pr.tipo && L.tipoDaNote(note) !== 'Annuale' ? pr.tipo : '', note].filter(Boolean).join(' — ')));
         const cs = { rimb: h('td', { class: 'r' }), somma: h('td', { class: 'r' }), tot: h('td', { class: 'r tot' }) }; cellsOf.set(x.id, cs);
-        const dt = h('input', { type: 'date', value: x.data || '', 'aria-label': 'Data ispezione', onchange: (e) => { x.data = e.target.value || qEnd; x.updated = NOW(); save(); } });
+        const dt = h('input', { type: 'date', value: x.data || '', 'aria-label': 'Data ispezione', onchange: (e) => { x.data = e.target.value || qEnd; x.updated = NOW(); save(); draw(); refresh(); } });
         const comp = h('select', { 'aria-label': 'Complessità', onchange: (e) => { x.complessita = e.target.value; if (L.TARIFFE[x.complessita] != null) x.compenso = L.TARIFFE[x.complessita]; x.updated = NOW(); save(); upd(x); } },
           h('option', { value: '' }, '—'), Object.keys(L.TARIFFE).map((k) => h('option', { value: k }, k))); comp.value = x.complessita || '';
         cs.imp = decIn(() => importoOf(x), (v) => { if (v === '') delete x.compenso; else x.compenso = v; x.updated = NOW(); save(); upd(x); }, 'Importo ispezione');
@@ -4042,7 +4045,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v190';
+  const APP_VERSION = 'v191';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

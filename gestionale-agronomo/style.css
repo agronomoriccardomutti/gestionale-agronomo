@@ -713,3 +713,4 @@ main:has(.qc-wrap){max-width:none}
 .gr-tab .id-chip{font-size:1.05em;padding:1px 8px 1px 5px;gap:4px;white-space:nowrap}
 .gr-tab .ca-c,.gr-tab .ca-vuoto{padding:2px 7px;font-size:.92em;white-space:nowrap}
 .gr-n{width:26px}.gr-n input{width:14px;height:14px}
+.ag-gban{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;margin:0 0 10px;border-radius:10px;background:#fff4d6;border:1px solid #e6c46a;color:#000}@media (prefers-color-scheme:dark){.ag-gban{background:#4a3913;border-color:#8a6d1f;color:#fff}}

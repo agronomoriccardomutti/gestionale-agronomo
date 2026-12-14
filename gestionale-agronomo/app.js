@@ -2392,6 +2392,10 @@
       h('span', { class: 't' }, e.title), h('span', { class: 'tag' }, (e.date < t ? 'scaduto ' + L.fmtDate(e.date) + ' · ' : '') + (e.ext ? e.ext === 'todoist' ? '✅ Todoist' : '📆 Calendario' : areaOf(e).icon + ' ' + ENT[e.entKey].label)));
     const refresh = () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); };
     const root = h('div', { class: 'agenda' });
+    /* il permesso di Google dura 1 ora e si perde chiudendo il browser: avviso ben visibile con un solo tocco per ricollegarlo */
+    const gId = String((db.settings && db.settings.gClientId) || '').trim();
+    if (gId && !(AG.gtok && AG.gexp > Date.now())) root.append(h('div', { class: 'ag-gban' }, h('span', {}, '📆 Gli impegni di Google Calendar non sono visibili: ' + (AG.gtok ? 'il collegamento è scaduto.' : 'collega il calendario.')),
+      btn('Collega Google Calendar', () => agGoogle().then(() => agSync()).then(() => { route(); toast(AG.err || 'Calendario collegato'); }).catch((e) => toast(e.message)), 'pri')));
     const chipsArea = presenti.length > 1 ? (h('div', { class: 'chips ar-leg' }, h('a', { class: 'chip' + (ui.oggiArea ? '' : ' on'), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ''; route(); } }, 'Tutti'),
       ...presenti.map((m) => h('a', { class: 'chip ar-' + m.id + (ui.oggiArea === m.id ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.oggiArea = ui.oggiArea === m.id ? '' : m.id; route(); } }, m.icon + ' ' + m.label)))) : null;
     const vista = 'cal';
@@ -3933,7 +3937,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v170';
+  const APP_VERSION = 'v171';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

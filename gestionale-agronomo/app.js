@@ -874,7 +874,7 @@
       isDone: (r) => verChiusa(r), doneLabel: 'Corrette', openLabel: 'Da correggere',
       /* compare nel calendario (Oggi, feed Apple); quelle vecchie e non corrette non intasano gli scaduti */
       events: (r) => (r.data ? [{ date: r.data, title: '📝 Verifica ' + (r.titolo || '') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + ' · ' + matShort(matOf(r)), info: r.data < L.addDays(L.today(), -30) ? 1 : undefined }] : []),
-      actions: [{ label: '✏️ Correggi', show: () => true, go: (r) => '#/scuola/correggi/' + r.id }],
+      actions: [{ label: '✏️ Correggi', show: () => true, go: (r) => '#/scuola/correggi/' + r.id }, { label: '⧉ Duplica', show: () => true, fn: (r) => duplicaVerifica(r) }],
       onDelete: (r) => dropWhere('valutazioni', (x) => x.verifica === r.id),
     },
     valutazioni: { label: 'Valutazioni', one: 'valutazione', order: { k: 'updated', dir: -1 }, fields: [], title: () => 'Valutazione', cols: [] },
@@ -2655,6 +2655,8 @@
   const rng = (v) => ({ min: v.vmin === '' || v.vmin == null ? 3 : +v.vmin, max: v.vmax === '' || v.vmax == null ? 9 : +v.vmax });
   const studentsOf = (cid) => rows('studenti').filter((x) => x.classe === cid).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
   const valOf = (vid, sid) => rows('valutazioni').find((x) => x.verifica === vid && x.studente === sid);
+  /* duplica: apre una nuova verifica con struttura (parti, punti, voti min/max, materia, periodo) copiata; scegli classe e data e salva. Niente voti. */
+  const duplicaVerifica = (v) => openForm('verifiche', null, { classe: v.classe, titolo: (v.titolo || 'Verifica') + ' (copia)', data: '', materia: v.materia, periodo: v.periodo, vmin: v.vmin, vmax: v.vmax, note: v.note, parti: JSON.parse(JSON.stringify(v.parti || [])) });
   /* verifica chiusa = ogni studente della classe ha un voto (o è assente) */
   const verChiusa = (v) => { const st = rows('studenti').filter((x) => x.classe === v.classe); if (!st.length) return false;
     return st.every((x) => { const va = valOf(v.id, x.id); return !!va && (va.assente || calcVal(v, va).eff !== null); }); };
@@ -3319,7 +3321,7 @@
         h('span', { class: 'vt' }, matOf(v)), h('span', { class: 'vt' }, perOf(v)), h('span', { class: 'vt' }, '📅 ' + L.fmtDate(v.data)), h('span', { class: 'vt' }, L.num(m) + ' punti')),
         h('p', { class: 'note' }, 'Voto = ' + fmt1(r.min) + ' + punti ÷ ' + L.num(m) + ' × ' + fmt1(r.max - r.min) + ' (da ' + fmt1(r.min) + ' a ' + fmt1(r.max) + '). Si salva da solo.')),
       h('div', { class: 'bar' }, btn('Copia risultati', copy, 'pri'), h('a', { class: 'btn', href: '#/scuola/classe/' + v.classe }, 'Studenti della classe'),
-        h('details', { class: 'more' }, h('summary', { class: 'btn' }, '⋯ Altro'), h('div', { class: 'more-l' }, btn('Modifica struttura', () => openForm('verifiche', v), ''), btn('📝 Scrivi su Obsidian', () => { location.href = obsUri(); }, ''), btn('⬇️ Nota .md', () => deliver(buildMd(v), obsName(v), 'text/markdown'), '')))), statsBox, filtro);
+        h('details', { class: 'more' }, h('summary', { class: 'btn' }, '⋯ Altro'), h('div', { class: 'more-l' }, btn('Modifica struttura', () => openForm('verifiche', v), ''), btn('⧉ Duplica verifica', () => duplicaVerifica(v), ''), btn('📝 Scrivi su Obsidian', () => { location.href = obsUri(); }, ''), btn('⬇️ Nota .md', () => deliver(buildMd(v), obsName(v), 'text/markdown'), '')))), statsBox, filtro);
 
     if (!studs.length) { root.append(h('div', { class: 'empty' }, 'Questa classe non ha ancora studenti: aggiungili da “Studenti della classe”.')); return root; }
     root.append(h('div', { class: 'scroll cor-w' }, h('table', { class: 'g cor' }, h('thead', {}, head), h('tbody', {}, body))));
@@ -3943,7 +3945,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v172';
+  const APP_VERSION = 'v173';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

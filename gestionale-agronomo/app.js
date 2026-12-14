@@ -2839,8 +2839,10 @@
     const iso = v.data || '', y = +iso.slice(0, 4), mo = +iso.slice(5, 7);
     const anno = y ? (mo >= 9 ? y + '/' + (y + 1) : (y - 1) + '/' + y) : '____/____';
     const council = verbCouncil(v), ass = new Set(v.assenti || []);
-    const absent = council.filter((x) => ass.has(x.d.id)).map((x) => profLow(x.d).replace(/^Prof\.ssa /, 'prof.ssa ').replace(/^Prof\. /, 'prof. ').replace(/^Educatore /, 'educatore ').replace(/^Docente Tutor Orientatore /, 'docente tutor orientatore '));
-    const auto = !absent.length ? 'Sono tutti presenti.' : absent.length === 1 ? (/^prof\.ssa/.test(absent[0]) ? 'Risulta assente giustificata la ' : 'Risulta assente giustificato il ') + absent[0] + '.' : 'Risultano assenti giustificati i proff. ' + L.lstNomi(absent.map((s) => s.replace(/^prof\.(ssa)? /, ''))) + '.';
+    const ngSet = new Set(v.assNG || []), low = (x) => profLow(x.d).replace(/^Prof\.ssa /, 'prof.ssa ').replace(/^Prof\. /, 'prof. ').replace(/^Educatore /, 'educatore ').replace(/^Docente Tutor Orientatore /, 'docente tutor orientatore ');
+    const absG = council.filter((x) => ass.has(x.d.id) && !ngSet.has(x.d.id)).map(low), absN = council.filter((x) => ngSet.has(x.d.id)).map(low);
+    const frase = (lst, g) => !lst.length ? '' : lst.length === 1 ? (/^prof\.ssa/.test(lst[0]) ? 'Risulta assente ' + (g ? 'giustificata ' : '') + 'la ' : 'Risulta assente ' + (g ? 'giustificato ' : '') + 'il ') + lst[0] + '.' : 'Risultano assenti ' + (g ? 'giustificati ' : '') + 'i proff. ' + L.lstNomi(lst.map((s) => s.replace(/^prof\.(ssa)? /, ''))) + '.';
+    const auto = !absG.length && !absN.length ? 'Sono tutti presenti.' : [frase(absG, true), frase(absN, false)].filter(Boolean).join(' ');
     const odg = (v.odg || []);
     const solo = odg.map((p, i) => [p, i]).filter(([p]) => !p.completo), comp = odg.map((p, i) => [p, i]).filter(([p]) => p.completo);
     const odgLines = []; const num = (i) => (i + 1) + ') ' + (odg[i].titolo || '') + ';';
@@ -2884,8 +2886,11 @@
     const prevV = rows('verbali').filter((x) => x.id !== v.id && x.tipo === v.tipo && x.classe === v.classe && (x.data || '') < (v.data || '9999')).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0];
     const speciali = [['presEduc', '👥 Educatore presente', 'Educatore'], ['presTutor', '🧭 Tutor orientatore presente', 'Docente Tutor Orientatore']].filter(([, , t]) => rows('docenti').some((d) => d.titolo === t));
     const flagBox = speciali.length ? h('div', { class: 'chips' }, ...speciali.map(([k, l]) => h('a', { class: 'chip' + (v[k] ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); v[k] = !v[k]; touch(); route(); } }, (v[k] ? '✓ ' : '✗ ') + l))) : null;
-    const pres = h('div', { class: 'chips' });
-    const drawPres = () => pres.replaceChildren(...council.map((x) => { const off = v.assenti.includes(x.d.id); return h('a', { class: 'chip' + (off ? '' : ' on'), href: '#', title: x.mats.join(', '), onclick: (e) => { e.preventDefault(); v.assenti = off ? v.assenti.filter((i) => i !== x.d.id) : v.assenti.concat(x.d.id); touch(); drawPres(); } }, (off ? '✗ ' : '✓ ') + x.d.nome + (x.mats.length ? ' · ' + x.mats.join(', ') : '')); }));
+    const pres = h('div', { class: 'pr-l' });
+    const stato = (id) => (!v.assenti.includes(id) ? 'P' : (v.assNG || []).includes(id) ? 'A' : 'G');
+    const metti = (id, st) => { v.assenti = v.assenti.filter((i) => i !== id); v.assNG = (v.assNG || []).filter((i) => i !== id); if (st !== 'P') v.assenti.push(id); if (st === 'A') v.assNG.push(id); touch(); drawPres(); };
+    const drawPres = () => pres.replaceChildren(...council.map((x, i) => { const st = stato(x.d.id), b = (k, l) => h('a', { class: 'pr-b pr-' + k + (st === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); metti(x.d.id, k); } }, l);
+      return h('div', { class: 'pr-r' }, h('div', { class: 'pr-n' }, h('b', {}, (i + 1) + '. ' + x.d.nome), x.mats.length ? h('small', {}, ' · ' + x.mats.join(', ')) : null), h('div', { class: 'pr-s' }, b('P', '✓ Presente'), b('G', 'Assente giustificato'), b('A', 'Assente'))); }));
     drawPres();
     const list = h('div');
     const drawOdg = () => {
@@ -2938,7 +2943,7 @@
       h('div', { class: 'bar' }, btn('✏️ Dati del verbale', () => openForm('verbali', v), ''), btn('⬇️ Scarica Word (.docx)', doc, 'pri'), btn('📋 Copia testo', () => showText('Verbale – testo', asText(), 'Testo semplice del verbale.'), '')));
     if (flagBox) root.append(flagBox);
     if (!council.length) root.append(h('div', { class: 'empty' }, dip ? 'Nessun docente del Dipartimento: in “Docenti” spunta “Dipartimento Scienze Agrarie”.' : 'Nessun docente per questa classe: aggiungili in “Docenti” e poi in “Consigli di classe” (classe + materia + docente).'));
-    else root.append(h('h3', {}, 'Presenti (tocca per segnare un’assenza)'), pres);
+    else root.append(h('h3', {}, 'Presenze'), h('div', { class: 'bar' }, btn('✓ Tutti presenti', () => { v.assenti = []; v.assNG = []; touch(); drawPres(); }, '')), pres);
     root.append(h('h3', {}, 'Ordine del giorno e testo'), h('div', { class: 'bar' }, tplSel, btn('📥 Importa ordine del giorno', openImportOdg, ''),
       prevV && btn('↩︎ Copia i testi dal verbale n. ' + (prevV.numero || '?'), () => {
         if (!prevV.odg || !prevV.odg.length) return toast('Il verbale precedente non ha punti');
@@ -3976,7 +3981,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v183';
+  const APP_VERSION = 'v184';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

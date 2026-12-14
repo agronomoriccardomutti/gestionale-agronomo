@@ -731,8 +731,9 @@
         { k: 'figlia', l: 'Per chi', t: 'ref', to: 'figlie', emptyLabel: 'Entrambe le figlie', hint: 'Scegli una figlia, oppure “Entrambe” per una nota che riguarda tutte e due.' },
         { k: 'categoria', l: 'Categoria', t: 'text', list: ['Salute', 'Scuola', 'Crescita', 'Sport e attività', 'Momenti', 'Documenti', 'Spese', 'Altro'], learn: 1 },
         { k: 'titolo', l: 'Titolo', t: 'text' },
-        { k: 'testo', l: 'Annotazione', t: 'textarea' }],
-      dlg: { name: () => 'annotazione', wide: true, focus: 'testo', rows: [['data', 'figlia'], ['categoria', 'titolo']], sections: { data: 'Quando e per chi', testo: 'Cosa è successo' } },
+        { k: 'testo', l: 'Annotazione', t: 'textarea' },
+        { k: 'spese', l: 'Spese sostenute', t: 'spese' }],
+      dlg: { name: () => 'annotazione', wide: true, focus: 'testo', rows: [['data', 'figlia'], ['categoria', 'titolo']], sections: { data: 'Quando e per chi', testo: 'Cosa è successo', spese: 'Spese sostenute' } },
       title: (r) => r.titolo || r.categoria || 'Annotazione', cols: ['data', 'figlia', 'categoria'],
     },
     riunioni: {
@@ -1141,6 +1142,8 @@
       } else if (f.t === 'pedaggi') {
         const voci = vociOf(r, f.k, f.k + 'Voci').map((x) => Object.assign({}, x));
         el = pedaggiBox(voci, () => {}, f.l.replace(/ \(€\)/, ''));
+      } else if (f.t === 'spese') {
+        el = speseBox((Array.isArray(val) ? val : []).map((x) => Object.assign({}, x)));
       } else if (f.t === 'doc') {
         el = h('div', { class: 'docf' }); const st = el.docState = { meta: val && val.name ? val : '', file: null };
         const inp = h('input', { type: 'file', accept: 'application/pdf,image/*', hidden: true, onchange: () => { const fl = inp.files[0]; if (!fl) return; if (fl.size > 15 * 1024 * 1024) { inp.value = ''; return toast('File troppo grande (max 15 MB)'); } st.file = fl; st.meta = { name: fl.name, size: fl.size, type: fl.type }; drawD(); } });
@@ -1187,6 +1190,7 @@
       for (const f of ent.fields) {
         const el = inputs[f.k];
         if (f.t === 'doc') { r[f.k] = el.docState.meta || ''; continue; }
+        if (f.t === 'spese') { const vv = el.speseVoci.filter((x) => +x.v || (x.t || '').trim()); r[f.k] = vv; r.speseTot = vv.length ? el.speseTot() : ''; continue; }
         if (f.t === 'pedaggi') { const vv = el.pedVoci.filter((x) => +x.v); r[f.k + 'Voci'] = vv; r[f.k] = vv.length ? el.pedTot() : ''; continue; }
         let v = f.t === 'checkbox' ? el.checked : f.t === 'parts' ? el.partsData.map((p) => ({ id: p.id, name: String(p.name).trim() || 'Parte', max: Number(p.max) || 0 })) : el.value.trim();
         if (f.t === 'number') v = v === '' ? '' : Number(v);
@@ -1265,6 +1269,21 @@
   };
   /* voci pedaggi coerenti con il totale salvato: se il totale è stato cambiato altrove (es. dalla scheda ispezione) riparte da quello */
   const vociOf = (x, k, vk) => { const a = Array.isArray(x[vk]) ? x[vk].filter((i) => i && i.v !== '' && i.v != null) : []; const t = r2(a.reduce((q, i) => q + (+i.v || 0), 0)), cur = r2(+x[k] || 0); return (a.length && t === cur) ? a : (cur > 0 ? [{ v: cur }] : []); };
+  /* Elenco spese (descrizione + importo) con totale, sempre aperto */
+  const speseBox = (voci) => {
+    const tot = () => r2(voci.reduce((q, i) => q + (+i.v || 0), 0));
+    const box = h('div', { class: 'spl' }), tt = h('b', { class: 'spl-t' });
+    const head = () => { tt.textContent = 'Totale ' + L.eur(tot()); };
+    const draw = () => {
+      box.replaceChildren(...voci.map((v, i) => h('div', { class: 'spl-r' },
+        h('input', { type: 'text', placeholder: 'Spesa (es. visita, farmacia, scuola)', value: v.t || '', 'aria-label': 'Descrizione spesa', oninput: (e) => { v.t = e.target.value; } }),
+        h('input', { type: 'text', inputmode: 'decimal', placeholder: '€', value: v.v === '' || v.v == null ? '' : String(v.v).replace('.', ','), 'aria-label': 'Importo', onfocus: (e) => e.target.select(), oninput: (e) => { v.v = parseIt(e.target.value); head(); }, onchange: (e) => { e.target.value = fmt2(v.v); } }),
+        h('button', { type: 'button', class: 'ped-x', 'aria-label': 'Togli', onclick: () => { voci.splice(i, 1); draw(); } }, '✕'))),
+        h('div', { class: 'spl-f' }, h('button', { type: 'button', class: 'ped-p', onclick: () => { voci.push({ t: '', v: '' }); draw(); setTimeout(() => { const rr = box.querySelectorAll('.spl-r'); if (rr.length) rr[rr.length - 1].querySelector('input').focus(); }, 0); } }, '＋ Spesa'), tt));
+      head();
+    };
+    draw(); box.speseVoci = voci; box.speseTot = tot; return box;
+  };
   const pedaggiBox = (voci, onChange, titolo) => {
     const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
     const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' }), tt = h('b', { class: 'ped-t' });
@@ -3563,10 +3582,11 @@
       for (const r of sh) { const k = (r.data || '').slice(0, 7) || 'senza data'; if (!mesi.has(k)) mesi.set(k, []); mesi.get(k).push(r); }
       const nomeMese = (k) => /^\d{4}-\d\d$/.test(k) ? new Date(k + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) : k;
       const i = [...mesi.keys()];
-      list.replaceChildren(...(sh.length ? i.map((k, n) => h('details', { class: 'inc-c', open: n < 2 ? '' : null }, h('summary', {}, h('b', {}, nomeMese(k)), h('span', { class: 'note' }, ' · ' + mesi.get(k).length)),
+      list.replaceChildren(...(sh.length ? i.map((k, n) => h('details', { class: 'inc-c', open: n < 2 ? '' : null }, h('summary', {}, h('b', {}, nomeMese(k)), h('span', { class: 'note' }, ' · ' + mesi.get(k).length + (mesi.get(k).some((r) => +r.speseTot) ? ' · spese ' + L.eur(sum(mesi.get(k), 'speseTot')) : ''))),
         h('div', { class: 'inc-l' }, mesi.get(k).map((r) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('diario', r), onkeydown: (e) => { if (e.key === 'Enter') openForm('diario', r); } },
           h('span', { class: 't' }, (r.titolo || r.categoria || 'Annotazione'), h('div', { class: 'note' }, [r.data ? L.fmtDate(r.data) : '', r.categoria && r.titolo ? r.categoria : ''].filter(Boolean).join(' · ')),
-            r.testo ? h('div', { class: 'note' }, r.testo.length > 160 ? r.testo.slice(0, 160) + '…' : r.testo) : null),
+            r.testo ? h('div', { class: 'note' }, r.testo.length > 160 ? r.testo.slice(0, 160) + '…' : r.testo) : null,
+            Array.isArray(r.spese) && r.spese.length ? h('div', { class: 'note' }, '💶 ' + r.spese.map((x) => (x.t || 'spesa') + ' ' + L.eur(x.v)).join(' · ') + ' = ', h('b', {}, L.eur(r.speseTot))) : null),
           h('span', { class: 'tag' }, r.figlia ? lab('figlie', r.figlia) : 'Entrambe')))))) : [h('div', { class: 'empty' }, all.length ? 'Nessuna annotazione con questi filtri.' : 'Il diario è vuoto: tocca “+ Nuova annotazione”.')]));
     };
     const chip = (k, cur, set, l) => h('a', { class: 'chip' + (cur === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); set(k); route(); } }, l);
@@ -4079,7 +4099,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v194';
+  const APP_VERSION = 'v195';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

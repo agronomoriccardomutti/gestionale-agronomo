@@ -770,3 +770,7 @@ table.tp td .sug{display:block;margin:0 auto}
 table.tp input.score{font-variant-numeric:tabular-nums}
 .snap-r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--bd)}
 .snap-r>span{flex:1 1 200px;font-size:13px}
+.spl{display:grid;gap:6px}
+.spl-r{display:grid;grid-template-columns:1fr 90px auto;gap:6px;align-items:center}
+.spl-r input{width:100%;min-width:0}
+.spl-f{display:flex;justify-content:space-between;align-items:center;gap:8px}

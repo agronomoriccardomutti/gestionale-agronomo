@@ -3,6 +3,18 @@
   'use strict';
   const L = window.Lib;
   const KEY = 'gestionale-agronomo:v1';
+  /* ---- Copie automatiche dei dati (IndexedDB, su questo dispositivo): una al giorno (ultimi 30 giorni) + una prima di ogni aggiornamento dell'app ---- */
+  const RAW0 = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+  const SNAP = (() => {
+    const op = () => new Promise((res, rej) => { const q = indexedDB.open('gestionale-backup', 1); q.onupgradeneeded = () => q.result.createObjectStore('s', { keyPath: 'id' }); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const run = async (mode, fn) => { const d = await op(); return new Promise((res, rej) => { const t = d.transaction('s', mode), rq = fn(t.objectStore('s')); t.oncomplete = () => { d.close(); res(rq && rq.result); }; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+    const put = (id, d, extra) => run('readwrite', (st) => st.put(Object.assign({ id, t: new Date().toISOString(), n: d.length, d }, extra || {})));
+    const all = () => run('readonly', (st) => st.getAll()).then((a) => (a || []).sort((x, y) => y.t.localeCompare(x.t)));
+    const del = (id) => run('readwrite', (st) => st.delete(id));
+    const prune = async () => { const a = await all(); const g = a.filter((x) => x.id[0] === 'g'), u = a.filter((x) => x.id[0] === 'u' || x.id[0] === 'p'); for (const x of g.slice(30).concat(u.slice(12))) await del(x.id); };
+    let tm; const soon = () => { clearTimeout(tm); tm = setTimeout(() => { try { put('g:' + L.today(), localStorage.getItem(KEY) || '', { k: 'giorno' }).then(prune).catch(() => {}); } catch (e) {} }, 20000); };
+    return { put, all, del, soon, prune };
+  })();
   const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   // Configurazione sincronizzazione (config.js). Le schede in localOnly non lasciano mai il dispositivo.
@@ -978,7 +990,7 @@
   }
   let db;
   try { db = normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { db = normalize({}); }
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Salvataggio non riuscito (spazio pieno?). Esporta un backup.'); } }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); SNAP.soon(); } catch (e) { toast('Salvataggio non riuscito (spazio pieno?). Esporta un backup.'); } }
   function save() { persist(); scheduleSync(); }
   function tombstone(ek, id) { if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
   const rows = (ek) => db.data[ek];
@@ -2690,6 +2702,25 @@
       h('div', { class: 'bar' }, h('button', { type: 'button', class: 'pri', onclick: async () => { if (!GM.id()) return toast('Incolla prima l’ID client'); try { await GM.connect(); toast('Gmail collegato'); route(); } catch (e) { toast(e.message); } } }, 'Collega Gmail'), GM.ok() && h('button', { type: 'button', onclick: () => { GM.off(); route(); } }, 'Scollega'), h('span', { class: 'note' }, st)));
   }
 
+    /* elenco delle copie automatiche con scarica / ripristina */
+  function snapSection() {
+    const box = h('div', { class: 'snap' });
+    const fmtT = (t) => { const d = new Date(t); return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+    const draw = async () => {
+      let a = []; try { a = await SNAP.all(); } catch (e) {}
+      box.replaceChildren(
+        h('p', { class: 'note' }, '🛟 Copie automatiche: una al giorno (ultimi 30 giorni) e una prima di ogni aggiornamento dell\'app. Restano in questo browser: proteggono da errori e modifiche sbagliate, ma non se cancelli i dati del browser o perdi il dispositivo. Per quello scarica il file o attiva la sincronizzazione.'),
+        a.length ? h('div', { class: 'snap-l' }, a.slice(0, 12).map((x) => h('div', { class: 'snap-r' },
+          h('span', {}, h('b', {}, fmtT(x.t)), ' · ', x.k || 'copia', ' · ', Math.max(1, Math.round(x.n / 1024)) + ' KB'),
+          btn('⬇️', () => deliver(x.d, 'gestionale-copia-' + x.t.slice(0, 10) + '.json', 'application/json'), ''),
+          btn('↩️ Ripristina', async () => {
+            if (!confirm('Ripristinare la copia del ' + fmtT(x.t) + '? I dati attuali vengono sostituiti (ne tengo una copia di sicurezza).')) return;
+            try { const o = JSON.parse(x.d); await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'prima del ripristino' }); restoreFrom(o); save(); route(); toast('Copia ripristinata'); } catch (e) { toast('Copia non valida'); }
+          }, '')))) : h('p', { class: 'note' }, 'Nessuna copia ancora: la prima viene creata dopo qualche secondo.'),
+        h('div', { class: 'bar' }, btn('🛟 Crea copia adesso', async () => { try { await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'manuale' }); await SNAP.prune(); toast('Copia creata'); draw(); } catch (e) { toast('Copia non riuscita'); } }, '')));
+    };
+    draw(); return box;
+  }
   function viewImpostazioni() {
     const s = db.settings;
     const set = (k, label, type, extra) => {
@@ -2723,6 +2754,7 @@
       syncSection(),
       calendarSection(),
       h('h3', {}, 'Backup dei dati'),
+      snapSection(),
       h('p', { class: 'note' }, 'I dati stanno solo in questo dispositivo. Fai un backup ogni tanto, soprattutto prima di cambiare telefono o browser.'),
       h('div', { class: 'bar' },
         btn('⬇️ Esporta backup (.json)', () => deliver(JSON.stringify(db, null, 2), 'gestionale-backup-' + L.today() + '.json', 'application/json'), 'pri'),
@@ -4047,7 +4079,12 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v192';
+  const APP_VERSION = 'v193';
+  try {
+    if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
+    localStorage.setItem('gestionale-ag:lastv', APP_VERSION);
+    setTimeout(() => SNAP.soon(), 3000);
+  } catch (e) {}
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -768,3 +768,5 @@ table.tp select.pill{padding:4px 2px;font-weight:600}
 table.tp td .ped>summary{padding:5px 6px;font-size:12.5px;display:block;white-space:normal}
 table.tp td .sug{display:block;margin:0 auto}
 table.tp input.score{font-variant-numeric:tabular-nums}
+.snap-r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--bd)}
+.snap-r>span{flex:1 1 200px;font-size:13px}

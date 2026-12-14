@@ -664,10 +664,12 @@
         { k: 'nome', l: 'Cognome e nome (es. Mutti Riccardo)', t: 'text', req: 1 },
         { k: 'titolo', l: 'Titolo', t: 'select', opts: ['Prof.', 'Prof.ssa'], req: 1 },
         { k: 'materia', l: 'Materia (anche più di una, separate da virgola)', t: 'text', listFn: () => [...rows('docenti').flatMap((x) => String(x.materia || '').split(',').map((m) => m.trim())), ...rows('cattedre').map((x) => x.materia)].filter(Boolean) },
+        { k: 'telefono', l: 'Numero di telefono (cellulare)', t: 'tel' },
         { k: 'sdA', l: 'Dipartimento Scienze Agrarie', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' }],
-      title: (r) => r.nome, cols: ['titolo', 'materia', 'sdA'],
+      title: (r) => r.nome, cols: ['titolo', 'materia', 'telefono', 'sdA'],
       extra: (r) => { const n = rows('cattedre').filter((x) => x.docente === r.id).length; return n ? [n + (n === 1 ? ' cattedra' : ' cattedre')] : []; },
+      actions: [{ label: '📞 Chiama', show: (r) => !!r.telefono, href: (r) => 'tel:' + String(r.telefono).replace(/[^\d+]/g, '') }],
       deleteWarn: 'Eliminare il docente e le sue cattedre?',
       onDelete: (r) => dropWhere('cattedre', (x) => x.docente === r.id),
     },
@@ -3961,7 +3963,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v177';
+  const APP_VERSION = 'v178';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

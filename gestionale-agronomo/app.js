@@ -1127,7 +1127,7 @@
         btn('+ Aggiungi parte', () => { parts.push({ id: uid(), name: 'Parte ' + (parts.length + 1), max: 5 }); draw(); }));
         draw();
       } else if (f.t === 'pedaggi') {
-        const voci = Array.isArray(r[f.k + 'Voci']) && r[f.k + 'Voci'].length ? r[f.k + 'Voci'].map((x) => Object.assign({}, x)) : (+val > 0 ? [{ t: '', v: +val }] : []);
+        const voci = vociOf(r, f.k, f.k + 'Voci').map((x) => Object.assign({}, x));
         el = pedaggiBox(voci, () => {}, f.l.replace(/ \(€\)/, ''));
       } else if (f.t === 'doc') {
         el = h('div', { class: 'docf' }); const st = el.docState = { meta: val && val.name ? val : '', file: null };
@@ -1251,13 +1251,15 @@
       x.partenza = da; x.destinazione = verso; x.km = km; x.altreSpese = aut || ''; x.altreSpeseVoci = aut ? [{ v: aut }] : []; x.updated = NOW(); save(); dopo();
     } catch (e) { toast('Non riesco a calcolare ora: ' + (e.message || 'rete assente')); }
   };
+  /* voci pedaggi coerenti con il totale salvato: se il totale è stato cambiato altrove (es. dalla scheda ispezione) riparte da quello */
+  const vociOf = (x, k, vk) => { const a = Array.isArray(x[vk]) ? x[vk].filter((i) => i && i.v !== '' && i.v != null) : []; const t = r2(a.reduce((q, i) => q + (+i.v || 0), 0)), cur = r2(+x[k] || 0); return (a.length && t === cur) ? a : (cur > 0 ? [{ v: cur }] : []); };
   const pedaggiBox = (voci, onChange, titolo) => {
     const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
     const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' }), tt = h('b', { class: 'ped-t' });
     const head = () => { sum.textContent = '🛣 ' + (titolo || 'Autostrada') + ' ' + L.eur(tot()); tt.textContent = '= ' + L.eur(tot()); };
     const draw = () => {
       body.replaceChildren(...voci.map((v, i) => h('span', { class: 'ped-r' },
-        h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '€', value: v.v === '' || v.v == null ? '' : v.v, 'aria-label': 'Importo pedaggio', oninput: (e) => { v.v = e.target.value === '' ? '' : Number(e.target.value.replace(',', '.')); head(); onChange(tot(), voci); } }),
+        h('input', { type: 'text', inputmode: 'decimal', placeholder: '€', value: v.v === '' || v.v == null ? '' : String(v.v).replace('.', ','), 'aria-label': 'Importo pedaggio', onfocus: (e) => e.target.select(), oninput: (e) => { v.v = parseIt(e.target.value); head(); onChange(tot(), voci); }, onchange: (e) => { e.target.value = fmt2(v.v); } }),
         h('button', { type: 'button', class: 'ped-x', 'aria-label': 'Togli', onclick: () => { voci.splice(i, 1); draw(); head(); onChange(tot(), voci); } }, '✕'))),
         h('button', { type: 'button', class: 'ped-p', onclick: () => { voci.push({ v: '' }); draw(); head(); setTimeout(() => { const ii = body.querySelectorAll('input'); if (ii.length) ii[ii.length - 1].focus(); }, 0); } }, '＋'), tt);
     };
@@ -3677,7 +3679,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', { class: 'stk' }, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione'), pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')), h('td', {}, dt),
           h('td', { class: 'stk' }, luogoIn(x, 'partenza', partDef()), luogoIn(x, 'destinazione', sedeAz(a))),
-          h('td', {}, decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', {}, decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')), h('td', {}, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -3913,7 +3915,7 @@
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
-          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', partDef()), txt('destinazione', 'Destinazione', sedeAz(a)), num('km', 'Km percorsi'), num('kmExtra', 'Km extra'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
+          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', partDef()), txt('destinazione', 'Destinazione', sedeAz(a)), num('km', 'Km percorsi'), num('kmExtra', 'Km extra'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
             h('label', { class: 'nf' }, h('small', {}, 'Complessità'), comp), h('label', { class: 'nf' }, h('small', {}, 'Importo ispezione €'), imp), h('label', { class: 'nf w2' }, h('small', {}, 'Periodo ispettivo (la nota spese confluisce qui)'), per)),
           h('div', { class: 'ns-t' }, h('button', { type: 'button', class: 'sug2', onclick: () => suggerisciPercorso(x, a, drawNota) }, '📍 Suggerisci km e autostrada'), h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
       });
@@ -4045,7 +4047,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v191';
+  const APP_VERSION = 'v192';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

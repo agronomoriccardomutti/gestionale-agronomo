@@ -3594,7 +3594,7 @@
     const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova annotazione', () => openForm('diario', null, { figlia: fig.some((f) => f.id === ui.dgf) ? ui.dgf : undefined }), 'pri'), !fig.length ? btn('+ Aggiungi figlia', () => openForm('figlie', null), '') : null),
       fig.length ? h('div', { class: 'chips' }, chip('', ui.dgf || '', (v) => { ui.dgf = v; }, 'Tutte le note'), fig.map((f) => chip(f.id, ui.dgf || '', (v) => { ui.dgf = v; }, f.nome)), chip('_t', ui.dgf || '', (v) => { ui.dgf = v; }, 'Entrambe')) : h('p', { class: 'note' }, 'Aggiungi prima le figlie (scheda “Figlie”) per segnare a chi si riferisce ogni annotazione.'),
       cats.length ? h('div', { class: 'chips' }, chip('', ui.dgc || '', (v) => { ui.dgc = v; }, 'Ogni categoria'), cats.map((c) => chip(c, ui.dgc || '', (v) => { ui.dgc = v; }, c))) : null,
-      search, list, h('p', { class: 'note' }, '🔒 Il diario resta solo su questo dispositivo: non viene sincronizzato.'));
+      search, list, h('p', { class: 'note' }, synced('diario') ? (getSession() ? '☁️ Il diario si sincronizza con i tuoi altri dispositivi (stesso accesso).' : '☁️ Il diario si sincronizza tra i dispositivi: tocca “Accedi” in alto con lo stesso account su ognuno.') : '🔒 Il diario resta solo su questo dispositivo.'));
     draw(); return root;
   }
 
@@ -4099,7 +4099,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v195';
+  const APP_VERSION = 'v196';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

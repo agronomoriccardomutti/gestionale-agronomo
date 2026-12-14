@@ -669,7 +669,7 @@
       title: (r) => r.nome, cols: ['titolo', 'materia', 'sdA'],
       extra: (r) => { const n = rows('cattedre').filter((x) => x.docente === r.id).length; return n ? [n + (n === 1 ? ' cattedra' : ' cattedre')] : []; },
       numera: true,
-      cardCls: (r) => (r.sdA ? 'sda' : ''), sortKey: (r) => (r.sdA ? '0' : '1') + String(r.nome || '').toLowerCase(),
+      cardCls: (r) => (r.sdA ? 'sda' : ''), filtri: [['', 'Tutti'], ['sda', 'Dipartimento Scienze Agrarie', (r) => !!r.sdA], ['altri', 'Altri docenti', (r) => !r.sdA]],
       deleteWarn: 'Eliminare il docente e le sue cattedre?',
       onDelete: (r) => dropWhere('cattedre', (x) => x.docente === r.id),
     },
@@ -1356,6 +1356,7 @@
       const toks = nz(ui.q).split(/\s+/).filter(Boolean);
       let list = rows(ek).filter((r) => !ent.isDone || ui.dst === 'tutte' || (ui.dst === 'chiuse') === !!ent.isDone(r));
       if (ek === 'aziende' && ui.com) list = list.filter((r) => (r.comune || '') === ui.com);
+      if (ent.filtri) { const f = ent.filtri.find((x) => x[0] === (ui['flt_' + ek] || '')); if (f && f[2]) list = list.filter(f[2]); }
       if (toks.length) list = list.filter((r) => { const hay = nz(ent.title(r) + ' ' + ent.fields.map((f) => disp(f, r[f.k])).join(' ')); return toks.every((t) => hay.includes(t)); });
       const { k, dir } = ent.order;
       list.sort((a, b) => {
@@ -1370,6 +1371,9 @@
       h('input', { type: 'search', placeholder: ek === 'aziende' ? 'Cerca per nome o comune…' : 'Cerca in ' + ent.label.toLowerCase() + '…', 'aria-label': 'Cerca', value: ui.q, oninput: (e) => { ui.q = e.target.value; fill(); } }),
       ek === 'aziende' && (() => { const cs = [...new Set(rows('aziende').map((r) => r.comune).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'it')); if (!cs.length) return null;
         const s = h('select', { 'aria-label': 'Filtra per comune', onchange: (e) => { ui.com = e.target.value; fill(); } }, h('option', { value: '' }, 'Tutti i comuni'), cs.map((c) => h('option', { value: c }, c))); s.value = cs.includes(ui.com) ? ui.com : ''; if (s.value !== ui.com) ui.com = s.value; return s; })(),
+      ent.filtri && (() => { const box = h('div', { class: 'chips', style: 'margin:0' });
+        const drawF = () => box.replaceChildren(...ent.filtri.map(([k, l, fn]) => h('a', { class: 'chip' + ((ui['flt_' + ek] || '') === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui['flt_' + ek] = k; drawF(); fill(); } }, l + (fn ? ' · ' + rows(ek).filter(fn).length : ' · ' + rows(ek).length))));
+        drawF(); return box; })(),
       ent.isDone && (() => { const all = rows(ek), nd = all.filter((r) => ent.isDone(r)).length, box = h('div', { class: 'chips', style: 'margin:0' });
         const drawC = () => box.replaceChildren(...[['aperte', ent.openLabel || 'Aperte', all.length - nd], ['chiuse', ent.doneLabel || 'Chiuse', nd], ['tutte', 'Tutte', all.length]].map(([k, l, n]) => h('a', { class: 'chip' + (ui.dst === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.dst = k; drawC(); fill(); } }, l + ' · ' + n)));
         drawC(); return box; })(),
@@ -3963,7 +3967,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v180';
+  const APP_VERSION = 'v181';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

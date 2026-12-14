@@ -871,6 +871,9 @@
       title: (r) => (r.titolo || 'Verifica') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + ' · ' + matShort(matOf(r)),
       cols: ['data', 'materia', 'periodo'],
       extra: (r) => ['Totale ' + L.num(maxTot(r)) + ' punti · voto ' + fmt1(rng(r).min) + '–' + fmt1(rng(r).max)],
+      isDone: (r) => verChiusa(r), doneLabel: 'Corrette', openLabel: 'Da correggere',
+      /* compare nel calendario (Oggi, feed Apple); quelle vecchie e non corrette non intasano gli scaduti */
+      events: (r) => (r.data ? [{ date: r.data, title: '📝 Verifica ' + (r.titolo || '') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + ' · ' + matShort(matOf(r)), info: r.data < L.addDays(L.today(), -30) ? 1 : undefined }] : []),
       actions: [{ label: '✏️ Correggi', show: () => true, go: (r) => '#/scuola/correggi/' + r.id }],
       onDelete: (r) => dropWhere('valutazioni', (x) => x.verifica === r.id),
     },
@@ -1362,7 +1365,7 @@
       ek === 'aziende' && (() => { const cs = [...new Set(rows('aziende').map((r) => r.comune).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'it')); if (!cs.length) return null;
         const s = h('select', { 'aria-label': 'Filtra per comune', onchange: (e) => { ui.com = e.target.value; fill(); } }, h('option', { value: '' }, 'Tutti i comuni'), cs.map((c) => h('option', { value: c }, c))); s.value = cs.includes(ui.com) ? ui.com : ''; if (s.value !== ui.com) ui.com = s.value; return s; })(),
       ent.isDone && (() => { const all = rows(ek), nd = all.filter((r) => ent.isDone(r)).length, box = h('div', { class: 'chips', style: 'margin:0' });
-        const drawC = () => box.replaceChildren(...[['aperte', 'Aperte', all.length - nd], ['chiuse', ent.doneLabel || 'Chiuse', nd], ['tutte', 'Tutte', all.length]].map(([k, l, n]) => h('a', { class: 'chip' + (ui.dst === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.dst = k; drawC(); fill(); } }, l + ' · ' + n)));
+        const drawC = () => box.replaceChildren(...[['aperte', ent.openLabel || 'Aperte', all.length - nd], ['chiuse', ent.doneLabel || 'Chiuse', nd], ['tutte', 'Tutte', all.length]].map(([k, l, n]) => h('a', { class: 'chip' + (ui.dst === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.dst = k; drawC(); fill(); } }, l + ' · ' + n)));
         drawC(); return box; })(),
       btn('+ Nuovo', () => openForm(ek), 'pri'));
     fill();
@@ -2652,6 +2655,9 @@
   const rng = (v) => ({ min: v.vmin === '' || v.vmin == null ? 3 : +v.vmin, max: v.vmax === '' || v.vmax == null ? 9 : +v.vmax });
   const studentsOf = (cid) => rows('studenti').filter((x) => x.classe === cid).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
   const valOf = (vid, sid) => rows('valutazioni').find((x) => x.verifica === vid && x.studente === sid);
+  /* verifica chiusa = ogni studente della classe ha un voto (o è assente) */
+  const verChiusa = (v) => { const st = rows('studenti').filter((x) => x.classe === v.classe); if (!st.length) return false;
+    return st.every((x) => { const va = valOf(v.id, x.id); return !!va && (va.assente || calcVal(v, va).eff !== null); }); };
   function dropWhere(ek, pred) { for (const x of rows(ek).filter(pred)) tombstone(ek, x.id); db.data[ek] = rows(ek).filter((x) => !pred(x)); }
   function calcVal(v, val) {
     const sc = (val && val.scores) || {}; let any = false, tot = 0;
@@ -3937,7 +3943,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v171';
+  const APP_VERSION = 'v172';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

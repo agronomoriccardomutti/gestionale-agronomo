@@ -728,11 +728,11 @@
       label: 'Diario', one: 'annotazione', order: { k: 'data', dir: -1 },
       fields: [
         { k: 'data', l: 'Data', t: 'date', def: 'today', req: 1 },
-        { k: 'figlia', l: 'Figlia', t: 'ref', to: 'figlie', hint: 'Vuoto = riguarda tutte.' },
+        { k: 'figlia', l: 'Per chi', t: 'ref', to: 'figlie', emptyLabel: 'Entrambe le figlie', hint: 'Scegli una figlia, oppure “Entrambe” per una nota che riguarda tutte e due.' },
         { k: 'categoria', l: 'Categoria', t: 'text', list: ['Salute', 'Scuola', 'Crescita', 'Sport e attività', 'Momenti', 'Documenti', 'Spese', 'Altro'], learn: 1 },
         { k: 'titolo', l: 'Titolo', t: 'text' },
         { k: 'testo', l: 'Annotazione', t: 'textarea' }],
-      dlg: { name: () => 'annotazione', wide: true, focus: 'testo', rows: [['data', 'figlia'], ['categoria', 'titolo']], sections: { data: 'Quando e chi', testo: 'Cosa è successo' } },
+      dlg: { name: () => 'annotazione', wide: true, focus: 'testo', rows: [['data', 'figlia'], ['categoria', 'titolo']], sections: { data: 'Quando e per chi', testo: 'Cosa è successo' } },
       title: (r) => r.titolo || r.categoria || 'Annotazione', cols: ['data', 'figlia', 'categoria'],
     },
     riunioni: {
@@ -1126,7 +1126,7 @@
         el.value = val != null ? val : (f.req ? f.opts[0] : '');
       } else if (f.t === 'ref') {
         const opts = rows(f.to).slice().sort((a, b) => ENT[f.to].title(a).localeCompare(ENT[f.to].title(b), 'it'));
-        el = h('select', { name: f.k }, h('option', { value: '' }, opts.length ? '—' : '(prima crea: ' + ENT[f.to].label.toLowerCase() + ')'),
+        el = h('select', { name: f.k }, h('option', { value: '' }, opts.length ? (f.emptyLabel || '—') : '(prima crea: ' + ENT[f.to].label.toLowerCase() + ')'),
           opts.map((o) => h('option', { value: o.id }, ENT[f.to].title(o))));
         el.value = val || '';
       } else if (f.t === 'parts') {
@@ -3567,12 +3567,12 @@
         h('div', { class: 'inc-l' }, mesi.get(k).map((r) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('diario', r), onkeydown: (e) => { if (e.key === 'Enter') openForm('diario', r); } },
           h('span', { class: 't' }, (r.titolo || r.categoria || 'Annotazione'), h('div', { class: 'note' }, [r.data ? L.fmtDate(r.data) : '', r.categoria && r.titolo ? r.categoria : ''].filter(Boolean).join(' · ')),
             r.testo ? h('div', { class: 'note' }, r.testo.length > 160 ? r.testo.slice(0, 160) + '…' : r.testo) : null),
-          h('span', { class: 'tag' }, r.figlia ? lab('figlie', r.figlia) : 'Tutte')))))) : [h('div', { class: 'empty' }, all.length ? 'Nessuna annotazione con questi filtri.' : 'Il diario è vuoto: tocca “+ Nuova annotazione”.')]));
+          h('span', { class: 'tag' }, r.figlia ? lab('figlie', r.figlia) : 'Entrambe')))))) : [h('div', { class: 'empty' }, all.length ? 'Nessuna annotazione con questi filtri.' : 'Il diario è vuoto: tocca “+ Nuova annotazione”.')]));
     };
     const chip = (k, cur, set, l) => h('a', { class: 'chip' + (cur === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); set(k); route(); } }, l);
     const search = h('input', { type: 'search', class: 'az-q', placeholder: 'Cerca nel diario…', value: ui.dgq || '', oninput: (e) => { ui.dgq = e.target.value; draw(); } });
     const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova annotazione', () => openForm('diario', null, { figlia: fig.some((f) => f.id === ui.dgf) ? ui.dgf : undefined }), 'pri'), !fig.length ? btn('+ Aggiungi figlia', () => openForm('figlie', null), '') : null),
-      fig.length ? h('div', { class: 'chips' }, chip('', ui.dgf || '', (v) => { ui.dgf = v; }, 'Tutte'), fig.map((f) => chip(f.id, ui.dgf || '', (v) => { ui.dgf = v; }, f.nome)), chip('_t', ui.dgf || '', (v) => { ui.dgf = v; }, 'Per tutte')) : h('p', { class: 'note' }, 'Aggiungi prima le figlie (scheda “Figlie”) per segnare a chi si riferisce ogni annotazione.'),
+      fig.length ? h('div', { class: 'chips' }, chip('', ui.dgf || '', (v) => { ui.dgf = v; }, 'Tutte le note'), fig.map((f) => chip(f.id, ui.dgf || '', (v) => { ui.dgf = v; }, f.nome)), chip('_t', ui.dgf || '', (v) => { ui.dgf = v; }, 'Entrambe')) : h('p', { class: 'note' }, 'Aggiungi prima le figlie (scheda “Figlie”) per segnare a chi si riferisce ogni annotazione.'),
       cats.length ? h('div', { class: 'chips' }, chip('', ui.dgc || '', (v) => { ui.dgc = v; }, 'Ogni categoria'), cats.map((c) => chip(c, ui.dgc || '', (v) => { ui.dgc = v; }, c))) : null,
       search, list, h('p', { class: 'note' }, '🔒 Il diario resta solo su questo dispositivo: non viene sincronizzato.'));
     draw(); return root;
@@ -4079,7 +4079,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v193';
+  const APP_VERSION = 'v194';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

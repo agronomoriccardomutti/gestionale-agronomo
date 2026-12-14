@@ -754,3 +754,4 @@ textarea{overflow:hidden!important;resize:none}
 .ped-p{border:1px dashed var(--bd);background:none;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}
 .ped-t{margin-left:4px}
 .ns-g .pedw{grid-column:auto}
+.tpw input.luogo{width:100%;min-width:70px}

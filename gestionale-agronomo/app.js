@@ -3602,16 +3602,17 @@
     const foot = h('tfoot'), boxes = h('div', { class: 'kv' }); const cellsOf = new Map();
     const refresh = () => {
       const st = periodoStats(p);
-      foot.replaceChildren(h('tr', {}, h('td', { colspan: 5, class: 'sg' }, 'Σ'), h('td'), h('td', { class: 'r', 'data-l': 'Autostrada €' }, L.eur(st.aut)), h('td', { class: 'r', 'data-l': 'Rimborso km' }, L.eur(st.rimb)), h('td', { class: 'r', 'data-l': 'Somma rimborso' }, L.eur(st.somma)), h('td'), h('td', { class: 'r', 'data-l': 'Importo ispezione' }, L.eur(st.imp)), h('td', { class: 'r', 'data-l': 'Totale' }, L.eur(st.tot))));
+      foot.replaceChildren(h('tr', {}, h('td', { colspan: 7, class: 'sg' }, 'Σ'), h('td'), h('td', { class: 'r', 'data-l': 'Autostrada €' }, L.eur(st.aut)), h('td', { class: 'r', 'data-l': 'Rimborso km' }, L.eur(st.rimb)), h('td', { class: 'r', 'data-l': 'Somma rimborso' }, L.eur(st.somma)), h('td'), h('td', { class: 'r', 'data-l': 'Importo ispezione' }, L.eur(st.imp)), h('td', { class: 'r', 'data-l': 'Totale' }, L.eur(st.tot))));
       const kv = (l, v) => h('div', {}, h('small', {}, l), v);
       const epap = h('input', { type: 'checkbox', 'aria-label': 'Applica EPAP', onchange: (e) => { setP('epap', e.target.checked); refresh(); } }); epap.checked = !!p.epap;
       boxes.replaceChildren(kv('20%', L.eur(st.p20)), kv('EPAP (4%)', h('span', {}, L.eur(st.epap) + ' ', h('label', { class: 'note' }, epap, ' applica'))), kv('Da accantonare', L.eur(st.accant)));
     };
     const upd = (x) => { const c = ispCalc(x), cs = cellsOf.get(x.id); if (!cs) return; cs.rimb.textContent = L.eur(c.rimb); cs.somma.textContent = L.eur(c.somma); cs.imp.value = c.imp; cs.tot.textContent = L.eur(c.tot); refresh(); };
+    const luogoIn = (x, key, ph) => h('input', { type: 'text', class: 'luogo', 'aria-label': key, placeholder: ph, value: x[key] || '', onchange: (e) => { x[key] = e.target.value.trim(); x.updated = NOW(); save(); } });
     const numIn = (x, key, step) => h('input', { type: 'number', inputmode: 'decimal', step, min: '0', class: 'score', 'aria-label': key, value: x[key] == null || x[key] === '' ? '' : x[key],
       onchange: (e) => { const v = e.target.value.replace(',', '.'); x[key] = v === '' ? '' : Number(v); x.updated = NOW(); save(); upd(x); } });
-    const HEADS = ['✓', 'Operatore', 'Organizzazione', 'Data ispezione', 'Pagamento', 'Km', 'Autostrada €', 'Rimborso km', 'Somma rimborso', 'Complessità', 'Importo ispezione', 'Totale'];
-    const WIDTHS = [3, 16, 11, 10, 9, 6, 7, 7, 7, 8, 8, 8];
+    const HEADS = ['✓', 'Operatore', 'Organizzazione', 'Data ispezione', 'Pagamento', 'Partenza', 'Arrivo', 'Km', 'Autostrada €', 'Rimborso km', 'Somma rimborso', 'Complessità', 'Importo ispezione', 'Totale'];
+    const WIDTHS = [3, 11, 8, 9, 8, 8, 8, 5, 7, 6, 6, 7, 7, 7];
     const tbl = h('div', { class: 'scroll tpw' });
     const draw = () => {
       cellsOf.clear();
@@ -3630,7 +3631,7 @@
           save(); draw(); refresh();
         });
         const name = h('td', { class: 'nm' }, h('a', { href: '#/ispezioni/azienda/' + a.id }, a.ragione), h('div', { class: 'note' }, [a.comune, a.codice].filter(Boolean).join(' · ')));
-        if (!x) return h('tr', { class: 'off' }, h('td', {}, cb), name, h('td', { class: 'note', colspan: 10 }, ['Non da ispezionare', pr && pr.tipo && L.tipoDaNote(note) !== 'Annuale' ? pr.tipo : '', note].filter(Boolean).join(' — ')));
+        if (!x) return h('tr', { class: 'off' }, h('td', {}, cb), name, h('td', { class: 'note', colspan: 12 }, ['Non da ispezionare', pr && pr.tipo && L.tipoDaNote(note) !== 'Annuale' ? pr.tipo : '', note].filter(Boolean).join(' — ')));
         const cs = { rimb: h('td', { class: 'r' }), somma: h('td', { class: 'r' }), tot: h('td', { class: 'r tot' }) }; cellsOf.set(x.id, cs);
         const dt = h('input', { type: 'date', value: x.data || '', 'aria-label': 'Data ispezione', onchange: (e) => { x.data = e.target.value || qEnd; x.updated = NOW(); save(); } });
         const comp = h('select', { 'aria-label': 'Complessità', onchange: (e) => { x.complessita = e.target.value; if (L.TARIFFE[x.complessita] != null) x.compenso = L.TARIFFE[x.complessita]; x.updated = NOW(); save(); upd(x); } },
@@ -3641,7 +3642,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', {}, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione')), h('td', {}, dt),
           h('td', {}, pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')),
-          h('td', {}, numIn(x, 'km', '1')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', {}, luogoIn(x, 'partenza', db.settings.partenza || '')), h('td', {}, luogoIn(x, 'destinazione', a.comune || '')), h('td', {}, numIn(x, 'km', '1')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -4009,7 +4010,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v187';
+  const APP_VERSION = 'v188';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

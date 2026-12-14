@@ -662,7 +662,7 @@
       label: 'Docenti', one: 'docente', order: { k: 'nome', dir: 1 },
       fields: [
         { k: 'nome', l: 'Cognome e nome (es. Mutti Riccardo)', t: 'text', req: 1 },
-        { k: 'titolo', l: 'Titolo', t: 'select', opts: ['Prof.', 'Prof.ssa'], req: 1 },
+        { k: 'titolo', l: 'Titolo', t: 'select', opts: ['Prof.', 'Prof.ssa', 'Educatore', 'Docente Tutor Orientatore'], req: 1 },
         { k: 'materia', l: 'Materia (anche più di una, separate da virgola)', t: 'text', listFn: () => [...rows('docenti').flatMap((x) => String(x.materia || '').split(',').map((m) => m.trim())), ...rows('cattedre').map((x) => x.materia)].filter(Boolean) },
         { k: 'sdA', l: 'Dipartimento Scienze Agrarie', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' }],
@@ -694,6 +694,8 @@
         { k: 'segretario', l: 'Segretario', t: 'ref', to: 'docenti' },
         { k: 'coordinatore', l: 'Coordinatore', t: 'ref', to: 'docenti' },
         { k: 'presidente', l: 'Presidente (Dirigente o delegato)', t: 'text' },
+        { k: 'presEduc', l: 'Presente l\'educatore (compare nell\'elenco e nelle presenze)', t: 'checkbox' },
+        { k: 'presTutor', l: 'Presente il docente tutor orientatore', t: 'checkbox' },
         { k: 'intest1', l: 'Intestazione (riga 1)', t: 'text', def: 'ITAS "VINCENZO LUPARIA"' },
         { k: 'intest2', l: 'Intestazione (riga 2)', t: 'text', def: 'Via Luparia, 14 - ROSIGNANO M.TO (AL) - FRAZ. SAN MARTINO' },
         { k: 'istituto', l: 'Istituto (nel testo)', t: 'text', def: 'Istituto Superiore “V. LUPARIA”' },
@@ -2822,12 +2824,14 @@
   /* materie del docente: quelle delle sue cattedre + quella scritta nella sua scheda (così compaiono in ogni nuovo verbale) */
   const matsDoc = (d, cl) => { const own = String(d.materia || '').split(',').map((m) => m.trim()).filter(Boolean), cat = rows('cattedre').filter((x) => x.docente === d.id && (!cl || x.classe === cl)).map((x) => x.materia);
     return [...new Set(cl ? (cat.length ? cat : own) : [...cat, ...own])]; };
+  /* educatore e docente tutor orientatore compaiono solo se nel verbale è spuntato che sono presenti */
+  const docOk = (d, v) => (d.titolo === 'Educatore' ? !!v.presEduc : d.titolo === 'Docente Tutor Orientatore' ? !!v.presTutor : true);
   function verbCouncil(v) {
     if (v.tipo === 'Dipartimento Scienze Agrarie') {
-      return rows('docenti').filter((d) => d.sdA).sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((d) => ({ d, mats: matsDoc(d) }));
+      return rows('docenti').filter((d) => d.sdA && docOk(d, v)).sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((d) => ({ d, mats: matsDoc(d) }));
     }
     const map = new Map();
-    for (const c of rows('cattedre').filter((x) => x.classe === v.classe)) { const d = byId('docenti', c.docente); if (!d) continue; if (!map.has(d.id)) map.set(d.id, { d, mats: matsDoc(d, v.classe) }); }
+    for (const c of rows('cattedre').filter((x) => x.classe === v.classe)) { const d = byId('docenti', c.docente); if (!d || !docOk(d, v)) continue; if (!map.has(d.id)) map.set(d.id, { d, mats: matsDoc(d, v.classe) }); }
     return [...map.values()].sort((a, b) => a.d.nome.localeCompare(b.d.nome, 'it'));
   }
   function verbData(v) {
@@ -2835,7 +2839,7 @@
     const iso = v.data || '', y = +iso.slice(0, 4), mo = +iso.slice(5, 7);
     const anno = y ? (mo >= 9 ? y + '/' + (y + 1) : (y - 1) + '/' + y) : '____/____';
     const council = verbCouncil(v), ass = new Set(v.assenti || []);
-    const absent = council.filter((x) => ass.has(x.d.id)).map((x) => profLow(x.d).replace(/^Prof\.ssa /, 'prof.ssa ').replace(/^Prof\. /, 'prof. '));
+    const absent = council.filter((x) => ass.has(x.d.id)).map((x) => profLow(x.d).replace(/^Prof\.ssa /, 'prof.ssa ').replace(/^Prof\. /, 'prof. ').replace(/^Educatore /, 'educatore ').replace(/^Docente Tutor Orientatore /, 'docente tutor orientatore '));
     const auto = !absent.length ? 'Sono tutti presenti.' : absent.length === 1 ? (/^prof\.ssa/.test(absent[0]) ? 'Risulta assente giustificata la ' : 'Risulta assente giustificato il ') + absent[0] + '.' : 'Risultano assenti giustificati i proff. ' + L.lstNomi(absent.map((s) => s.replace(/^prof\.(ssa)? /, ''))) + '.';
     const odg = (v.odg || []);
     const solo = odg.map((p, i) => [p, i]).filter(([p]) => !p.completo), comp = odg.map((p, i) => [p, i]).filter(([p]) => p.completo);
@@ -2878,6 +2882,8 @@
     const dip = v.tipo === 'Dipartimento Scienze Agrarie', touch = () => { v.updated = NOW(); save(); };
     const council = verbCouncil(v);
     const prevV = rows('verbali').filter((x) => x.id !== v.id && x.tipo === v.tipo && x.classe === v.classe && (x.data || '') < (v.data || '9999')).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0];
+    const speciali = [['presEduc', '👥 Educatore presente', 'Educatore'], ['presTutor', '🧭 Tutor orientatore presente', 'Docente Tutor Orientatore']].filter(([, , t]) => rows('docenti').some((d) => d.titolo === t));
+    const flagBox = speciali.length ? h('div', { class: 'chips' }, ...speciali.map(([k, l]) => h('a', { class: 'chip' + (v[k] ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); v[k] = !v[k]; touch(); route(); } }, (v[k] ? '✓ ' : '✗ ') + l))) : null;
     const pres = h('div', { class: 'chips' });
     const drawPres = () => pres.replaceChildren(...council.map((x) => { const off = v.assenti.includes(x.d.id); return h('a', { class: 'chip' + (off ? '' : ' on'), href: '#', title: x.mats.join(', '), onclick: (e) => { e.preventDefault(); v.assenti = off ? v.assenti.filter((i) => i !== x.d.id) : v.assenti.concat(x.d.id); touch(); drawPres(); } }, (off ? '✗ ' : '✓ ') + x.d.nome + (x.mats.length ? ' · ' + x.mats.join(', ') : '')); }));
     drawPres();
@@ -2928,6 +2934,7 @@
     const meta = h('p', { class: 'note' }, 'Segretario: ' + (lab('docenti', v.segretario) || '—') + ' · Coordinatore: ' + (lab('docenti', v.coordinatore) || '—') + ' · Presidente: ' + (v.presidente || '—'));
     const root = h('div', {}, h('p', {}, h('a', { href: '#/scuola/verbali' }, '← Verbali')), head, meta,
       h('div', { class: 'bar' }, btn('✏️ Dati del verbale', () => openForm('verbali', v), ''), btn('⬇️ Scarica Word (.docx)', doc, 'pri'), btn('📋 Copia testo', () => showText('Verbale – testo', asText(), 'Testo semplice del verbale.'), '')));
+    if (flagBox) root.append(flagBox);
     if (!council.length) root.append(h('div', { class: 'empty' }, dip ? 'Nessun docente del Dipartimento: in “Docenti” spunta “Dipartimento Scienze Agrarie”.' : 'Nessun docente per questa classe: aggiungili in “Docenti” e poi in “Consigli di classe” (classe + materia + docente).'));
     else root.append(h('h3', {}, 'Presenti (tocca per segnare un’assenza)'), pres);
     root.append(h('h3', {}, 'Ordine del giorno e testo'), h('div', { class: 'bar' }, tplSel, btn('📥 Importa ordine del giorno', openImportOdg, ''),
@@ -3967,7 +3974,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v181';
+  const APP_VERSION = 'v182';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

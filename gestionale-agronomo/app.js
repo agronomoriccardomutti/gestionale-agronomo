@@ -1158,7 +1158,7 @@
     form.append(h('div', { class: 'dlg-btns' },
       !isNew && h('button', { type: 'button', class: 'del', onclick: () => {
         if (!confirm(ent.deleteWarn || 'Eliminare questo elemento?')) return;
-        if (ent.onDelete) ent.onDelete(r); tombstone(ek, r.id); db.data[ek] = rows(ek).filter((x) => x.id !== r.id); save(); close(); route(); toast('Eliminato');
+        if (ent.onDelete) ent.onDelete(r); tombstone(ek, r.id); db.data[ek] = rows(ek).filter((x) => x.id !== r.id); save(); close(); route(); toast('Eliminato'); if (ek === 'verifiche') gAuto();
       } }, 'Elimina'),
       h('button', { type: 'button', onclick: close }, 'Annulla'),
       h('button', { type: 'submit', class: 'pri' }, 'Salva')));
@@ -1182,7 +1182,7 @@
           if (+r.hlHa && ha) n.volume = rd(+r.hlHa * ha); if (+r.doseHa && ha) n.quantita = rd(+r.doseHa * ha); rows(ek).push(n); }
         save(); close(); route(); toast('Trattamento inserito su ' + (altri.length + 1) + ' campi'); return;
       }
-      save(); close(); route(); toast('Salvato');
+      save(); close(); route(); toast('Salvato'); if (ek === 'verifiche') gAuto();
       for (const f of ent.fields) if (f.t === 'doc') {
         const st = inputs[f.k].docState, key = r.id + ':' + f.k;
         if (st.file) { FILES.put(key, st.file).then(() => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* niente */ } }).catch(() => toast('Non sono riuscito ad archiviare il file su questo dispositivo')); }
@@ -1502,6 +1502,10 @@
     if (r.status === 204 || r.status === 410) return {};
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && (j.error.message || j.error.status)) || ('errore ' + r.status)); return j;
   }
+  /* appena salvi o elimini una verifica la mando in automatico a Google Calendar (se hai già collegato Google almeno una volta); se Google chiede di nuovo il permesso lo dico */
+  let gBusy = 0;
+  const gAuto = () => { if (gBusy || !db.settings.gClientId) return; if (!db.settings.gOk) return toast('Per mandare le verifiche su Google tocca una volta “Sincronizza con Google” in Scuola → Calendario');
+    gBusy = 1; setTimeout(() => gSync().catch((e) => toast('Verifica salvata, ma non ancora su Google (' + (e.message || e) + '). Tocca “Sincronizza con Google” in Scuola → Calendario.')).finally(() => { gBusy = 0; }), 400); };
   async function gSync() {
     const GC = window.GCal; if (!GC) throw new Error('modulo calendario non caricato');
     await gToken(); db.settings.gOk = 1;
@@ -3945,7 +3949,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v173';
+  const APP_VERSION = 'v174';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

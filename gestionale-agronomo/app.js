@@ -663,9 +663,10 @@
       fields: [
         { k: 'nome', l: 'Cognome e nome (es. Mutti Riccardo)', t: 'text', req: 1 },
         { k: 'titolo', l: 'Titolo', t: 'select', opts: ['Prof.', 'Prof.ssa'], req: 1 },
+        { k: 'materia', l: 'Materia (anche più di una, separate da virgola)', t: 'text', listFn: () => [...rows('docenti').flatMap((x) => String(x.materia || '').split(',').map((m) => m.trim())), ...rows('cattedre').map((x) => x.materia)].filter(Boolean) },
         { k: 'sdA', l: 'Dipartimento Scienze Agrarie', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' }],
-      title: (r) => r.nome, cols: ['titolo', 'sdA'],
+      title: (r) => r.nome, cols: ['titolo', 'materia', 'sdA'],
       extra: (r) => { const n = rows('cattedre').filter((x) => x.docente === r.id).length; return n ? [n + (n === 1 ? ' cattedra' : ' cattedre')] : []; },
       deleteWarn: 'Eliminare il docente e le sue cattedre?',
       onDelete: (r) => dropWhere('cattedre', (x) => x.docente === r.id),
@@ -674,7 +675,7 @@
       label: 'Consigli di classe', one: 'cattedra', order: { k: 'materia', dir: 1 },
       fields: [
         { k: 'classe', l: 'Classe', t: 'ref', to: 'classi', req: 1 },
-        { k: 'materia', l: 'Materia', t: 'text', req: 1, listFn: () => rows('cattedre').map((x) => x.materia).filter(Boolean) },
+        { k: 'materia', l: 'Materia', t: 'text', req: 1, listFn: () => [...rows('cattedre').map((x) => x.materia), ...rows('docenti').flatMap((x) => String(x.materia || '').split(',').map((m) => m.trim()))].filter(Boolean) },
         { k: 'docente', l: 'Docente', t: 'ref', to: 'docenti', req: 1 }],
       title: (r) => lab('classi', r.classe) + ' – ' + r.materia + (r.docente ? ' (' + lab('docenti', r.docente) + ')' : ''), cols: ['classe', 'materia', 'docente'],
     },
@@ -2812,12 +2813,15 @@
   const given = (d) => String(d.nome || '').trim().split(/\s+/).slice(1).join(' ');
   const profFull = (d) => d ? (d.titolo || 'Prof.') + ' ' + L.nomeMaiusc((given(d) + ' ' + surname(d)).trim()) : '';
   const profLow = (d) => { const t = (d.titolo || 'Prof.'); const n = (given(d) + ' ' + surname(d)).trim().replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase()); return t + ' ' + n; };
+  /* materie del docente: quelle delle sue cattedre + quella scritta nella sua scheda (così compaiono in ogni nuovo verbale) */
+  const matsDoc = (d, cl) => { const own = String(d.materia || '').split(',').map((m) => m.trim()).filter(Boolean), cat = rows('cattedre').filter((x) => x.docente === d.id && (!cl || x.classe === cl)).map((x) => x.materia);
+    return [...new Set(cl ? (cat.length ? cat : own) : [...cat, ...own])]; };
   function verbCouncil(v) {
     if (v.tipo === 'Dipartimento Scienze Agrarie') {
-      return rows('docenti').filter((d) => d.sdA).sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((d) => ({ d, mats: [...new Set(rows('cattedre').filter((x) => x.docente === d.id).map((x) => x.materia))] }));
+      return rows('docenti').filter((d) => d.sdA).sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((d) => ({ d, mats: matsDoc(d) }));
     }
     const map = new Map();
-    for (const c of rows('cattedre').filter((x) => x.classe === v.classe)) { const d = byId('docenti', c.docente); if (!d) continue; if (!map.has(d.id)) map.set(d.id, { d, mats: [] }); map.get(d.id).mats.push(c.materia); }
+    for (const c of rows('cattedre').filter((x) => x.classe === v.classe)) { const d = byId('docenti', c.docente); if (!d) continue; if (!map.has(d.id)) map.set(d.id, { d, mats: matsDoc(d, v.classe) }); }
     return [...map.values()].sort((a, b) => a.d.nome.localeCompare(b.d.nome, 'it'));
   }
   function verbData(v) {
@@ -3957,7 +3961,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v176';
+  const APP_VERSION = 'v177';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

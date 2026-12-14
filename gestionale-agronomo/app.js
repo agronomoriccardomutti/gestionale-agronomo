@@ -871,7 +871,7 @@
       title: (r) => (r.titolo || 'Verifica') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + ' · ' + matShort(matOf(r)),
       cols: ['data', 'materia', 'periodo'],
       extra: (r) => ['Totale ' + L.num(maxTot(r)) + ' punti · voto ' + fmt1(rng(r).min) + '–' + fmt1(rng(r).max)],
-      isDone: (r) => verChiusa(r), doneLabel: 'Corrette', openLabel: 'Da correggere',
+      isDone: (r) => verChiusa(r), doneLabel: 'Corrette', openLabel: 'Da correggere', evidenzia: 3,
       /* compare nel calendario (Oggi, feed Apple); quelle vecchie e non corrette non intasano gli scaduti */
       events: (r) => (r.data ? [{ date: r.data, title: '📝 Verifica ' + (r.titolo || '') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + ' · ' + matShort(matOf(r)), info: r.data < L.addDays(L.today(), -30) ? 1 : undefined }] : []),
       actions: [{ label: '✏️ Correggi', show: () => true, go: (r) => '#/scuola/correggi/' + r.id }, { label: '⧉ Duplica', show: () => true, fn: (r) => duplicaVerifica(r) }],
@@ -1322,17 +1322,19 @@
   };
 
   const open1 = (ek, r) => { if (ENT[ek].detail) location.hash = ENT[ek].detail(r); else openForm(ek, r); };
+  /* scadenza oggi o entro N giorni (solo per le entità con evidenzia) → -1 se non urgente, altrimenti i giorni mancanti */
+  const urgGg = (ek, r) => { const ent = ENT[ek]; if (!ent.evidenzia || (ent.isDone && ent.isDone(r))) return -1; const ev = eventsOf(ek, r).filter((e) => !e.info)[0]; if (!ev) return -1; const d = L.diffDays(L.today(), ev.date); return d >= 0 && d <= ent.evidenzia ? d : -1; };
   function card(ek, r) {
-    const ent = ENT[ek]; const done = ent.isDone && ent.isDone(r);
+    const ent = ENT[ek]; const done = ent.isDone && ent.isDone(r); const ug = urgGg(ek, r);
     const meta = [...ent.cols.map((k) => { const f = fieldOf(ent, k); const v = disp(f, r[k]); return v ? (f.t === 'checkbox' ? f.l : v) : null; }).filter(Boolean), ...(ent.extra ? ent.extra(r) : [])];
     const evs = eventsOf(ek, r);
     const next = !done && evs.filter((e) => !e.info || e.date >= L.today()).sort(cmpEv)[0];
-    return h('article', { class: 'card' + (done ? ' done' : ''), tabindex: '0', onclick: () => open1(ek, r),
+    return h('article', { class: 'card' + (done ? ' done' : '') + (ug >= 0 ? ' urg' + (ug === 0 ? ' urg0' : '') : ''), tabindex: '0', onclick: () => open1(ek, r),
       onkeydown: (e) => { if (e.key === 'Enter') open1(ek, r); } },
     h('div', { class: 'card-t' + (ent.statoPill ? ' card-tp' : '') }, h('span', {}, ent.title(r) || '(senza titolo)'), ent.statoPill && (() => { const sp = ent.statoPill, el = pillSel(sp.opts, r[sp.k] || sp.opts[0], (v) => { r[sp.k] = v; r.updated = NOW(); save(); route(); }, 'Stato'); el.addEventListener('click', (ev) => ev.stopPropagation()); el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; })()),
     h('div', { class: 'card-m' }, meta.join(' · ')),
     h('div', { class: 'card-a' },
-      next && relBadge(next.date),
+      next && (ug >= 0 ? h('span', { class: 'badge urg-b' }, ug === 0 ? '⏰ OGGI' : ug === 1 ? '⏰ DOMANI' : '⏰ Tra ' + ug + ' giorni') : relBadge(next.date)),
       ek === 'clienti' && r.email && GM.ok() && (() => { const b = h('span', { class: 'badge mailb', hidden: true }); GM.chain = GM.chain.then(() => GM.unread(r.email)).then((n) => { if (n > 0) { b.textContent = '✉️ ' + (n >= 20 ? '20+' : n) + (n === 1 ? ' nuova' : ' nuove'); b.hidden = false; } }).catch(() => {}); return b; })(),
       (ent.actions || []).filter((a) => a.show(r)).map((a) => btn(a.label, () => {
         if (a.href) { window.open(a.href(r), '_blank', 'noopener'); return; }
@@ -1354,6 +1356,7 @@
       if (toks.length) list = list.filter((r) => { const hay = nz(ent.title(r) + ' ' + ent.fields.map((f) => disp(f, r[f.k])).join(' ')); return toks.every((t) => hay.includes(t)); });
       const { k, dir } = ent.order;
       list.sort((a, b) => {
+        if (ent.evidenzia) { const ua = urgGg(ek, a), ub = urgGg(ek, b); if ((ua >= 0) !== (ub >= 0)) return ua >= 0 ? -1 : 1; if (ua >= 0 && ub >= 0 && ua !== ub) return ua - ub; }
         const av = ent.sortKey ? ent.sortKey(a) : a[k] || '', bv = ent.sortKey ? ent.sortKey(b) : b[k] || '';
         if (!av && bv) return 1; if (av && !bv) return -1;
         return String(av).localeCompare(String(bv), 'it') * dir;
@@ -3949,7 +3952,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v174';
+  const APP_VERSION = 'v175';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

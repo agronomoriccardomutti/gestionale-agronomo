@@ -774,3 +774,6 @@ table.tp input.score{font-variant-numeric:tabular-nums}
 .spl-r{display:grid;grid-template-columns:1fr 90px auto;gap:6px;align-items:center}
 .spl-r input{width:100%;min-width:0}
 .spl-f{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mz-b{flex-direction:column;align-items:stretch;gap:6px;min-width:190px}
+.mz-b label{display:grid;gap:2px}
+.mz-b input,.mz-b select{width:100%}

@@ -1284,6 +1284,23 @@
     };
     draw(); box.speseVoci = voci; box.speseTot = tot; return box;
   };
+  /* Auto usata + contachilometri partenza/ritorno: i km percorsi = ritorno − partenza (stessi campi del modulo ispezione) */
+  const MEZZI = ['Jeep', 'Nissan', 'Honda'];
+  const mezzoBox = (x, after) => {
+    const det = h('details', { class: 'ped mz' }), sum = h('summary', {}), dif = h('b', { class: 'ped-t' });
+    const ok = (v) => v !== '' && v != null;
+    const calc = () => (ok(x.kmIni) && ok(x.kmFin) && +x.kmFin >= +x.kmIni ? r2(+x.kmFin - +x.kmIni) : null);
+    const head = () => { const d = calc(); sum.textContent = '🚗 ' + (x.mezzo || 'Auto') + (d != null ? ' · ' + fmt2(d) + ' km' : ''); dif.textContent = d != null ? 'Km percorsi: ' + fmt2(d) + ' (ritorno − partenza)' : (ok(x.kmIni) && ok(x.kmFin) ? 'Il ritorno è minore della partenza' : 'Inserisci i due contachilometri'); };
+    const apply = () => { const d = calc(); x.updated = NOW(); if (d != null) x.km = d; save(); head(); after(); };
+    const sel = h('select', { 'aria-label': 'Auto utilizzata', onchange: (e) => { x.mezzo = e.target.value; x.updated = NOW(); save(); head(); } }, h('option', { value: '' }, '— auto —'), MEZZI.map((m) => h('option', { value: m }, m)));
+    sel.value = x.mezzo || '';
+    det.append(sum, h('div', { class: 'ped-b mz-b' },
+      h('label', {}, h('small', {}, 'Auto'), sel),
+      h('label', {}, h('small', {}, 'Km andata (contakm partenza)'), decIn(() => x.kmIni, (v) => { x.kmIni = v; apply(); }, 'Contachilometri partenza', '')),
+      h('label', {}, h('small', {}, 'Km ritorno (contakm ritorno)'), decIn(() => x.kmFin, (v) => { x.kmFin = v; apply(); }, 'Contachilometri ritorno', '')),
+      dif));
+    head(); return det;
+  };
   const pedaggiBox = (voci, onChange, titolo) => {
     const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
     const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' }), tt = h('b', { class: 'ped-t' });
@@ -3731,7 +3748,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', { class: 'stk' }, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione'), pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')), h('td', {}, dt),
           h('td', { class: 'stk' }, luogoIn(x, 'partenza', partDef()), luogoIn(x, 'destinazione', sedeAz(a))),
-          h('td', {}, decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')), h('td', {}, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', {}, (() => { const kmInp = decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'); return [kmInp, mezzoBox(x, () => { kmInp.value = fmt2(x.km); upd(x); }), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')]; })()), h('td', {}, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -3960,6 +3977,7 @@
         const upd = () => { const c = ispCalc(x); out.tot2.textContent = eurTxt(c.tot); out.rimb.textContent = eurTxt(c.rimb); out.somma.textContent = eurTxt(c.somma); out.tot.textContent = eurTxt(c.tot); imp.value = fmt2(c.imp); totAll(); };
         const touch = () => { if (!x.periodo) { const pid = periodoPerData(x.data); if (pid) { x.periodo = pid; per.value = pid; } } x.updated = NOW(); save(); upd(); };
         const num = (k, l) => h('label', { class: 'nf' }, h('small', {}, l), decIn(() => x[k], (v) => { x[k] = v; touch(); }, l, ''));
+        const kmL = num('km', 'Km percorsi');
         const txt = (k, l, ph) => h('label', { class: 'nf w2' }, h('small', {}, l), h('input', { type: 'text', value: x[k] || '', placeholder: ph || '', onchange: (e) => { x[k] = e.target.value.trim(); touch(); } }));
         const per = h('select', { onchange: (e) => { x.periodo = e.target.value; touch(); } }, h('option', { value: '' }, '— nessuno —'), rows('periodi').slice().sort((p, q) => (q.avvio || '').localeCompare(p.avvio || '')).map((p) => h('option', { value: p.id }, lab('periodi', p.id)))); per.value = x.periodo || '';
         const comp = h('select', { onchange: (e) => { x.complessita = e.target.value; if (L.TARIFFE[x.complessita] != null) x.compenso = L.TARIFFE[x.complessita]; touch(); } }, h('option', { value: '' }, '—'), Object.keys(L.TARIFFE).map((k) => h('option', { value: k }, k + ' (' + L.TARIFFE[k] + ' €)'))); comp.value = x.complessita || '';
@@ -3967,7 +3985,7 @@
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
-          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', partDef()), txt('destinazione', 'Destinazione', sedeAz(a)), num('km', 'Km percorsi'), num('kmExtra', 'Km extra'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
+          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', partDef()), txt('destinazione', 'Destinazione', sedeAz(a)), kmL, h('div', { class: 'nf w2' }, mezzoBox(x, () => { kmL.querySelector('input').value = fmt2(x.km); touch(); })), num('kmExtra', 'Km extra'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
             h('label', { class: 'nf' }, h('small', {}, 'Complessità'), comp), h('label', { class: 'nf' }, h('small', {}, 'Importo ispezione €'), imp), h('label', { class: 'nf w2' }, h('small', {}, 'Periodo ispettivo (la nota spese confluisce qui)'), per)),
           h('div', { class: 'ns-t' }, h('button', { type: 'button', class: 'sug2', onclick: () => suggerisciPercorso(x, a, drawNota) }, '📍 Suggerisci km e autostrada'), h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
       });
@@ -4099,7 +4117,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v196';
+  const APP_VERSION = 'v198';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

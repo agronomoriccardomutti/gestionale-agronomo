@@ -1175,7 +1175,7 @@
       for (const f of ent.fields) {
         const el = inputs[f.k];
         if (f.t === 'doc') { r[f.k] = el.docState.meta || ''; continue; }
-        if (f.t === 'pedaggi') { const vv = el.pedVoci.filter((x) => x.t || +x.v); r[f.k + 'Voci'] = vv; r[f.k] = vv.length ? el.pedTot() : ''; continue; }
+        if (f.t === 'pedaggi') { const vv = el.pedVoci.filter((x) => +x.v); r[f.k + 'Voci'] = vv; r[f.k] = vv.length ? el.pedTot() : ''; continue; }
         let v = f.t === 'checkbox' ? el.checked : f.t === 'parts' ? el.partsData.map((p) => ({ id: p.id, name: String(p.name).trim() || 'Parte', max: Number(p.max) || 0 })) : el.value.trim();
         if (f.t === 'number') v = v === '' ? '' : Number(v);
         if (f.req && (v === '' || v == null)) { el.focus(); return toast('Compila: ' + f.l); }
@@ -1220,17 +1220,14 @@
   /* Menu a tendina «Pedaggi»: più voci autostradali (tratta + importo) con somma automatica */
   const pedaggiBox = (voci, onChange, titolo) => {
     const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
-    const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' });
-    const head = () => { sum.textContent = '🛣 ' + (titolo || 'Autostrada') + ': ' + L.eur(tot()) + (voci.length ? ' · ' + voci.length + (voci.length === 1 ? ' tratta' : ' tratte') : ' · tocca per inserire'); };
+    const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' }), tt = h('b', { class: 'ped-t' });
+    const head = () => { sum.textContent = '🛣 ' + (titolo || 'Autostrada') + ' ' + L.eur(tot()); tt.textContent = '= ' + L.eur(tot()); };
     const draw = () => {
-      body.replaceChildren(...voci.map((v, i) => h('div', { class: 'ped-r' },
-        h('input', { type: 'text', placeholder: 'Tratta (es. Casale–Alessandria)', value: v.t || '', 'aria-label': 'Tratta', oninput: (e) => { v.t = e.target.value; onChange(tot(), voci); } }),
-        h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '€', value: v.v === '' || v.v == null ? '' : v.v, 'aria-label': 'Importo pedaggio', oninput: (e) => { v.v = e.target.value === '' ? '' : Number(e.target.value.replace(',', '.')); tt.textContent = 'Totale ' + L.eur(tot()); head(); onChange(tot(), voci); } }),
-        btn('✕', () => { voci.splice(i, 1); draw(); head(); onChange(tot(), voci); }, ''))),
-        h('div', { class: 'ped-f' }, btn('+ Pedaggio', () => { voci.push({ t: '', v: '' }); draw(); head(); }, ''), tt));
-      tt.textContent = 'Totale ' + L.eur(tot());
+      body.replaceChildren(...voci.map((v, i) => h('span', { class: 'ped-r' },
+        h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '€', value: v.v === '' || v.v == null ? '' : v.v, 'aria-label': 'Importo pedaggio', oninput: (e) => { v.v = e.target.value === '' ? '' : Number(e.target.value.replace(',', '.')); head(); onChange(tot(), voci); } }),
+        h('button', { type: 'button', class: 'ped-x', 'aria-label': 'Togli', onclick: () => { voci.splice(i, 1); draw(); head(); onChange(tot(), voci); } }, '✕'))),
+        h('button', { type: 'button', class: 'ped-p', onclick: () => { voci.push({ v: '' }); draw(); head(); setTimeout(() => { const ii = body.querySelectorAll('input'); if (ii.length) ii[ii.length - 1].focus(); }, 0); } }, '＋'), tt);
     };
-    const tt = h('b', { class: 'ped-t' });
     det.append(sum, body); draw(); head();
     det.pedTot = tot; det.pedVoci = voci;
     return det;
@@ -3880,7 +3877,7 @@
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
-          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', db.settings.partenza || ''), txt('destinazione', 'Destinazione', a.comune || ''), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), h('div', { class: 'nf w2 pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
+          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', db.settings.partenza || ''), txt('destinazione', 'Destinazione', a.comune || ''), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), h('div', { class: 'nf pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
             h('label', { class: 'nf' }, h('small', {}, 'Complessità'), comp), h('label', { class: 'nf' }, h('small', {}, 'Importo ispezione €'), imp), h('label', { class: 'nf w2' }, h('small', {}, 'Periodo ispettivo (la nota spese confluisce qui)'), per)),
           h('div', { class: 'ns-t' }, h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
       });
@@ -4012,7 +4009,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v186';
+  const APP_VERSION = 'v187';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

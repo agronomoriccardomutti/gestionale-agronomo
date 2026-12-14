@@ -731,3 +731,5 @@ article.card.urg .badge.urg-b{background:#e0a100!important;color:#000!important}
 @media (max-width:600px){.cal-chip{font-size:.66rem}}
 .cal-grid>*,.cal-body>*{min-width:0}.cal-adc .cal-chip{white-space:normal;overflow-wrap:anywhere}
 .cal-ev b,.cal-ev small{display:inline}.cal-ev small{margin-left:6px}.cal-ev b{white-space:normal}
+article.card.sda{border-left:6px solid #2e7d32!important;background:#e3f1e4!important}article.card.sda .card-t{font-weight:800;color:#000}article.card.sda .card-m{color:#1b4d1f;font-weight:600}
+@media (prefers-color-scheme:dark){article.card.sda{background:#1f3a23!important;border-left-color:#66bb6a!important}article.card.sda .card-t{color:#fff}article.card.sda .card-m{color:#c8e6c9}}

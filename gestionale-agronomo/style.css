@@ -734,3 +734,4 @@ article.card.urg .badge.urg-b{background:#e0a100!important;color:#000!important}
 article.card.sda{border-left:6px solid #2e7d32!important;background:#e3f1e4!important}article.card.sda .card-t{font-weight:800;color:#000}article.card.sda .card-m{color:#1b4d1f;font-weight:600}
 @media (prefers-color-scheme:dark){article.card.sda{background:#1f3a23!important;border-left-color:#66bb6a!important}article.card.sda .card-t{color:#fff}article.card.sda .card-m{color:#c8e6c9}}
 .card-n{display:inline-block;min-width:1.8em;color:var(--mut);font-weight:800}
+.nf input[type=date],.nf input[type=time]{padding:8px 10px;border:2px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}

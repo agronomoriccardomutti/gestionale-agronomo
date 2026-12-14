@@ -2932,7 +2932,9 @@
     const asText = () => { const d = verbData(v); return [d.titolo, d.anno, d.dataRiga, '', d.intro, ...d.odg.map((o) => o.t), '', ...d.corpo.flatMap((s) => (s.h ? [s.t] : [s.t, s.testo, ''])), d.chiusura, d.luogoData].join('\n'); };
     const head = h('div', { class: 'vhead' }, h('h2', {}, '📝 ' + ENT.verbali.title(v)), h('div', { class: 'vtags' }, h('span', { class: 'pill' }, v.tipo), v.data && h('span', { class: 'pill' }, L.fmtDate(v.data)), v.ora && h('span', { class: 'pill' }, 'ore ' + L.oraIt(v.ora))));
     const meta = h('p', { class: 'note' }, 'Segretario: ' + (lab('docenti', v.segretario) || '—') + ' · Coordinatore: ' + (lab('docenti', v.coordinatore) || '—') + ' · Presidente: ' + (v.presidente || '—'));
-    const root = h('div', {}, h('p', {}, h('a', { href: '#/scuola/verbali' }, '← Verbali')), head, meta,
+    const campoV = (l, k, t) => h('label', { class: 'nf' }, h('small', {}, l), h('input', { type: t, value: v[k] || '', onchange: (e) => { v[k] = e.target.value; touch(); route(); } }));
+    const quando = h('div', { class: 'bar' }, campoV('📅 Data del verbale', 'data', 'date'), campoV('Ora di inizio', 'ora', 'time'), campoV('Ora di chiusura', 'oraFine', 'time'));
+    const root = h('div', {}, h('p', {}, h('a', { href: '#/scuola/verbali' }, '← Verbali')), head, quando, meta,
       h('div', { class: 'bar' }, btn('✏️ Dati del verbale', () => openForm('verbali', v), ''), btn('⬇️ Scarica Word (.docx)', doc, 'pri'), btn('📋 Copia testo', () => showText('Verbale – testo', asText(), 'Testo semplice del verbale.'), '')));
     if (flagBox) root.append(flagBox);
     if (!council.length) root.append(h('div', { class: 'empty' }, dip ? 'Nessun docente del Dipartimento: in “Docenti” spunta “Dipartimento Scienze Agrarie”.' : 'Nessun docente per questa classe: aggiungili in “Docenti” e poi in “Consigli di classe” (classe + materia + docente).'));
@@ -3974,7 +3976,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v182';
+  const APP_VERSION = 'v183';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

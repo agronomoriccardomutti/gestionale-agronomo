@@ -740,3 +740,16 @@ article.card.sda{border-left:6px solid #2e7d32!important;background:#e3f1e4!impo
 .pr-b{padding:7px 12px;border-radius:8px;border:2px solid var(--bd);background:var(--chip);color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem}
 .pr-b.on.pr-P{background:#2e7d32;border-color:#2e7d32;color:#fff}.pr-b.on.pr-G{background:#e0a100;border-color:#e0a100;color:#000}.pr-b.on.pr-A{background:#c62828;border-color:#c62828;color:#fff}
 textarea{overflow:hidden!important;resize:none}
+
+/* pedaggi */
+.ped{border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:0}
+.ped>summary{cursor:pointer;padding:8px 10px;font-weight:600;list-style:none;white-space:normal}
+.ped>summary::-webkit-details-marker{display:none}
+.ped>summary::after{content:" ▾";color:var(--mut)}
+.ped[open]>summary::after{content:" ▴"}
+.ped-b{padding:6px 10px 10px;display:grid;gap:6px;min-width:230px}
+.ped-r{display:grid;grid-template-columns:1fr 84px auto;gap:6px;align-items:center}
+.ped-r input{width:100%;min-width:0}
+.ped-f{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ped-t{font-size:1.05em}
+.ns-g .pedw{grid-column:1/-1}

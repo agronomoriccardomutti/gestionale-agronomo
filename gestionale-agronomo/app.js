@@ -419,7 +419,7 @@
         { k: 'numero', l: 'N. nota spese', t: 'text' },
         { k: 'dataNota', l: 'Data nota spese', t: 'date', def: 'today' },
         { k: 'rimborsoKm', l: 'Rimborso km (€)', t: 'number', step: '0.01', fmt: 'eur' },
-        { k: 'autostrada', l: 'Autostrada (€)', t: 'number', step: '0.01', fmt: 'eur' },
+        { k: 'autostrada', l: 'Autostrada (€)', t: 'pedaggi', fmt: 'eur' },
         { k: 'ispezioni', l: 'Ispezioni (€)', t: 'number', step: '0.01', fmt: 'eur' },
         { k: 'fatturaData', l: 'Fattura emessa il', t: 'date', hint: 'Lasciala vuota finché non emetti la fattura.' },
         { k: 'pagamentoData', l: 'Data pagamento', t: 'date', hint: 'Compila quando vieni pagato.' },
@@ -1126,6 +1126,9 @@
           btn('✕', () => { if (parts.length > 1) { parts.splice(i, 1); draw(); } }))),
         btn('+ Aggiungi parte', () => { parts.push({ id: uid(), name: 'Parte ' + (parts.length + 1), max: 5 }); draw(); }));
         draw();
+      } else if (f.t === 'pedaggi') {
+        const voci = Array.isArray(r[f.k + 'Voci']) && r[f.k + 'Voci'].length ? r[f.k + 'Voci'].map((x) => Object.assign({}, x)) : (+val > 0 ? [{ t: '', v: +val }] : []);
+        el = pedaggiBox(voci, () => {}, f.l.replace(/ \(€\)/, ''));
       } else if (f.t === 'doc') {
         el = h('div', { class: 'docf' }); const st = el.docState = { meta: val && val.name ? val : '', file: null };
         const inp = h('input', { type: 'file', accept: 'application/pdf,image/*', hidden: true, onchange: () => { const fl = inp.files[0]; if (!fl) return; if (fl.size > 15 * 1024 * 1024) { inp.value = ''; return toast('File troppo grande (max 15 MB)'); } st.file = fl; st.meta = { name: fl.name, size: fl.size, type: fl.type }; drawD(); } });
@@ -1172,6 +1175,7 @@
       for (const f of ent.fields) {
         const el = inputs[f.k];
         if (f.t === 'doc') { r[f.k] = el.docState.meta || ''; continue; }
+        if (f.t === 'pedaggi') { const vv = el.pedVoci.filter((x) => x.t || +x.v); r[f.k + 'Voci'] = vv; r[f.k] = vv.length ? el.pedTot() : ''; continue; }
         let v = f.t === 'checkbox' ? el.checked : f.t === 'parts' ? el.partsData.map((p) => ({ id: p.id, name: String(p.name).trim() || 'Parte', max: Number(p.max) || 0 })) : el.value.trim();
         if (f.t === 'number') v = v === '' ? '' : Number(v);
         if (f.req && (v === '' || v == null)) { el.focus(); return toast('Compila: ' + f.l); }
@@ -1213,6 +1217,24 @@
 
   /* ---------- Ispezioni: Modello 22, periodi e schede azienda ---------- */
   const r2 = (x) => Math.round(x * 100) / 100;
+  /* Menu a tendina «Pedaggi»: più voci autostradali (tratta + importo) con somma automatica */
+  const pedaggiBox = (voci, onChange, titolo) => {
+    const tot = () => r2(voci.reduce((s, v) => s + (+v.v || 0), 0));
+    const det = h('details', { class: 'ped' }), sum = h('summary', {}), body = h('div', { class: 'ped-b' });
+    const head = () => { sum.textContent = '🛣 ' + (titolo || 'Autostrada') + ': ' + L.eur(tot()) + (voci.length ? ' · ' + voci.length + (voci.length === 1 ? ' tratta' : ' tratte') : ' · tocca per inserire'); };
+    const draw = () => {
+      body.replaceChildren(...voci.map((v, i) => h('div', { class: 'ped-r' },
+        h('input', { type: 'text', placeholder: 'Tratta (es. Casale–Alessandria)', value: v.t || '', 'aria-label': 'Tratta', oninput: (e) => { v.t = e.target.value; onChange(tot(), voci); } }),
+        h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '€', value: v.v === '' || v.v == null ? '' : v.v, 'aria-label': 'Importo pedaggio', oninput: (e) => { v.v = e.target.value === '' ? '' : Number(e.target.value.replace(',', '.')); tt.textContent = 'Totale ' + L.eur(tot()); head(); onChange(tot(), voci); } }),
+        btn('✕', () => { voci.splice(i, 1); draw(); head(); onChange(tot(), voci); }, ''))),
+        h('div', { class: 'ped-f' }, btn('+ Pedaggio', () => { voci.push({ t: '', v: '' }); draw(); head(); }, ''), tt));
+      tt.textContent = 'Totale ' + L.eur(tot());
+    };
+    const tt = h('b', { class: 'ped-t' });
+    det.append(sum, body); draw(); head();
+    det.pedTot = tot; det.pedVoci = voci;
+    return det;
+  };
   const azOf = (id) => byId('aziende', id) || {};
   const curQuarter = () => { const d = new Date(); return { n: Math.floor(d.getMonth() / 3) + 1, y: d.getFullYear() }; };
   function importoOf(i) {
@@ -3622,7 +3644,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', {}, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione')), h('td', {}, dt),
           h('td', {}, pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')),
-          h('td', {}, numIn(x, 'km', '1')), h('td', {}, numIn(x, 'altreSpese', '0.01')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', {}, numIn(x, 'km', '1')), h('td', {}, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), cs.rimb, cs.somma, h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -3858,7 +3880,7 @@
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
-          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', db.settings.partenza || ''), txt('destinazione', 'Destinazione', a.comune || ''), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), num('altreSpese', 'Autostrada / altre spese €', '0.01'),
+          h('div', { class: 'ns-g' }, txt('partenza', 'Partenza', db.settings.partenza || ''), txt('destinazione', 'Destinazione', a.comune || ''), num('km', 'Km percorsi', '1'), num('kmExtra', 'Km extra', '1'), h('div', { class: 'nf w2 pedw' }, pedaggiBox((x.altreSpeseVoci = Array.isArray(x.altreSpeseVoci) && x.altreSpeseVoci.length ? x.altreSpeseVoci : (+x.altreSpese > 0 ? [{ t: '', v: +x.altreSpese }] : [])), (t) => { x.altreSpese = t || ''; touch(); }, 'Autostrada / altre spese')),
             h('label', { class: 'nf' }, h('small', {}, 'Complessità'), comp), h('label', { class: 'nf' }, h('small', {}, 'Importo ispezione €'), imp), h('label', { class: 'nf w2' }, h('small', {}, 'Periodo ispettivo (la nota spese confluisce qui)'), per)),
           h('div', { class: 'ns-t' }, h('span', {}, 'Rimborso km ', out.rimb), h('span', {}, 'Somma rimborso ', out.somma), h('span', {}, 'Totale ', out.tot)));
       });
@@ -3990,7 +4012,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v185';
+  const APP_VERSION = 'v186';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

@@ -664,12 +664,11 @@
         { k: 'nome', l: 'Cognome e nome (es. Mutti Riccardo)', t: 'text', req: 1 },
         { k: 'titolo', l: 'Titolo', t: 'select', opts: ['Prof.', 'Prof.ssa'], req: 1 },
         { k: 'materia', l: 'Materia (anche più di una, separate da virgola)', t: 'text', listFn: () => [...rows('docenti').flatMap((x) => String(x.materia || '').split(',').map((m) => m.trim())), ...rows('cattedre').map((x) => x.materia)].filter(Boolean) },
-        { k: 'telefono', l: 'Numero di telefono (cellulare)', t: 'tel' },
         { k: 'sdA', l: 'Dipartimento Scienze Agrarie', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' }],
-      title: (r) => r.nome, cols: ['titolo', 'materia', 'telefono', 'sdA'],
+      title: (r) => r.nome, cols: ['titolo', 'materia', 'sdA'],
       extra: (r) => { const n = rows('cattedre').filter((x) => x.docente === r.id).length; return n ? [n + (n === 1 ? ' cattedra' : ' cattedre')] : []; },
-      actions: [{ label: '📞 Chiama', show: (r) => !!r.telefono, href: (r) => 'tel:' + String(r.telefono).replace(/[^\d+]/g, '') }],
+      numera: true,
       cardCls: (r) => (r.sdA ? 'sda' : ''), sortKey: (r) => (r.sdA ? '0' : '1') + String(r.nome || '').toLowerCase(),
       deleteWarn: 'Eliminare il docente e le sue cattedre?',
       onDelete: (r) => dropWhere('cattedre', (x) => x.docente === r.id),
@@ -1328,14 +1327,14 @@
   const open1 = (ek, r) => { if (ENT[ek].detail) location.hash = ENT[ek].detail(r); else openForm(ek, r); };
   /* scadenza oggi o entro N giorni (solo per le entità con evidenzia) → -1 se non urgente, altrimenti i giorni mancanti */
   const urgGg = (ek, r) => { const ent = ENT[ek]; if (!ent.evidenzia || (ent.isDone && ent.isDone(r))) return -1; const ev = eventsOf(ek, r).filter((e) => !e.info)[0]; if (!ev) return -1; const d = L.diffDays(L.today(), ev.date); return d >= 0 && d <= ent.evidenzia ? d : -1; };
-  function card(ek, r) {
+  function card(ek, r, num) {
     const ent = ENT[ek]; const done = ent.isDone && ent.isDone(r); const ug = urgGg(ek, r);
     const meta = [...ent.cols.map((k) => { const f = fieldOf(ent, k); const v = disp(f, r[k]); return v ? (f.t === 'checkbox' ? f.l : v) : null; }).filter(Boolean), ...(ent.extra ? ent.extra(r) : [])];
     const evs = eventsOf(ek, r);
     const next = !done && evs.filter((e) => !e.info || e.date >= L.today()).sort(cmpEv)[0];
     return h('article', { class: 'card' + (done ? ' done' : '') + (ent.cardCls && ent.cardCls(r) ? ' ' + ent.cardCls(r) : '') + (ug >= 0 ? ' urg' + (ug === 0 ? ' urg0' : '') : ''), tabindex: '0', onclick: () => open1(ek, r),
       onkeydown: (e) => { if (e.key === 'Enter') open1(ek, r); } },
-    h('div', { class: 'card-t' + (ent.statoPill ? ' card-tp' : '') }, h('span', {}, ent.title(r) || '(senza titolo)'), ent.statoPill && (() => { const sp = ent.statoPill, el = pillSel(sp.opts, r[sp.k] || sp.opts[0], (v) => { r[sp.k] = v; r.updated = NOW(); save(); route(); }, 'Stato'); el.addEventListener('click', (ev) => ev.stopPropagation()); el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; })()),
+    h('div', { class: 'card-t' + (ent.statoPill ? ' card-tp' : '') }, h('span', {}, num ? h('b', { class: 'card-n' }, num + '. ') : null, ent.title(r) || '(senza titolo)'), ent.statoPill && (() => { const sp = ent.statoPill, el = pillSel(sp.opts, r[sp.k] || sp.opts[0], (v) => { r[sp.k] = v; r.updated = NOW(); save(); route(); }, 'Stato'); el.addEventListener('click', (ev) => ev.stopPropagation()); el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; })()),
     h('div', { class: 'card-m' }, meta.join(' · ')),
     h('div', { class: 'card-a' },
       next && (ug >= 0 ? h('span', { class: 'badge urg-b' }, ug === 0 ? '⏰ OGGI' : ug === 1 ? '⏰ DOMANI' : '⏰ Tra ' + ug + ' giorni') : relBadge(next.date)),
@@ -1365,7 +1364,7 @@
         if (!av && bv) return 1; if (av && !bv) return -1;
         return String(av).localeCompare(String(bv), 'it') * dir;
       });
-      listEl.replaceChildren(...(list.length ? list.map((r) => card(ek, r)) : [h('div', { class: 'empty' }, rows(ek).length ? 'Nessun risultato.' : 'Ancora nessun dato. Premi “+ Nuovo”.')]));
+      listEl.replaceChildren(...(list.length ? list.map((r, i) => card(ek, r, ent.numera ? i + 1 : 0)) : [h('div', { class: 'empty' }, rows(ek).length ? 'Nessun risultato.' : 'Ancora nessun dato. Premi “+ Nuovo”.')]));
     };
     const bar = h('div', { class: 'bar' },
       h('input', { type: 'search', placeholder: ek === 'aziende' ? 'Cerca per nome o comune…' : 'Cerca in ' + ent.label.toLowerCase() + '…', 'aria-label': 'Cerca', value: ui.q, oninput: (e) => { ui.q = e.target.value; fill(); } }),
@@ -3964,7 +3963,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v179';
+  const APP_VERSION = 'v180';
   function showVer() {
     const el = document.getElementById('ver'); if (!el) return;
     const t = db.meta.lastSync ? new Date(db.meta.lastSync) : null, f = (n) => String(n).padStart(2, '0');

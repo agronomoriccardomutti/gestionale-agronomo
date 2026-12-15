@@ -773,6 +773,26 @@
         { k: 'tag', l: 'H / DSA', t: 'select', opts: ['H', 'DSA'] }],
       title: (r) => r.nome, cols: ['classe', 'tag'],
     },
+    docAnnuali: {
+      label: 'Documenti annuali', one: 'documento', order: { k: 'scadenza', dir: 1 },
+      fields: [
+        { k: 'tipo', l: 'Documento', t: 'select', opts: ['PDP', 'Piano di lavoro', 'Relazione finale', 'Documento 15 maggio', 'Altro'], req: 1 },
+        { k: 'classe', l: 'Classe', t: 'ref', to: 'classi' },
+        { k: 'materia', l: 'Materia', t: 'text', list: ['Genio Rurale', 'Industrie agrarie', 'Educazione Civica', 'Frutticoltura'], learn: 1 },
+        { k: 'anno', l: 'Anno scolastico', t: 'text', def: 'annoScol' },
+        { k: 'scadenza', l: 'Scadenza', t: 'date' },
+        { k: 'stato', l: 'Stato', t: 'select', opts: ['Da fare', 'In corso', 'Consegnato'], def: 'Da fare', req: 1 },
+        { k: 'consegnato', l: 'Data consegna', t: 'date' },
+        { k: 'link', l: 'Link al file (Drive…)', t: 'text' },
+        { k: 'note', l: 'Note', t: 'textarea' }],
+      title: (r) => (r.tipo || 'Documento') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + (r.materia ? ' · ' + r.materia : ''),
+      cols: ['anno', 'scadenza', 'stato'],
+      statoPill: { k: 'stato', opts: ['Da fare', 'In corso', 'Consegnato'] },
+      isDone: (r) => r.stato === 'Consegnato', doneLabel: 'Consegnati', openLabel: 'Da completare', evidenzia: 3,
+      filtri: [['', 'Tutti'], ['PDP', 'PDP', (r) => r.tipo === 'PDP'], ['Piano di lavoro', 'Piani di lavoro', (r) => r.tipo === 'Piano di lavoro'], ['Relazione finale', 'Relazioni finali', (r) => r.tipo === 'Relazione finale'], ['Documento 15 maggio', 'Doc. 15 maggio', (r) => r.tipo === 'Documento 15 maggio']],
+      events: (r) => (r.scadenza && r.stato !== 'Consegnato' ? [{ date: r.scadenza, title: '📄 ' + (r.tipo || 'Documento') + (r.classe ? ' – ' + lab('classi', r.classe) : '') + (r.materia ? ' · ' + r.materia : '') }] : []),
+      actions: [{ label: '✓ Consegnato', show: (r) => r.stato !== 'Consegnato', run: (r) => { r.stato = 'Consegnato'; r.consegnato = L.today(); } }, { label: '🔗 Apri file', show: (r) => /^https?:\/\//.test(r.link || ''), href: (r) => r.link }],
+    },
     oreExtra: {
       label: '⏱️ Ore extra', one: 'attività oltre orario', order: { k: 'data', dir: -1 },
       fields: [
@@ -936,7 +956,7 @@
     { id: 'cascina', label: 'Cascina', icon: '🍑', ents: ['vasi', 'mezzi', 'interventi'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
     { id: 'professione', label: 'Professione', icon: '💼', ents: ['pratiche', 'clienti', 'fatture', 'versamenti'] },
-    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docenti', 'cattedre', 'oreExtra'] },
+    { id: 'scuola', label: 'Scuola', icon: '🎓', ents: ['calendario', 'impegni', 'classi', 'appunti', 'riunioni', 'verifiche', 'verbali', 'docAnnuali', 'docenti', 'cattedre', 'oreExtra'] },
     { id: 'figlie', label: 'Figlie', icon: '👧', ents: ['diario', 'figlie'] },
     { id: 'spese', label: 'Spese', icon: '💶', ents: ['movimenti', 'ricorrenti'] },
     { id: 'promemoria', label: 'Promemoria', icon: '🔔', ents: ['promemoria'] },
@@ -1105,7 +1125,7 @@
     const ent = ENT[ek]; const isNew = !rec;
     const r = rec ? Object.assign({}, rec) : Object.assign({ id: uid() }, preset);
     if (ek === 'ispezioni' && rec && daFissare(rec)) r.data = ''; // 31/12 = solo termine del periodo, non una data fissata
-    if (isNew) for (const f of ent.fields) if (r[f.k] == null && f.def != null) r[f.k] = f.def === 'today' ? L.today() : f.def;
+    if (isNew) for (const f of ent.fields) if (r[f.k] == null && f.def != null) r[f.k] = f.def === 'today' ? L.today() : f.def === 'annoScol' ? annoScol() : f.def;
     const dlg = document.getElementById('dlg'); dlg.replaceChildren();
     const inputs = {};
     const D = ent.dlg || null, wrap = {};
@@ -2411,7 +2431,7 @@
     const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcControlli' ? viewQuaderno() : mod.id === 'campagna' && GRID[ek] ? viewGrid(ek) : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
-        : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
+        : mod.id === 'scuola' && ek === 'docAnnuali' ? h('div', { class: 'bar' }, btn('➕ Crea elenco ' + annoScol(), creaDocAnnuali, 'pri'), h('span', { class: 'note' }, 'PDP, Piani di lavoro, Relazioni finali e Documento 15 maggio (solo 5°) per ogni classe e materia. Le scadenze sono indicative: modificale con quelle della tua scuola.')) : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
     const pagina = h('div', {}, mod.id === 'campagna' ? null : h('h2', {}, mod.icon + ' ' + mod.label),
       mod.id === 'scuola' ? h('p', { class: 'note sc-n' }, rows('classi').length + ' classi · ' + rows('studenti').length + ' studenti') : SUMMARY[mod.id] && mod.id !== 'campagna' && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
@@ -2821,6 +2841,20 @@
     const fin = val && typeof val.final === 'number' ? val.final : null;
     return { any, tot, hyp, fin, eff: fin !== null ? fin : hyp };
   }
+  /* Documenti annuali: crea l'elenco standard dell'anno scolastico (PDP e Documento 15 maggio per classe; Piano di lavoro e Relazione finale per classe e materia). Scadenze tipiche, da correggere. */
+  const annoScolStart = () => { const t = L.today(); return +t.slice(0, 4) - (+t.slice(5, 7) >= 9 ? 0 : 1); };
+  const annoScol = () => annoScolStart() + '/' + String(annoScolStart() + 1).slice(2);
+  const creaDocAnnuali = () => {
+    const y = annoScolStart(), an = annoScol(); let n = 0;
+    const add = (tipo, classe, materia, scad) => { if (rows('docAnnuali').some((d) => d.anno === an && d.tipo === tipo && d.classe === classe && (d.materia || '') === (materia || ''))) return; rows('docAnnuali').push({ id: uid(), tipo, classe, materia: materia || '', anno: an, scadenza: scad, stato: 'Da fare', updated: NOW() }); n++; };
+    for (const c of rows('classi')) {
+      add('PDP', c.id, '', y + '-11-30');
+      if (/^5/.test(normCl(c.nome))) add('Documento 15 maggio', c.id, '', (y + 1) + '-05-15');
+      for (const m of matsOfClass(c)) { add('Piano di lavoro', c.id, m, y + '-11-30'); add('Relazione finale', c.id, m, (y + 1) + '-06-10'); }
+    }
+    if (!n) return toast('Elenco già completo (o nessuna classe: creale prima)');
+    save(); route(); toast(n + ' documenti aggiunti: controlla le scadenze');
+  };
   const MATERIE = ['Genio Rurale', 'Industrie agrarie', 'Educazione Civica', 'Frutticoltura'];
   const matShort = (m) => (m === 'Industrie agrarie' ? 'Industrie' : m === 'Educazione Civica' ? 'Ed. Civica' : m || 'Genio Rurale');
   const matOf = (v) => {
@@ -4117,7 +4151,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v201';
+  const APP_VERSION = 'v202';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

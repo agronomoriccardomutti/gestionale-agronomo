@@ -833,3 +833,8 @@ article.card.ug-v .badge.ug-b{background:#2e7d32;color:#fff}
 .qp h3{font-size:22px!important;color:#2e4a3b!important;margin:16px 16px 6px!important;font-weight:800!important;text-transform:none!important;letter-spacing:0!important;border:0!important}
 .qp h3.qp-big{font-size:30px!important}
 @media (prefers-color-scheme:dark){.qp h3{color:#9fd0ab!important}.qp-h{background:#1f3a2c}}
+
+.assb{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:6px;background:#c0392b;color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;vertical-align:middle}
+.corp table.cor tr.abs{background:#fdeceb;box-shadow:inset 5px 0 0 #c0392b}
+.corp table.cor tr.abs td.nm .nmn{color:#a3322a}
+@media (prefers-color-scheme:dark){.corp table.cor tr.abs{background:#3a1f1d}.corp table.cor tr.abs td.nm .nmn{color:#f08a80}}

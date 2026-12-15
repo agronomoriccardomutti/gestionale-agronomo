@@ -3592,7 +3592,7 @@
       const tagBtn = h('button', { type: 'button', class: 'tagc' + (st.tag ? ' on' : ''), title: 'Tocca per cambiare: H → DSA → nessuno (si imposta anche in Classi → Studenti)', onclick: () => { st.tag = st.tag === 'H' ? 'DSA' : st.tag === 'DSA' ? '' : 'H'; st.updated = NOW(); save(); route(); } }, st.tag || '+ H/DSA');
       const presBtn = h('button', { type: 'button', class: 'pres' + (ass ? ' abs' : ''), onclick: () => { const x = ensure(st.id); x.assente = !x.assente; x.updated = NOW(); save(); route(); } }, ass ? 'Assente' : 'Presente');
       const ini = String(st.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-      const nm = h('td', { class: 'nm' }, h('span', { class: 'av' + (ass ? ' abs' : '') }, ini), h('div', { class: 'nmw' }, h('div', { class: 'nmn' }, st.nome), h('div', { class: 'nmc' }, presBtn, st.tag && tagBtn, ass && rec)));
+      const nm = h('td', { class: 'nm' }, h('span', { class: 'av' + (ass ? ' abs' : '') }, ini), h('div', { class: 'nmw' }, h('div', { class: 'nmn' }, st.nome, ass && h('span', { class: 'assb' }, '🚫 ASSENTE')), h('div', { class: 'nmc' }, presBtn, st.tag && tagBtn, ass && rec)));
       const pc = parts.map((p) => {
         const inp = h('input', { class: 'score', type: 'number', inputmode: 'decimal', step: '0.25', min: '0', max: String(p.max), 'aria-label': p.name + ' di ' + st.nome });
         if (val.scores && typeof val.scores[p.id] === 'number') inp.value = val.scores[p.id];
@@ -4257,7 +4257,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v203';
+  const APP_VERSION = 'v204';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

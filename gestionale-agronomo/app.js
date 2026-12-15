@@ -2977,7 +2977,8 @@
     for (const nome of CLASSI_STD) if (!have.has(normCl(nome))) { rows('classi').push({ id: uid(), nome, scuola: 'ITAS Leardi', materia: nome[0] === '3' ? 'Genio Rurale, Industrie agrarie' : 'Genio Rurale', updated: NOW() }); n++; }
     save(); route(); toast(n ? n + ' classi create' : 'Le classi ci sono già tutte');
   }
-  const classChips = (cur, hrefOf) => h('div', { class: 'chips' }, rows('classi').slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((c) => h('a', { class: 'chip' + (c.id === cur ? ' on' : ''), href: hrefOf(c) }, c.nome)));
+  const classChips = (cur, hrefOf) => h('div', { class: 'chips fill' }, rows('classi').slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((c) => { const mm = matsOfClass(c).map(matShort).join(' · ');
+    return h('a', { class: 'chip' + (c.id === cur ? ' on' : ''), href: hrefOf(c) }, h('b', {}, c.nome), mm && h('span', { class: 'cm' }, mm)); }));
   const corChips = (v) => {
     const cur = matOf(v), tutte = rows('verifiche'), out = [];
     rows('classi').slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it')).forEach((c) => {
@@ -4267,7 +4268,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v205';
+  const APP_VERSION = 'v206';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

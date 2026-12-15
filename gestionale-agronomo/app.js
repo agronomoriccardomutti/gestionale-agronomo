@@ -2978,6 +2978,16 @@
     save(); route(); toast(n ? n + ' classi create' : 'Le classi ci sono già tutte');
   }
   const classChips = (cur, hrefOf) => h('div', { class: 'chips' }, rows('classi').slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it')).map((c) => h('a', { class: 'chip' + (c.id === cur ? ' on' : ''), href: hrefOf(c) }, c.nome)));
+  const corChips = (v) => {
+    const cur = matOf(v), tutte = rows('verifiche'), out = [];
+    rows('classi').slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it')).forEach((c) => {
+      const mm = [...new Set(tutte.filter((x) => x.classe === c.id).map(matOf))].sort((a, b) => a.localeCompare(b, 'it'));
+      if (!mm.length) { out.push(h('a', { class: 'chip', href: '#/scuola/classe/' + c.id }, c.nome)); return; }
+      mm.forEach((m) => { const f = tutte.filter((x) => x.classe === c.id && matOf(x) === m).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0];
+        out.push(h('a', { class: 'chip' + (c.id === v.classe && m === cur ? ' on' : ''), href: '#/scuola/correggi/' + f.id }, h('b', {}, c.nome), h('span', { class: 'cm' }, matShort(m)))); });
+    });
+    return h('div', { class: 'chips fill' }, out);
+  };
   const firstVer = (cid) => rows('verifiche').filter((v) => v.classe === cid).sort((a, b) => (b.data || '').localeCompare(a.data || ''))[0];
   function gradeLabel(x) {
     let w = Math.floor(x + 1e-9), fr = Math.round((x - w) * 4);
@@ -3624,7 +3634,7 @@
     };
     const obsUri = () => 'obsidian://new?vault=' + encodeURIComponent('VaultdiRic') + '&file=' + encodeURIComponent('wiki/scuola/' + obsName(v).replace(/\.md$/, '')) + '&overwrite=true&content=' + encodeURIComponent(buildMd(v));
     const filtro = h('div', { class: 'chips cor-f' });
-    const root = h('div', { class: 'corp' }, h('p', {}, h('a', { href: '#/scuola/verifiche' }, '← Verifiche')), classChips(v.classe, (c) => { const f = firstVer(c.id); return f ? '#/scuola/correggi/' + f.id : '#/scuola/classe/' + c.id; }), h('div', { class: 'vhead' }, h('h2', {}, v.titolo || 'Verifica'), h('div', { class: 'vtags' },
+    const root = h('div', { class: 'corp' }, h('p', {}, h('a', { href: '#/scuola/verifiche' }, '← Verifiche')), corChips(v), h('div', { class: 'vhead' }, h('h2', {}, v.titolo || 'Verifica'), h('div', { class: 'vtags' },
         h('span', { class: 'vt' }, matOf(v)), h('span', { class: 'vt' }, perOf(v)), h('span', { class: 'vt' }, '📅 ' + L.fmtDate(v.data)), h('span', { class: 'vt' }, L.num(m) + ' punti')),
         h('p', { class: 'note' }, 'Voto = ' + fmt1(r.min) + ' + punti ÷ ' + L.num(m) + ' × ' + fmt1(r.max - r.min) + ' (da ' + fmt1(r.min) + ' a ' + fmt1(r.max) + '). Si salva da solo.')),
       h('div', { class: 'bar' }, btn('Copia risultati', copy, 'pri'), h('a', { class: 'btn', href: '#/scuola/classe/' + v.classe }, 'Studenti della classe'),
@@ -4257,7 +4267,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v204';
+  const APP_VERSION = 'v205';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -838,3 +838,8 @@ article.card.ug-v .badge.ug-b{background:#2e7d32;color:#fff}
 .corp table.cor tr.abs{background:#fdeceb;box-shadow:inset 5px 0 0 #c0392b}
 .corp table.cor tr.abs td.nm .nmn{color:#a3322a}
 @media (prefers-color-scheme:dark){.corp table.cor tr.abs{background:#3a1f1d}.corp table.cor tr.abs td.nm .nmn{color:#f08a80}}
+
+.chips.fill{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.chips.fill .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 6px;line-height:1.25}
+.chips.fill .chip b{font-size:16px}.chips.fill .chip .cm{font-size:11px;opacity:.8}
+.chips.fill{display:flex;flex-wrap:wrap;gap:8px}.chips.fill .chip{flex:1 1 105px}

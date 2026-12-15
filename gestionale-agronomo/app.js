@@ -1430,18 +1430,18 @@
 
   const open1 = (ek, r) => { if (ENT[ek].detail) location.hash = ENT[ek].detail(r); else openForm(ek, r); };
   /* scadenza oggi o entro N giorni (solo per le entità con evidenzia) → -1 se non urgente, altrimenti i giorni mancanti */
-  const urgGg = (ek, r) => { const ent = ENT[ek]; if (!ent.evidenzia || (ent.isDone && ent.isDone(r))) return -1; const ev = eventsOf(ek, r).filter((e) => !e.info)[0]; if (!ev) return -1; const d = L.diffDays(L.today(), ev.date); return d >= 0 && d <= ent.evidenzia ? d : -1; };
+  const urgGg = (ek, r) => { const ent = ENT[ek]; if (!ent.evidenzia || (ent.isDone && ent.isDone(r))) return null; const ev = eventsOf(ek, r).filter((e) => !e.info)[0]; if (!ev) return null; const d = L.diffDays(L.today(), ev.date); return d; };
   function card(ek, r, num) {
     const ent = ENT[ek]; const done = ent.isDone && ent.isDone(r); const ug = urgGg(ek, r);
     const meta = [...ent.cols.map((k) => { const f = fieldOf(ent, k); const v = disp(f, r[k]); return v ? (f.t === 'checkbox' ? f.l : v) : null; }).filter(Boolean), ...(ent.extra ? ent.extra(r) : [])];
     const evs = eventsOf(ek, r);
     const next = !done && evs.filter((e) => !e.info || e.date >= L.today()).sort(cmpEv)[0];
-    return h('article', { class: 'card' + (done ? ' done' : '') + (ent.cardCls && ent.cardCls(r) ? ' ' + ent.cardCls(r) : '') + (ug >= 0 ? ' urg' + (ug === 0 ? ' urg0' : '') : ''), tabindex: '0', onclick: () => open1(ek, r),
+    return h('article', { class: 'card' + (done ? ' done' : '') + (ent.cardCls && ent.cardCls(r) ? ' ' + ent.cardCls(r) : '') + (ug != null ? ' ug ' + (ug < 0 ? 'ug-r' : ug === 0 ? 'ug-g' : 'ug-v') : ''), tabindex: '0', onclick: () => open1(ek, r),
       onkeydown: (e) => { if (e.key === 'Enter') open1(ek, r); } },
     h('div', { class: 'card-t' + (ent.statoPill ? ' card-tp' : '') }, h('span', {}, num ? h('b', { class: 'card-n' }, num + '. ') : null, ent.title(r) || '(senza titolo)'), ent.statoPill && (() => { const sp = ent.statoPill, el = pillSel(sp.opts, r[sp.k] || sp.opts[0], (v) => { r[sp.k] = v; r.updated = NOW(); save(); route(); }, 'Stato'); el.addEventListener('click', (ev) => ev.stopPropagation()); el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; })()),
     h('div', { class: 'card-m' }, meta.join(' · ')),
     h('div', { class: 'card-a' },
-      next && (ug >= 0 ? h('span', { class: 'badge urg-b' }, ug === 0 ? '⏰ OGGI' : ug === 1 ? '⏰ DOMANI' : '⏰ Tra ' + ug + ' giorni') : relBadge(next.date)),
+      next && (ug != null ? h('span', { class: 'badge ug-b' }, ug < 0 ? '⚠️ Scaduta da ' + (-ug) + (ug === -1 ? ' giorno' : ' giorni') : ug === 0 ? '⏰ OGGI' : ug === 1 ? '⏰ DOMANI' : 'Tra ' + ug + ' giorni') : relBadge(next.date)),
       ek === 'clienti' && r.email && GM.ok() && (() => { const b = h('span', { class: 'badge mailb', hidden: true }); GM.chain = GM.chain.then(() => GM.unread(r.email)).then((n) => { if (n > 0) { b.textContent = '✉️ ' + (n >= 20 ? '20+' : n) + (n === 1 ? ' nuova' : ' nuove'); b.hidden = false; } }).catch(() => {}); return b; })(),
       (ent.actions || []).filter((a) => a.show(r)).map((a) => btn(a.label, () => {
         if (a.href) { window.open(a.href(r), '_blank', 'noopener'); return; }
@@ -1464,7 +1464,7 @@
       if (toks.length) list = list.filter((r) => { const hay = nz(ent.title(r) + ' ' + ent.fields.map((f) => disp(f, r[f.k])).join(' ')); return toks.every((t) => hay.includes(t)); });
       const { k, dir } = ent.order;
       list.sort((a, b) => {
-        if (ent.evidenzia) { const ua = urgGg(ek, a), ub = urgGg(ek, b); if ((ua >= 0) !== (ub >= 0)) return ua >= 0 ? -1 : 1; if (ua >= 0 && ub >= 0 && ua !== ub) return ua - ub; }
+        if (ent.evidenzia) { const ua = urgGg(ek, a), ub = urgGg(ek, b); if ((ua != null) !== (ub != null)) return ua != null ? -1 : 1; if (ua != null && ub != null && ua !== ub) return ua - ub; }
         const av = ent.sortKey ? ent.sortKey(a) : a[k] || '', bv = ent.sortKey ? ent.sortKey(b) : b[k] || '';
         if (!av && bv) return 1; if (av && !bv) return -1;
         return String(av).localeCompare(String(bv), 'it') * dir;
@@ -4117,7 +4117,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v200';
+  const APP_VERSION = 'v201';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

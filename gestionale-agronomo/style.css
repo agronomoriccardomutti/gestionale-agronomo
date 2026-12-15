@@ -778,3 +778,20 @@ table.tp input.score{font-variant-numeric:tabular-nums}
 .mz-b label{display:grid;gap:2px}
 .mz-b input,.mz-b select{width:100%}
 .sc-n{margin:2px 0 6px}
+
+/* verifiche: scadute rosso, oggi giallo, da fare verde */
+article.card.ug{border-left:6px solid;padding-left:12px}
+article.card.ug .card-t,article.card.ug .card-m{color:#111!important}
+article.card.ug .card-t{font-weight:800}
+article.card.ug-r{border-left-color:#c62828!important;background:#fde4e1!important}
+article.card.ug-g{border-left-color:#e0a100!important;background:#fff2b8!important}
+article.card.ug-v{border-left-color:#2e7d32!important;background:#e3f4e1!important}
+.badge.ug-b{font-size:13px;font-weight:800;padding:4px 10px;color:#fff}
+article.card.ug-r .badge.ug-b{background:#c62828;color:#fff}
+article.card.ug-g .badge.ug-b{background:#f9c200;color:#000}
+article.card.ug-v .badge.ug-b{background:#2e7d32;color:#fff}
+.badge.late{background:#c62828!important;color:#fff!important;font-weight:700}
+@media (prefers-color-scheme:dark){
+ article.card.ug-r{background:#4a1f1b!important}article.card.ug-g{background:#4a3f10!important}article.card.ug-v{background:#1d3a20!important}
+ article.card.ug .card-t,article.card.ug .card-m{color:#fff!important}
+}

@@ -777,3 +777,4 @@ table.tp input.score{font-variant-numeric:tabular-nums}
 .mz-b{flex-direction:column;align-items:stretch;gap:6px;min-width:190px}
 .mz-b label{display:grid;gap:2px}
 .mz-b input,.mz-b select{width:100%}
+.sc-n{margin:2px 0 6px}

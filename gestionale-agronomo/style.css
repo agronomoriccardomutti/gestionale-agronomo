@@ -795,3 +795,41 @@ article.card.ug-v .badge.ug-b{background:#2e7d32;color:#fff}
  article.card.ug-r{background:#4a1f1b!important}article.card.ug-g{background:#4a3f10!important}article.card.ug-v{background:#1d3a20!important}
  article.card.ug .card-t,article.card.ug .card-m{color:#fff!important}
 }
+
+/* quaderno a video, come la stampa */
+.qv-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.qv-bar b{flex:1 1 auto;font-size:18px}
+.qv-ix{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.qv-pages{display:grid;gap:18px;margin-top:8px}
+.qp{background:var(--card);color:var(--ink);border:1px solid var(--bd);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:0 0 18px;max-width:1000px;width:100%;margin:0 auto;overflow:hidden}
+.qp-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#2e4a3b;color:#fff;padding:8px 16px;font-size:13px}.qp-h span{opacity:.8;font-size:12px}
+.qp>*:not(.qp-h){margin-left:16px;margin-right:16px}
+.qp h3{margin:14px 16px 4px;font-size:20px;color:#2e4a3b}[data-theme=dark] .qp h3{color:#9fd0ab}
+.qp-big{font-size:26px!important}.qp-lbl{display:block;margin-top:14px;color:var(--mut);font-weight:700;letter-spacing:.06em}
+.qp-hd{margin:16px 16px 6px;padding-left:8px;border-left:3px solid #2e4a3b;font-size:14px}
+.qp-pills{display:flex;gap:6px;flex-wrap:wrap}.qp-pills span{background:var(--chip);border-radius:3px;padding:3px 10px;font-weight:700;font-size:12px}
+.qp-kv{display:grid;grid-template-columns:1fr;border:1px solid var(--bd);border-radius:3px;overflow:hidden}
+.qp-kv.c2{grid-template-columns:1fr 1fr}
+.qp-k{display:grid;grid-template-columns:minmax(110px,38%) 1fr;border-bottom:1px solid var(--bd)}
+.qp-k small{background:var(--chip);padding:7px 10px;font-weight:700;color:var(--mut);text-transform:uppercase;font-size:10.5px;display:flex;align-items:center}
+.qp-k span{padding:7px 10px;font-size:14px;overflow-wrap:anywhere}.qp-k.b span{font-weight:700}
+.qp-k.miss span,.qp-t td.miss,.qp-mac.miss,.qp-note.miss{background:#fff0a0;color:#111}
+.qp-tw{overflow-x:auto;border:1px solid var(--bd);border-radius:3px}
+.qp-t{width:100%;border-collapse:collapse;font-size:clamp(10.5px,1.5vw,13px)}
+.qp-t th{background:var(--chip);text-align:left;padding:6px 7px;font-size:clamp(9.5px,1.3vw,11.5px);color:var(--mut);vertical-align:bottom}
+.qp-t td{padding:5px 7px;border-top:1px solid var(--bd);vertical-align:top}
+.qp-t tbody tr:nth-child(even){background:rgba(127,160,135,.08)}
+.qp-t .al-r{text-align:right;font-variant-numeric:tabular-nums}.qp-t .al-c{text-align:center}
+.qp-t tr.tot td{border-top:2px solid #2e4a3b;font-weight:700}.qp-t tr.go{cursor:pointer}
+.qp-nil{text-align:center;font-style:italic;color:var(--mut);border-top:1px solid var(--bd);padding:10px 0}
+.qp-ok{background:var(--chip);text-align:center;padding:14px;font-style:italic;border-radius:3px}
+.qp-ind{margin-top:16px;line-height:1.5}.qp-ind .b{font-weight:700}
+.qp-og{font-weight:700;margin-top:24px}.qp-mac{margin:20px 40px;padding:14px;text-align:center;font-weight:800;font-size:18px;background:var(--chip);border-radius:3px}
+.qp-dich{text-align:right;margin-top:40px}
+.qp-note{border:1px solid var(--bd);border-radius:3px;padding:10px;min-height:44px;white-space:pre-wrap}
+.qp-sig{display:flex;justify-content:space-between;margin-top:26px;font-weight:700;font-size:12px;color:var(--mut)}.qp-sig span{border-bottom:1px solid var(--ink);min-width:35%;padding-bottom:18px}
+.qp-ed{margin-top:12px;border:1px solid var(--bd);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}
+@media (max-width:640px){.qp-kv.c2{grid-template-columns:1fr}.qp>*:not(.qp-h){margin-left:10px;margin-right:10px}.qp h3,.qp-hd{margin-left:10px;margin-right:10px}}
+@media print{.qv-bar,.qv-ix,.qp-ed,.qc-side,.qc-tabs,header,nav,.chips,.bar{display:none!important}.qp{break-after:page;box-shadow:none;border:0}.qv-pages{gap:0}}
+.qp h3{font-size:22px!important;color:#2e4a3b!important;margin:16px 16px 6px!important;font-weight:800!important;text-transform:none!important;letter-spacing:0!important;border:0!important}
+.qp h3.qp-big{font-size:30px!important}
+@media (prefers-color-scheme:dark){.qp h3{color:#9fd0ab!important}.qp-h{background:#1f3a2c}}

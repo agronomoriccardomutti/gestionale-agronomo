@@ -293,5 +293,5 @@
     return pdf.save();
   }
 
-  return { checks, build, catasto, bilancio, fd, n };
+  return { checks, build, catasto, bilancio, fd, fdn, n, has, r2, fito, sem, campiDi, regTxt, byDate, collator };
 });

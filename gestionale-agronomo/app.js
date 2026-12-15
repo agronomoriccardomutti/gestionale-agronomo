@@ -892,6 +892,7 @@
     },
     tabRegCampo: { label: 'Registro campo', one: 'registro campo', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Registro campo', cols: [] },
     tabFito: { label: 'Giacenze fitosanitari', one: 'giacenze', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Giacenze', cols: [] },
+    qcVista: { label: 'Quaderno (come la stampa)', one: 'quaderno', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Quaderno', cols: [] },
     qcControlli: { label: 'Controlli e PDF', one: 'controlli', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Controlli', cols: [] },
     calendario: { label: '📆 Calendario', one: 'calendario', order: { k: 'id', dir: 1 }, fields: [], title: () => 'Calendario', cols: [] },
     verifiche: {
@@ -951,7 +952,7 @@
 
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
-    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
+    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcVista', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
     { id: 'casa', label: 'Casa', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'cascina', label: 'Cascina', icon: '🍑', ents: ['vasi', 'mezzi', 'interventi'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
@@ -2248,6 +2249,111 @@
     return root;
   }
 
+
+  /* ---------- Quaderno a video: stesse pagine e stessa struttura della stampa PDF ---------- */
+  function viewQuadernoVista() {
+    const root = h('div', { class: 'qv' });
+    const draw = () => {
+      const Q = window.Quaderno, d = qcData(ui.qcAnno ? +ui.qcAnno : undefined), az = d.azienda || {}, anno = az.campagna || d.anno, has = Q.has, n = Q.n, fd = Q.fd, fdn = Q.fdn;
+      const testata = (az.ragione ? az.ragione.split(' di ')[0] : 'Azienda agricola') + ' · CUAA ' + (az.cuaa || '—');
+      const sec = (titolo, id, ...kids) => h('section', { class: 'qp', id: 'qp-' + id }, h('div', { class: 'qp-h' }, h('b', {}, titolo), h('span', {}, testata)), ...kids);
+      const hd = (t) => h('h4', { class: 'qp-hd' }, t);
+      const kv = (items, cols) => h('div', { class: 'qp-kv' + (cols ? ' c' + cols : '') }, items.map((it) => h('div', { class: 'qp-k' + (it[2] ? ' miss' : '') + (it[3] ? ' b' : '') }, h('small', {}, it[0]), h('span', {}, has(it[1]) ? it[1] : '—'))));
+      const tab = (cols, rws) => h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.al ? 'al-' + c.al : '' }, c.h)))),
+        h('tbody', {}, rws.map((row) => { const cells = row.cells || row; return h('tr', { class: row.total ? 'tot' : '' }, cells.map((cell, i) => { const t = cell && typeof cell === 'object' ? cell.t : cell; return h('td', { class: (cols[i].al ? 'al-' + cols[i].al : '') + (cell && cell.miss ? ' miss' : '') + (row.bold ? ' b' : '') }, has(t) ? String(t) : ''); })); }))));
+      const vuoto = (t) => h('p', { class: 'qp-nil' }, t);
+      const firma = () => h('div', { class: 'qp-sig' }, h('span', {}, 'DATA'), h('span', {}, 'FIRMA DEL TITOLARE'));
+      const campi = (d.campi || []).slice().sort((a, b) => Q.collator.compare(a.idc, b.idc));
+      const out = [];
+      const CH = Q.checks(d), nM = CH.filter((c) => c.t === 'm').length, nV = CH.filter((c) => c.t === 'v').length;
+      /* 1 · dati da completare */
+      out.push(sec('Dati da completare e verificare', 'chk', h('h3', {}, '⚠ Dati da completare e verificare – Campagna ' + anno),
+        h('p', { class: 'note' }, nM + ' dati mancanti · ' + nV + ' da verificare. Come nella stampa, i punti da completare sono evidenziati in giallo. Tocca una voce per correggerla.'),
+        CH.length ? h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, ['Documento', 'Voce', 'Cosa fare'].map((x) => h('th', {}, x)))),
+          h('tbody', {}, CH.map((c) => h('tr', { class: c.ref ? 'go' : '', onclick: c.ref ? () => qcFix(c.ref) : null }, h('td', {}, c.doc), h('td', {}, (c.t === 'v' ? '[verificare] ' : '') + c.voce), h('td', {}, c.azione)))))) : h('p', { class: 'qp-ok' }, 'Nessun dato mancante: il quaderno è completo')));
+      /* 2 · anagrafica */
+      out.push(sec('Anagrafica', 'ana', h('h3', {}, 'Registri Aziendali delle Operazioni Colturali e di Magazzino'), h('p', { class: 'note' }, (az.disciplinare || 'PSR - Produzione Integrata') + ' · Campagna ' + anno),
+        hd('Anagrafica'), kv([['Ragione sociale', az.ragione, !has(az.ragione)], ['CUAA', az.cuaa, !has(az.cuaa)], ['Partita IVA', az.piva, !has(az.piva)]]),
+        hd('Domicilio o sede legale'), kv([['Indirizzo e n. civico', az.indirizzo, !has(az.indirizzo)], ['Comune', az.comune, !has(az.comune)], ['Provincia', az.prov, !has(az.prov)]]),
+        hd('Ubicazione azienda (se diversa dalla sede legale)'), kv([['Indirizzo', az.ubIndirizzo], ['Comune', az.ubComune], ['Provincia', az.ubProv]]),
+        hd('Rappresentante legale / titolare'), kv([['Cognome e nome', az.titolare, !has(az.titolare)], ['Data di nascita', fdn(az.nascita), !has(az.nascita)], ['Comune di nascita', az.nascitaComune, !has(az.nascitaComune)]])));
+      /* 3 · autocertificazione */
+      const parti = String(az.ragione || '').split(' di '), citta = String(az.comune || '').replace(/^\d+\s*-\s*/, '');
+      const nome = String(az.titolare || '').trim().split(/\s+/), nomeEsteso = (nome.length > 1 ? nome.slice(1).join(' ') + ' ' + nome[0] : nome[0] || '').toUpperCase();
+      out.push(sec('Autocertificazione macchina irroratrice', 'aut',
+        h('div', { class: 'qp-ind' }, [parti[0], parti[1], az.cuaa, az.piva, az.indirizzo, (az.comune || '') + (az.prov ? ' - ' + az.prov : '')].filter(has).map((l, i) => h('div', { class: i < 2 ? 'b' : '' }, l))),
+        h('p', { class: 'qp-og' }, 'Oggetto: autocertificazione macchina irroratrice – anno ' + anno),
+        h('p', {}, 'Il sottoscritto ' + (parti[1] ? parti[1].toUpperCase() : nomeEsteso) + ', nato ad ' + String(az.nascitaComune || '').toUpperCase() + ' il ' + fdn(az.nascita) + ', residente a ' + citta.toUpperCase() + ' (' + (az.prov || '') + ') ' + (az.indirizzo || '') + ', con la presente dichiara che gli interventi fitosanitari nella propria azienda vengono eseguiti utilizzando la seguente macchina irroratrice:'),
+        h('div', { class: 'qp-mac' + (has(az.macchina) ? '' : ' miss') }, String(az.macchina || '—').toUpperCase()),
+        h('p', {}, citta + ', lì ' + fd(az.dataAutocert)), h('p', { class: 'qp-dich' }, 'Il dichiarante')));
+      /* 4 · una pagina per campo */
+      for (const c of campi) out.push(sec('Identificativo Campi – Colture', 'c-' + c.id, h('small', { class: 'qp-lbl' }, 'ID CAMPO'), h('h3', { class: 'qp-big' }, c.idc),
+        h('div', { class: 'qp-pills' }, [c.tipologia, c.coltura, 'Campagna ' + anno].filter(has).map((t) => h('span', {}, t))),
+        hd('Dati del campo'), kv([['Tipologia', c.tipologia, !has(c.tipologia)], ['Coltura', c.coltura, !has(c.coltura)], ['Comune – foglio – particella/e', Q.catasto(c.particelle), !has(c.particelle)], ['Superficie', has(c.ha) ? n(c.ha, 4) + ' ha' : '', !(+c.ha > 0)]]),
+        hd('Fenologia e raccolta – campagna ' + anno),
+        kv(c.allev ? [['Stato impianto', 'In fase di allevamento: fioritura e raccolta non richieste']] : [['Inizio fioritura', fd(c.fio1), !has(c.fio1)], ['Fine fioritura', fd(c.fio2), !has(c.fio2)], c.nessunaRacc ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc), !has(c.racc)]]),
+        hd('Note'), h('div', { class: 'qp-note' + (has(c.verifica) ? ' miss' : '') }, c.note || '', has(c.verifica) ? h('b', {}, ' (!) ' + c.verifica) : null),
+        h('button', { type: 'button', class: 'qp-ed', onclick: () => openForm('qcCampi', rows('qcCampi').find((x) => x.id === c.id) || c) }, '✏️ Modifica campo')));
+      /* 5 · magazzino fitosanitari + registro trattamenti */
+      for (const p of Q.fito(d)) {
+        const b = Q.bilancio(d, p), u = p.unita || '';
+        out.push(sec('Registro Magazzino Fitosanitari', 'f-' + p.id, h('h3', {}, p.nome),
+          kv([['Formulato commerciale', p.nome, false, 1], ['Tipologia', p.categoria, !has(p.categoria)], ['Sostanza attiva', p.sostanza, !has(p.sostanza)], ['N. di registrazione', Q.regTxt(p), !has(p.registrazione)], ['Giacenza iniziale', n(b.iniziale) + ' ' + u], ['Giacenza finale', n(b.finale) + ' ' + u, b.finale < -0.005, 1]], 2),
+          hd('Acquisti'),
+          b.acq.length ? tab([{ h: 'Data consegna (DDT)' }, { h: 'Quantità', al: 'r' }, { h: 'Numero fattura', al: 'c' }, { h: 'Data fattura', al: 'c' }, { h: 'DDT n.', al: 'c' }],
+            b.acq.map((a) => [fd(a.data), n(a.quantita) + ' ' + u, { t: a.fattura, miss: !has(a.fattura) }, fd(a.dataFattura), a.ddt || '']).concat([{ cells: ['Totale acquistato', n(b.acquistato) + ' ' + u, '', '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
+          hd('Registro dei trattamenti'),
+          tab([{ h: 'Data' }, { h: 'ID campo' }, { h: 'Dose (kg-l/ha)', al: 'r' }, { h: 'Fase fenologica' }, { h: 'Patogeno' }, { h: 'Dose (kg/hl)', al: 'r' }, { h: 'Volume miscela (hl)', al: 'r' }, { h: 'Quantità tot. (kg-l)', al: 'r' }, { h: 'Note' }],
+            b.usi.slice().sort(Q.byDate).map((t) => [fd(t.data), t.campo, { t: n(t.doseHa), miss: !(+t.doseHa > 0) }, { t: t.fase, miss: !has(t.fase) }, { t: t.avversita, miss: !has(t.avversita) }, n(t.doseHl), n(t.volume), n(t.quantita), t.note || '—'])
+              .concat([{ cells: ['', 'Totale utilizzato', '', '', '', '', '', n(b.utilizzato) + ' ' + u, ''], bold: 1, total: 1 }])),
+          firma()));
+      }
+      /* 6 · registro fertilizzanti */
+      for (const p of Q.sem(d)) {
+        const b = Q.bilancio(d, p), u = p.unita || 'kg', rr = []; let sHa = 0;
+        for (const sm of b.usi.slice().sort(Q.byDate)) for (const idc of Q.campiDi(sm.campi)) { const c = campi.find((x) => x.idc === idc), ha = c ? +c.ha : 0; sHa += ha; rr.push([fd(sm.data), idc, n(ha, 4), n(sm.doseHa), n(ha * (+sm.doseHa || 0))]); }
+        out.push(sec('Registro Fertilizzanti', 'z-' + p.id, h('h3', {}, p.nome + ' – sovescio'),
+          kv([['Campagna', String(anno)], ['Formulato', p.formulato || ''], ['Sostanza attiva', p.sostanza, !has(p.sostanza)], ['Unità di misura', u], ['Giacenza iniziale', n(b.iniziale) + ' ' + u], ['Totale utilizzo', n(b.utilizzato) + ' ' + u], ["Acquistato nell'anno", n(b.acquistato) + ' ' + u], ['Giacenza finale', n(b.finale) + ' ' + u, b.finale < -0.005]], 2),
+          hd('Acquisti'),
+          b.acq.length ? tab([{ h: 'Data' }, { h: 'Quantità', al: 'r' }, { h: 'Unità di misura', al: 'c' }, { h: 'Fattura' }],
+            b.acq.map((a) => [fd(a.data), n(a.quantita), u, { t: (a.fattura || '') + (a.dataFattura ? ' del ' + fd(a.dataFattura) : ''), miss: !has(a.fattura) }]).concat([{ cells: ['Totale', n(b.acquistato), '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
+          hd('Registro fertilizzazioni'),
+          tab([{ h: 'Data' }, { h: 'ID campo' }, { h: 'Superficie (ha)', al: 'r' }, { h: 'Dose (kg/ha)', al: 'r' }, { h: 'Quantità (kg)', al: 'r' }], rr.concat(rr.length ? [{ cells: ['Totale', '', n(sHa, 4), '', n(b.utilizzato)], bold: 1, total: 1 }] : [])),
+          firma()));
+      }
+      /* 7 · operazioni colturali */
+      out.push(sec('Registro Operazioni Colturali', 'op', h('h3', {}, 'Registro Operazioni Colturali – Campagna ' + anno),
+        tab([{ h: 'Data' }, { h: 'Operazione' }, { h: 'ID campo' }, { h: 'Note' }], (d.operazioni || []).slice().sort((a, b) => Q.byDate(a, b) || Q.collator.compare(a.operazione, b.operazione)).map((o) => [fd(o.data), o.operazione, o.campi, o.note || ''])), firma()));
+      /* 8 · semine */
+      const dSem = (d.semine || []).slice().sort(Q.byDate);
+      if (dSem.length) {
+        const tot = {}; dSem.forEach((x) => { tot[x.prodotto] = Q.r2((tot[x.prodotto] || 0) + (+x.quantita || 0)); });
+        const cs = Object.entries(tot).sort((a, b) => Q.collator.compare(a[0], b[0]));
+        out.push(sec('Registro Semine', 'sem', h('h3', {}, 'Registro Semine – Campagna ' + anno),
+          kv([['Campagna', String(anno)], ['Data/e di semina', [...new Set(dSem.map((x) => x.data))].map(fd).join(', ')]], 2),
+          hd('Identificativo dei campi e delle colture'), tab([{ h: 'ID campo' }, { h: 'Coltura' }], [...new Set(dSem.flatMap((x) => Q.campiDi(x.campi)))].sort(Q.collator.compare).map((i) => [i, (campi.find((c) => c.idc === i) || {}).coltura || ''])),
+          hd('Sementi'), tab([{ h: 'Descrizione' }, { h: 'Quantità (kg)', al: 'r' }], cs.map(([k, q]) => [k, n(q) + ' kg']).concat([{ cells: ['Totale', n(cs.reduce((t, x) => t + x[1], 0)) + ' kg'], bold: 1, total: 1 }])), firma()));
+      }
+      /* 9 · stima asporti */
+      const colt = [...new Set(campi.filter((c) => c.tipologia === 'Fruttifero' && ['asN', 'asP', 'asK'].every((k) => +c[k] > 0)).map((c) => c.coltura))].sort(Q.collator.compare);
+      for (const col of colt) {
+        const list = campi.filter((c) => c.coltura === col && c.tipologia === 'Fruttifero' && ['asN', 'asP', 'asK'].every((k) => +c[k] > 0)), tt = { ha: 0, N: 0, P: 0, K: 0 };
+        const rw = list.map((c) => { const pr = +c.prodAttesa || 0, ha = +c.ha || 0, aN = pr * c.asN, aP = pr * c.asP, aK = pr * c.asK; tt.ha += ha; tt.N += aN * ha; tt.P += aP * ha; tt.K += aK * ha; return [c.idc, n(ha, 4), { t: n(pr), miss: !(pr > 0) }, n(c.asN), n(c.asP), n(c.asK), n(aN), n(aP), n(aK), n(aN * ha), n(aP * ha), n(aK * ha)]; });
+        rw.push({ cells: ['Totale coltura', n(tt.ha, 4), '', '', '', '', '', '', '', n(tt.N), n(tt.P), n(tt.K)], bold: 1, total: 1 });
+        out.push(sec('Stima Asporti', 'as-' + col, h('h3', {}, 'Stima asporti – ' + col), kv([['Campagna', String(anno)], ['Tipologia di produzione', col]], 2),
+          tab([{ h: 'ID campo' }, { h: 'Superficie (ha)', al: 'r' }, { h: 'Produzione attesa (q/ha)', al: 'r' }, { h: 'N unitario (kg/q)', al: 'r' }, { h: 'P₂O₅ unitario (kg/q)', al: 'r' }, { h: 'K₂O unitario (kg/q)', al: 'r' }, { h: 'N asporto (kg/ha)', al: 'r' }, { h: 'P₂O₅ asporto (kg/ha)', al: 'r' }, { h: 'K₂O asporto (kg/ha)', al: 'r' }, { h: 'N totale (kg)', al: 'r' }, { h: 'P₂O₅ totale (kg)', al: 'r' }, { h: 'K₂O totale (kg)', al: 'r' }], rw),
+          h('p', { class: 'note' }, 'Asporto (kg/ha) = produzione attesa (q/ha) × asporto unitario (kg/q); totale (kg) = asporto (kg/ha) × superficie (ha).')));
+      }
+      const indice = [['chk', '⚠ Da completare'], ['ana', 'Anagrafica'], ['aut', 'Autocertificazione'], ['c-', 'Campi (' + campi.length + ')'], ['f-', 'Fitosanitari'], ['z-', 'Fertilizzanti'], ['op', 'Operazioni'], ['sem', 'Semine'], ['as-', 'Asporti']];
+      const vai = (p) => () => { const el = root.querySelector('[id^="qp-' + p + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      root.replaceChildren(h('div', { class: 'qv-bar' }, h('b', {}, '📖 Quaderno di Campagna ' + anno), btn('📄 Scarica PDF', () => qcPdf().catch((e) => toast('PDF non riuscito: ' + (e.message || e))), 'pri'), btn('🖨️ Stampa', () => window.print(), '')),
+        h('div', { class: 'chips qv-ix' }, indice.map(([k, l]) => h('a', { class: 'chip', href: 'javascript:void 0', onclick: vai(k) }, l))),
+        d.campi.length ? h('div', { class: 'qv-pages' }, out) : h('div', { class: 'empty' }, 'Nessun dato nel quaderno: importa o inserisci campi, prodotti e trattamenti dalle altre schede.'));
+    };
+    if (window.Quaderno && window.Quaderno.fito) draw(); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = draw; sc.onerror = () => root.append(h('div', { class: 'empty' }, 'Quaderno non disponibile ora')); document.head.append(sc); }
+    return root;
+  }
+
   /* ---------- Quaderno di campagna: schermata iniziale a riquadri ---------- */
   /* ---------- Quaderno: pagine a tabella (cerca, ordina, stampa, + nuovo) ---------- */
   const GRID = {
@@ -2403,7 +2509,7 @@
       ['Stima Asporti', '🖨️', pdf], ['Autocertificazione Irroratrice', '🖨️', go('qcAutocert')]]);
     const dati = finestra('⇅ Importa / Esporta dati', [['Importa dati', '📥', () => fi.click()], ['Esporta dati', '📤', esporta]]);
     const T = [
-      ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Campi e colture', '🌳', go('qcCampi'), 'qcCampi'], ['Trattamenti fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'],
+      ['Quaderno (come la stampa)', '📖', go('qcVista'), 'qcVista'], ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Campi e colture', '🌳', go('qcCampi'), 'qcCampi'], ['Trattamenti fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'],
       ['Concimazioni e semine', '🌱', go('qcSemine'), 'qcSemine'], ['Operazioni colturali', '🚜', go('qcOperazioni'), 'qcOperazioni'], ['Prodotti (fitosanitari e fertilizzanti)', '🧴', go('qcProdotti'), 'qcProdotti'],
       ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'], ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Fasi fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'],
       ['Controlli e PDF quaderno', '📘', go('qcControlli'), 'qcControlli'], ['Stampe', '🖨️', stampe], ['Importa / Esporta', '⇅', dati]];
@@ -2428,7 +2534,7 @@
     if (mod.id === 'casa' && ['vasi', 'mezzi', 'interventi'].includes(ek)) { location.replace('#/cascina/' + ek); return h('div'); } // vecchi link
     if (mod.id === 'campagna' && (!ek || ek === 'home')) return viewCampagnaHome(mod);
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcControlli' ? viewQuaderno() : mod.id === 'campagna' && GRID[ek] ? viewGrid(ek) : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcControlli' ? viewQuaderno() : ek === 'qcVista' ? viewQuadernoVista() : mod.id === 'campagna' && GRID[ek] ? viewGrid(ek) : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'docAnnuali' ? h('div', { class: 'bar' }, btn('➕ Crea elenco ' + annoScol(), creaDocAnnuali, 'pri'), h('span', { class: 'note' }, 'PDP, Piani di lavoro, Relazioni finali e Documento 15 maggio (solo 5°) per ogni classe e materia. Le scadenze sono indicative: modificale con quelle della tua scuola.')) : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -4151,7 +4257,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v202';
+  const APP_VERSION = 'v203';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

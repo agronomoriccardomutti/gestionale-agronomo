@@ -621,7 +621,7 @@
       fields: [
         { k: 'nome', l: 'Classe', t: 'text', req: 1 },
         { k: 'scuola', l: 'Scuola', t: 'text' },
-        { k: 'materia', l: 'Materie (separate da virgola)', t: 'text', list: ['Genio Rurale', 'Industrie agrarie', 'Genio Rurale, Industrie agrarie'] },
+        { k: 'materia', l: 'Materie (separate da virgola)', t: 'text', list: ['Genio Rurale', 'Industrie agrarie', 'Educazione Civica', 'Frutticoltura', 'Genio Rurale, Industrie agrarie'] },
         { k: 'ore', l: 'Ore settimanali', t: 'number', step: '1' },
         { k: 'coordinatore', l: 'Sono il coordinatore', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' }],
@@ -880,7 +880,7 @@
         { k: 'classe', l: 'Classe', t: 'ref', to: 'classi', req: 1 },
         { k: 'titolo', l: 'Verifica (es. V01T)', t: 'text', req: 1 },
         { k: 'data', l: 'Data', t: 'date', def: 'today' },
-        { k: 'materia', l: 'Materia', t: 'select', opts: ['Genio Rurale', 'Industrie agrarie'] },
+        { k: 'materia', l: 'Materia', t: 'select', opts: ['Genio Rurale', 'Industrie agrarie', 'Educazione Civica', 'Frutticoltura'] },
         { k: 'periodo', l: 'Periodo', t: 'select', opts: ['Trimestre', 'Pentamestre'] },
         { k: 'parti', l: 'Parti e punti massimi', t: 'parts' },
         { k: 'vmin', l: 'Voto minimo (con 0 punti)', t: 'number', step: '0.5', def: 3 },
@@ -2821,14 +2821,14 @@
     const fin = val && typeof val.final === 'number' ? val.final : null;
     return { any, tot, hyp, fin, eff: fin !== null ? fin : hyp };
   }
-  const MATERIE = ['Genio Rurale', 'Industrie agrarie'];
-  const matShort = (m) => (m === 'Industrie agrarie' ? 'Industrie' : 'Genio Rurale');
+  const MATERIE = ['Genio Rurale', 'Industrie agrarie', 'Educazione Civica', 'Frutticoltura'];
+  const matShort = (m) => (m === 'Industrie agrarie' ? 'Industrie' : m === 'Educazione Civica' ? 'Ed. Civica' : m || 'Genio Rurale');
   const matOf = (v) => {
     if (v.materia) return v.materia;
     const cm = String((byId('classi', v.classe) || {}).materia || '').toLowerCase();
     return cm.includes('industri') && !cm.includes('genio') ? 'Industrie agrarie' : 'Genio Rurale';
   };
-  const matsOfClass = (c) => { const t = String(c.materia || '').toLowerCase(); const m = MATERIE.filter((x) => t.includes(x.split(' ')[0].toLowerCase())); return m.length ? m : ['Genio Rurale']; };
+  const matsOfClass = (c) => { const t = String(c.materia || '').toLowerCase(); const usate = rows('verifiche').filter((v) => v.classe === c.id).map(matOf); const m = MATERIE.filter((x) => t.includes(x.split(' ')[0].toLowerCase()) || usate.includes(x)); return m.length ? m : ['Genio Rurale']; };
   const perOf = (v) => v.periodo || (v.data && +v.data.slice(5, 7) >= 9 ? 'Trimestre' : v.data ? 'Pentamestre' : 'Trimestre');
   const CLASSI_STD = ['3°A', '3°B', '4°A', '4°B', '5°A', '5°B'];
   const normCl = (n) => String(n || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -4117,7 +4117,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v199';
+  const APP_VERSION = 'v200';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

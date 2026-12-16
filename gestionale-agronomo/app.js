@@ -1259,7 +1259,7 @@
   const fmt2 = (n) => (n === '' || n == null || isNaN(+n) ? '' : new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n));
   const parseIt = (t) => { t = String(t).trim().replace(/\s|€/g, ''); if (t === '') return ''; t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t; const v = Number(t); return isFinite(v) ? v : ''; };
   /* casella numerica con sempre 2 decimali alla virgola (104,00) */
-  const decIn = (get, set, label, cls) => { const el = h('input', { type: 'text', inputmode: 'decimal', class: cls || 'score', 'aria-label': label, value: fmt2(get()), onfocus: () => el.select(), onchange: () => { const v = parseIt(el.value); set(v); el.value = fmt2(get()); } }); return el; };
+  const decIn = (get, set, label, cls, noLive) => { const el = h('input', { type: 'text', inputmode: 'decimal', class: cls || 'score', 'aria-label': label, value: fmt2(get()), onfocus: () => el.select(), oninput: () => { if (!noLive) set(parseIt(el.value)); }, onchange: () => { const v = parseIt(el.value); set(v); el.value = fmt2(get()); } }); return el; };
   const PART_DEF = 'San Salvatore Monferrato';
   const partDef = () => db.settings.partenza || PART_DEF;
   const sedeAz = (a) => { if (!a) return ''; const u = (a.ubicazione || '').trim(), c = (a.comune || '').trim(); return u && c && !u.toLowerCase().includes(c.toLowerCase()) ? u + ', ' + c : (u || c); };
@@ -3894,7 +3894,7 @@
         const dt = h('input', { type: 'date', value: x.data || '', 'aria-label': 'Data ispezione', onchange: (e) => { x.data = e.target.value || qEnd; x.updated = NOW(); save(); draw(); refresh(); } });
         const comp = h('select', { 'aria-label': 'Complessità', onchange: (e) => { x.complessita = e.target.value; if (L.TARIFFE[x.complessita] != null) x.compenso = L.TARIFFE[x.complessita]; x.updated = NOW(); save(); upd(x); } },
           h('option', { value: '' }, '—'), Object.keys(L.TARIFFE).map((k) => h('option', { value: k }, k))); comp.value = x.complessita || '';
-        cs.imp = decIn(() => importoOf(x), (v) => { if (v === '') delete x.compenso; else x.compenso = v; x.updated = NOW(); save(); upd(x); }, 'Importo ispezione');
+        cs.imp = decIn(() => importoOf(x), (v) => { if (v === '') delete x.compenso; else x.compenso = v; x.updated = NOW(); save(); upd(x); }, 'Importo ispezione', undefined, true);
         const c = ispCalc(x); cs.rimb.textContent = L.eur(c.rimb); cs.somma.textContent = L.eur(c.somma); cs.tot.textContent = L.eur(c.tot);
         return h('tr', {}, h('td', {}, cb), name,
           h('td', { class: 'stk' }, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione'), pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')), h('td', {}, dt),
@@ -4132,7 +4132,7 @@
         const txt = (k, l, ph) => h('label', { class: 'nf w2' }, h('small', {}, l), h('input', { type: 'text', value: x[k] || '', placeholder: ph || '', onchange: (e) => { x[k] = e.target.value.trim(); touch(); } }));
         const per = h('select', { onchange: (e) => { x.periodo = e.target.value; touch(); } }, h('option', { value: '' }, '— nessuno —'), rows('periodi').slice().sort((p, q) => (q.avvio || '').localeCompare(p.avvio || '')).map((p) => h('option', { value: p.id }, lab('periodi', p.id)))); per.value = x.periodo || '';
         const comp = h('select', { onchange: (e) => { x.complessita = e.target.value; if (L.TARIFFE[x.complessita] != null) x.compenso = L.TARIFFE[x.complessita]; touch(); } }, h('option', { value: '' }, '—'), Object.keys(L.TARIFFE).map((k) => h('option', { value: k }, k + ' (' + L.TARIFFE[k] + ' €)'))); comp.value = x.complessita || '';
-        const imp = decIn(() => importoOf(x), (v) => { if (v === '') delete x.compenso; else x.compenso = v; touch(); }, 'Importo ispezione', '');
+        const imp = decIn(() => importoOf(x), (v) => { if (v === '') delete x.compenso; else x.compenso = v; touch(); }, 'Importo ispezione', '', true);
         const c0 = ispCalc(x); out.rimb.textContent = eurTxt(c0.rimb); out.somma.textContent = eurTxt(c0.somma); out.tot.textContent = eurTxt(c0.tot); out.tot2.textContent = eurTxt(c0.tot); cs.push(x);
         const aperta = ispAll.length === 1 || x.stato === 'Programmata' || (x.data || '') >= T;
         return h('details', { class: 'ns', open: aperta ? '' : null }, h('summary', { class: 'ns-h' }, h('b', {}, daFissare(x) ? 'Data da fissare' : x.data ? L.fmtDate(x.data) : 'senza data'), daFissare(x) && h('span', { class: 'note' }, entroTxt(x)), tag(x.stato, CL[x.stato]), h('span', { class: 'ns-sum1' }, out.tot2), x.periodo && h('a', { href: '#/ispezioni/periodo/' + x.periodo, class: 'note' }, 'periodo'), h('a', { href: '#', class: 'note', onclick: (e) => { e.preventDefault(); openForm('ispezioni', x); } }, 'modifica')),
@@ -4268,7 +4268,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v206';
+  const APP_VERSION = 'v207';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -852,3 +852,8 @@ table.tp th{font-size:11px;line-height:1.25;overflow-wrap:anywhere}
 @media (max-width:760px){table.tp textarea.luogo{font-size:15px}}
 table.tp textarea.luogo{min-height:0!important;height:auto}
 table.tp th{hyphens:none;word-break:normal;overflow-wrap:normal}
+
+table.tp td.km-c input.score{font-size:16px;font-weight:700;padding:6px 6px;letter-spacing:.2px}
+table.tp td.km-c{vertical-align:middle}
+table.tp td.km-c .ped>summary{white-space:nowrap}
+table.tp td.km-c .sug{display:inline-block;margin:4px 0 0}

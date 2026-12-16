@@ -1311,7 +1311,7 @@
     const det = h('details', { class: 'ped mz' }), sum = h('summary', {}), dif = h('b', { class: 'ped-t' });
     const ok = (v) => v !== '' && v != null;
     const calc = () => (ok(x.kmIni) && ok(x.kmFin) && +x.kmFin >= +x.kmIni ? r2(+x.kmFin - +x.kmIni) : null);
-    const head = () => { const d = calc(); sum.textContent = '🚗 ' + (x.mezzo || 'Auto') + (d != null ? ' · ' + fmt2(d) + ' km' : ''); dif.textContent = d != null ? 'Km percorsi: ' + fmt2(d) + ' (ritorno − partenza)' : (ok(x.kmIni) && ok(x.kmFin) ? 'Il ritorno è minore della partenza' : 'Inserisci i due contachilometri'); };
+    const head = () => { const d = calc(); sum.textContent = '🚗 ' + (x.mezzo || 'Auto'); dif.textContent = d != null ? 'Km percorsi: ' + fmt2(d) + ' (ritorno − partenza)' : (ok(x.kmIni) && ok(x.kmFin) ? 'Il ritorno è minore della partenza' : 'Inserisci i due contachilometri'); };
     const apply = () => { const d = calc(); x.updated = NOW(); if (d != null) x.km = d; save(); head(); after(); };
     const sel = h('select', { 'aria-label': 'Auto utilizzata', onchange: (e) => { x.mezzo = e.target.value; x.updated = NOW(); save(); head(); } }, h('option', { value: '' }, '— auto —'), MEZZI.map((m) => h('option', { value: m }, m)));
     sel.value = x.mezzo || '';
@@ -3870,7 +3870,7 @@
     const numIn = (x, key, step) => h('input', { type: 'number', inputmode: 'decimal', step, min: '0', class: 'score', 'aria-label': key, value: x[key] == null || x[key] === '' ? '' : x[key],
       onchange: (e) => { const v = e.target.value.replace(',', '.'); x[key] = v === '' ? '' : Number(v); x.updated = NOW(); save(); upd(x); } });
     const HEADS = ['✓', 'Operatore', 'Organizzazione · Pagamento', 'Data ispezione', 'Partenza → Arrivo', 'Km', 'Autostrada €', 'Rimborso km · Somma', 'Complessità', 'Importo ispezione', 'Totale'];
-    const WIDTHS = [3, 11, 12, 12, 15, 8, 8, 8, 8, 8, 7];
+    const WIDTHS = [3, 10, 12, 12, 14, 10, 8, 8, 8, 8, 7];
     const tbl = h('div', { class: 'scroll tpw' });
     const draw = () => {
       cellsOf.clear();
@@ -3902,7 +3902,7 @@
         return h('tr', {}, h('td', {}, cb), name,
           h('td', { class: 'stk' }, pillSel(fieldOpts('ispezioni', 'stato'), x.stato, (v) => { x.stato = v; x.updated = NOW(); save(); }, 'Organizzazione'), pillSel(fieldOpts('ispezioni', 'pagamento'), x.pagamento || 'Da registrare', (v) => { x.pagamento = v; x.updated = NOW(); save(); }, 'Pagamento')), h('td', {}, dt),
           h('td', { class: 'stk' }, luogoIn(x, 'partenza', partDef()), luogoIn(x, 'destinazione', sedeAz(a))),
-          h('td', {}, (() => { const kmInp = decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'); return [kmInp, mezzoBox(x, () => { kmInp.value = fmt2(x.km); upd(x); }), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')]; })()), h('td', {}, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), h('td', { class: 'r stk' }, cs.rimb, cs.somma), h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
+          h('td', { class: 'km-c' }, (() => { const kmInp = decIn(() => x.km, (v) => { x.km = v; x.updated = NOW(); save(); upd(x); }, 'Km percorsi'); return [kmInp, mezzoBox(x, () => { kmInp.value = fmt2(x.km); upd(x); }), h('button', { type: 'button', class: 'sug', title: 'Suggerisci km e autostrada dal percorso', 'aria-label': 'Suggerisci km e autostrada', onclick: () => suggerisciPercorso(x, a, () => { draw(); refresh(); }) }, '📍')]; })()), h('td', {}, pedaggiBox((x.altreSpeseVoci = vociOf(x, 'altreSpese', 'altreSpeseVoci')), (t) => { x.altreSpese = t || ''; x.updated = NOW(); save(); upd(x); }, 'Aut.')), h('td', { class: 'r stk' }, cs.rimb, cs.somma), h('td', {}, comp), h('td', {}, cs.imp), cs.tot);
       });
       for (const tr of trs) if (!tr.classList.contains('off')) [...tr.children].forEach((td, k) => { td.dataset.l = HEADS[k]; });
       tbl.replaceChildren(h('table', { class: 'g tp' },
@@ -4271,7 +4271,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v208';
+  const APP_VERSION = 'v209';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

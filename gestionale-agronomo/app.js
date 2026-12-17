@@ -406,7 +406,8 @@
         { k: 'anno', l: 'Anno lavorativo', t: 'number', step: '1', req: 1 },
         { k: 'avvio', l: 'Avvio trimestre', t: 'date', req: 1 },
         { k: 'chiusura', l: 'Chiusura trimestre', t: 'date', req: 1 },
-        { k: 'epap', l: 'Applica EPAP 4% sugli importi delle ispezioni', t: 'checkbox' }],
+        { k: 'epap', l: 'Applica EPAP 4% sugli importi delle ispezioni', t: 'checkbox' },
+        { k: 'notaNum', l: 'N. nota spese dell’anno (progressivo, riparte da 1 ogni anno)', t: 'number', step: '1', hint: 'Serve per il nome del file: Nome_Cognome_Nota_Spese_09_2026.xlsx' }],
       title: (r) => (r.anno || '') + ' · ' + L.fmtDate(r.avvio) + ' – ' + L.fmtDate(r.chiusura), cols: ['anno', 'avvio', 'chiusura'],
       onDelete: (r) => { dropWhere('piano', (x) => x.periodo === r.id); dropWhere('ispezioni', (x) => x.periodo === r.id); },
     },
@@ -3932,17 +3933,35 @@
       const a = azOf(i.azienda);
       return { operatore: a.ragione || '', codice: a.codice || '', data: i.data, partenza: i.partenza || partDef(), destinazione: i.destinazione || sedeAz(a), km: i.km, kmExtra: i.kmExtra, altre: i.altreSpese, complessita: i.complessita || '', importo: importoOf(i) };
     });
+    const notaFile = (dates) => new Promise((res) => {
+      const yr = String((dates[dates.length - 1] || p.chiusura || L.today()).slice(0, 4));
+      const nm = (n) => String(n).padStart(2, '0'), clean = (t) => String(t || '').trim().replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_-]/gu, '');
+      const build = () => (clean(db.settings.nomeIspettore) ? clean(db.settings.nomeIspettore) + '_' : '') + 'Nota_Spese_' + nm(p.notaNum) + '_' + yr + '.xlsx';
+      if (p.notaNum && db.settings.nomeIspettore != null) return res(build());
+      const usati = rows('periodi').filter((q) => q.id !== p.id && q.notaNum && String((q.chiusura || q.avvio || '').slice(0, 4)) === yr).map((q) => +q.notaNum);
+      const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+      const nome = h('input', { type: 'text', value: db.settings.nomeIspettore || '', placeholder: 'Nome Cognome' });
+      const num = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', value: p.notaNum || (usati.length ? Math.max(...usati) + 1 : 1) });
+      const ok = () => { const n = parseInt(num.value, 10); if (!(n >= 1)) return toast('Inserisci il numero della nota'); p.notaNum = n; db.settings.nomeIspettore = nome.value.trim(); p.updated = NOW(); save(); dlg.close(); res(build()); };
+      dlg.append(h('div', { class: 'dlg-in' }, h('h2', {}, 'Nome del file'),
+        h('div', { class: 'fld' }, h('label', {}, 'Nome ispettore (per il nome del file)'), nome),
+        h('div', { class: 'fld' }, h('label', {}, 'N. nota spese del ' + yr + ' (progressivo, riparte da 1 ogni anno)'), num),
+        h('p', { class: 'note' }, 'Si chiederà una volta sola per periodo; poi lo cambi da «Modifica periodo».'),
+        h('div', { class: 'dlg-btns' }, h('button', { type: 'button', onclick: () => { dlg.close(); res(null); } }, 'Annulla'), h('button', { type: 'button', class: 'pri', onclick: ok }, 'Scarica'))));
+      dlg.showModal(); setTimeout(() => num.select(), 50);
+    });
     const download = async () => {
       try {
         const rr = notaRows(); if (!rr.length) return toast('Inserisci i km o segna almeno un\'ispezione come Svolta');
         await loadNotaTemplate();
         const bytes = Uint8Array.from(atob(window.NOTA_TEMPLATE), (c) => c.charCodeAt(0));
         const dates = rr.map((r) => r.data).filter(Boolean).sort();
+        const fname = await notaFile(dates); if (!fname) return;
         const out = await L.buildNotaSpese(bytes, { periodo: L.periodoLabel(dates[0], dates[dates.length - 1]), righe: rr });
         const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-        const a = h('a', { href: url, download: 'Nota_Spese_' + (dates[0] || '').slice(0, 7) + '.xlsx' }); document.body.append(a); a.click(); a.remove();
+        const a = h('a', { href: url, download: fname }); document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        toast(rr.length > 22 ? 'Il modello ha 22 righe: le altre sono escluse' : 'Nota spese scaricata');
+        toast(rr.length > 22 ? 'Il modello ha 22 righe: le altre sono escluse' : 'Scaricata: ' + fname);
       } catch (e) { toast('Errore: ' + e.message); }
     };
     const root = h('div', {}, h('p', {}, h('a', { href: '#/ispezioni/periodi' }, '← Periodi')), h('h2', {}, '📋 ' + T),
@@ -4271,7 +4290,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v209';
+  const APP_VERSION = 'v210';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

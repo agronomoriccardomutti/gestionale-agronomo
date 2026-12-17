@@ -857,3 +857,5 @@ table.tp td.km-c input.score{font-size:16px;font-weight:700;padding:6px 6px;lett
 table.tp td.km-c{vertical-align:middle}
 table.tp td.km-c .ped>summary{white-space:nowrap}
 table.tp td.km-c .sug{display:inline-block;margin:4px 0 0}
+
+button.rowdel{background:none;border:0;font-size:16px;cursor:pointer;padding:4px 6px;opacity:.55}button.rowdel:hover{opacity:1}

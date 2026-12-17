@@ -2445,7 +2445,7 @@
     const f = (list) => list.filter((x) => !ui.qcAnno || String(x.data || '').slice(0, 4) === ui.qcAnno);
     if (ek === 'qcCampi') { const T3 = (x) => caReq(r, x); const anniC = rows('qcCampiAnno').filter((x) => x.campo === r.idc).sort((a, b) => b.anno - a.anno);
       return [['Registro dei Trattamenti Fitosanitari', f(rows('qcTrattamenti').filter((t) => t.campo === r.idc)), tr.filter((c) => c[0] !== 'ID Campo'), 'qcTrattamenti', { campo: r.idc, ha: r.ha, data: T }, 'quantita'],
-        ['Stima asporti', rows('qcAsporti').filter((a) => String(a.coltura || '').toLowerCase() === String(r.coltura || '').toLowerCase()).sort((a, b) => b.anno - a.anno),
+        ['Stima asporti', rows('qcAsporti').filter((a) => String(a.coltura || '').toLowerCase() === String(r.coltura || '').toLowerCase()).filter((a) => !ui.qcAnno || +a.anno === +ui.qcAnno).sort((a, b) => b.anno - a.anno),
           [['Anno', (x) => x.anno], ['Superficie - ha', () => r.ha, 1], ['Produzione attesa (q/ha)', (x) => (caDi0(r.idc, x.anno) || {}).prodAttesa, 1], ['Azoto – asporto unitario', (x) => x.asN, 1], ['Fosforo – asporto unitario', (x) => x.asP, 1], ['Potassio – asporto unitario', (x) => x.asK, 1], ['Azoto – asporto totale kg', (x) => { const p = +(caDi0(r.idc, x.anno) || {}).prodAttesa, ha = +r.ha; return p > 0 && ha > 0 && +x.asN >= 0 ? Math.round(x.asN * p * ha) : ''; }, 1], ['Fosforo (P₂O₅) – asporto totale kg', (x) => { const p = +(caDi0(r.idc, x.anno) || {}).prodAttesa, ha = +r.ha; return p > 0 && ha > 0 && +x.asP >= 0 ? Math.round(x.asP * p * ha) : ''; }, 1], ['Potassio (K₂O) – asporto totale kg', (x) => { const p = +(caDi0(r.idc, x.anno) || {}).prodAttesa, ha = +r.ha; return p > 0 && ha > 0 && +x.asK >= 0 ? Math.round(x.asK * p * ha) : ''; }, 1]], 'qcAsporti', { coltura: r.coltura, anno: caY() }],
         ['Registro Campo', anniC, [['Campagna', (x) => x.anno], ['Superficie fascicolo - ha', (x) => x.fascicolo, 1, 0, 0, () => T3('fascicolo')], ['Data fioritura', (x) => x.fio1, 0, 'd', 0, () => T3('fio1')], ['Fine fioritura', (x) => x.fio2, 0, 'd', 0, () => T3('fio2')], ['Data raccolta', (x) => x.racc, 0, 'd', 0, () => T3('racc')], ['Produzione attesa q/ha', (x) => x.prodAttesa, 1]], 'qcCampiAnno',
           { campo: r.idc, anno: (anniC.some((x) => +x.anno === caY()) ? Math.max(...anniC.map((x) => +x.anno)) + 1 : caY()) }, null, true],
@@ -2482,7 +2482,7 @@
       if (p) { const b = window.Quaderno.bilancio(d, p); calc.push(h('div', { class: 'rc-calc' }, h('small', {}, 'Calcoli ' + y), [['Giacenza iniziale', b.iniziale], ['Acquistato', b.acquistato], ['Utilizzato', b.utilizzato], ['Giacenza finale', b.finale]].map(([l, v]) => h('div', {}, h('small', {}, l), h('b', {}, L.num(v)))))); } } }
     /* Registro Campo: una riga per campagna con le caselle direttamente modificabili (si salva da sola) */
     const caTabella = () => {
-      const anniR = [...new Set([...rows('qcCampiAnno').filter((x) => x.campo === rec.idc).map((x) => +x.anno), caY()])].sort((x, y) => y - x),
+      const anniTutti = [...new Set([...rows('qcCampiAnno').filter((x) => x.campo === rec.idc).map((x) => +x.anno), caY()])].sort((x, y) => y - x), anniR = ui.qcAnno ? [+ui.qcAnno] : anniTutti,
         cella = (an, k, type, step) => { const r0 = caDi(rec.idc, an) || {}, req = caReq(rec, k) && !(rec.allev && k !== 'fascicolo');
           if (!req) return h('td', { class: 'ca-na' }, '–');
           const inp = h('input', Object.assign({ type, value: r0[k] == null ? '' : r0[k], 'aria-label': k + ' ' + an, class: caVuoto(r0[k]) ? 'sc-req' : '' }, step ? { step } : {}));
@@ -2492,7 +2492,7 @@
       return h('section', { class: 'rc-rel' }, h('h3', {}, 'Registro Campo (' + anniR.length + ')'),
         h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab ca-tab' }, h('thead', {}, h('tr', {}, ...['Campagna', 'Superficie fascicolo - ha', 'Inizio fioritura', 'Fine fioritura', 'Data raccolta'].map((t) => h('th', {}, t)))),
           h('tbody', {}, ...anniR.map((an) => h('tr', {}, h('td', {}, h('b', {}, String(an))), cella(an, 'fascicolo', 'number', 'any'), cella(an, 'fio1', 'date'), cella(an, 'fio2', 'date'), cella(an, 'racc', 'date')))))),
-        h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniR) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniR) + 1, updated: NOW() }); save(); route(); }, '')));
+        h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniTutti) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniTutti) + 1, updated: NOW() }); save(); route(); }, '')));
     };
     caAgg();
     const RC_DEL = ['qcAsporti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
@@ -4367,7 +4367,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v223';
+  const APP_VERSION = 'v224';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

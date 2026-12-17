@@ -870,3 +870,7 @@ table.ns tr.ns-r-late td{background:rgba(192,57,43,.08)}table.ns tr.ns-r-ok td.c
 
 @media (max-width:760px){table.ns tbody td:first-child{position:static}table.ns tbody td.c{order:-2;grid-column:1/-1;text-align:left;font-size:17px;padding-right:36px}table.ns tbody td.c::before{content:'Nota n. ';display:inline;font-size:13px;color:var(--mut);font-weight:400;margin:0}table.ns tbody td.xx{top:8px;right:8px}table.ns tbody td.xx::before{display:none}table.ns tbody td{min-width:0}table.ns tbody tr{padding-top:12px}}
 @media (min-width:761px){table.tp.ns input[type=date]{font-size:11.5px;min-width:100px;padding:4px 2px}table.tp.ns input.score{font-size:13px;min-width:62px;padding:4px 5px}table.tp.ns th{padding:6px 3px}table.tp.ns td{padding:3px 3px}button.rowdel{padding:2px 3px}}
+
+.ns-alert{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:10px;background:#fff3cd;border:1px solid #e0b64a;color:#5c4400;font-weight:600}
+.ns-alert a.btn{white-space:nowrap;text-decoration:none;padding:7px 14px;border-radius:8px;background:#2e6b43;color:#fff}
+@media (prefers-color-scheme:dark){.ns-alert{background:#3d3210;border-color:#7a6320;color:#f3dd9a}}

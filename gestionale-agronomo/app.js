@@ -440,7 +440,7 @@
         { k: 'bollo', l: 'Bollo (€)', t: 'number', step: '0.01', hint: 'Se vuoto: 2,00 €.' },
         { k: 'note', l: 'Note', t: 'textarea' }],
       title: (r) => 'Nota spese ' + (r.numero || ''), cols: ['dataNota'],
-      events: (r) => (r.fatturaData && !r.pagamentoData ? [{ date: L.addDays(r.fatturaData, 60), title: 'Incasso nota spese ' + (r.numero || '') + ' (' + L.eur(nsCalc(r).totFatt) + ') – da sollecitare' }] : []),
+      events: (r) => (!r.fatturaData && r.dataNota ? [{ date: r.dataNota, title: '🧾 Crea la fattura su Aruba – nota spese ' + (r.numero || '') + ' (' + L.eur(nsCalc(r).totFatt) + ')' }] : r.fatturaData && !r.pagamentoData ? [{ date: L.addDays(r.fatturaData, 60), title: 'Incasso nota spese ' + (r.numero || '') + ' (' + L.eur(nsCalc(r).totFatt) + ') – da sollecitare' }] : []),
     },
     piano: { label: 'Piano', one: 'voce del piano', order: { k: 'updated', dir: -1 }, fields: [], title: (r) => lab('aziende', r.azienda), cols: [] },
     ispezioni: {
@@ -3687,6 +3687,8 @@
     if (!list.length) { root.append(h('div', { class: 'empty' }, 'Nessuna nota spese. Aggiungila con «+ Nuova nota spese» oppure importa il tuo foglio «Conteggio Note Spese» (.xlsx).')); return root; }
     const T = { rimb: 0, km: 0, aut: 0, isp: 0, tot: 0, epap: 0, bollo: 0, fatt: 0 }, dafatt = list.filter((r) => !r.fatturaData), attesa = list.filter((r) => r.fatturaData && !r.pagamentoData), soll = attesa.filter((r) => nsStato(r).k === 'late');
     root.append(tiles([['Da fatturare', dafatt.length + ' · ' + L.eur(r2(dafatt.reduce((t, r) => t + nsCalc(r).tot, 0))), dafatt.length > 0], ['In attesa di pagamento', L.eur(r2(attesa.reduce((t, r) => t + nsCalc(r).totFatt, 0)))], ['Da sollecitare', soll.length, soll.length > 0], ['Incassato', L.eur(r2(list.filter((r) => r.pagamentoData).reduce((t, r) => t + nsCalc(r).totFatt, 0)))]]));
+    if (dafatt.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '🧾 ' + (dafatt.length === 1 ? '1 nota spese' : dafatt.length + ' note spese') + ' da fatturare su Aruba: ' + L.eur(r2(dafatt.reduce((t, r) => t + nsCalc(r).totFatt, 0))) + ' (n. ' + dafatt.map((r) => r.numero || '?').join(', ') + ')'),
+      h('a', { class: 'btn pri', href: 'https://fatturazioneelettronica.aruba.it/', target: '_blank', rel: 'noopener' }, 'Apri Aruba')));
     const HEADS = ['Data nota spese', 'Invio nota spese', 'N.', 'Rimborso km', 'Autostrada', 'Totale rimborso', 'Ispezioni', 'Totale', 'Fattura emessa', '60 gg', 'Data pagamento', 'EPAP 4%', 'Bollo', 'Totale fattura', 'Stato', ''];
     const ch = (r, k) => (v) => { if (v === '' || v == null) delete r[k]; else r[k] = v; r.updated = NOW(); save(); route(); };
     const dIn = (r, k, lab) => { const el = h('input', { type: 'date', 'aria-label': lab, value: r[k] || '', onchange: (e) => ch(r, k)(e.target.value) }); return el; };
@@ -4315,7 +4317,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v212';
+  const APP_VERSION = 'v213';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

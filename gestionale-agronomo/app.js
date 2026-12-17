@@ -2430,7 +2430,7 @@
       h('div', { class: 'gr-bar' }, h('input', { type: 'search', placeholder: 'Cerca in ' + G.t, 'aria-label': 'Cerca', oninput: (e) => { q = e.target.value; draw(); } }), h('span', { class: 'gr-sp' }),
         SEL ? btn('📋 Copia date', caCopiaPrec, '') : null, btn('🖨️', () => window.print(), ''), G.ek && btn('＋', () => openForm(G.ek, null, G.ek === 'qcTrattamenti' ? { data: L.today() } : undefined), 'pri')),
       SEL ? selBar : null,
-      GR_C[ek] ? (() => { const all = G.rows().map((r) => String(GR_C[ek](r) || '').trim()).filter(Boolean), cnt = {}; all.forEach((c) => { cnt[c.toLowerCase()] = (cnt[c.toLowerCase()] || 0) + 1; });
+      GR_C[ek] ? (() => { const all = G.rows().filter((r) => !(GR_Y[ek] && ui.qcAnno) || String(GR_Y[ek](r) || '').slice(0, 4) === ui.qcAnno).map((r) => String(GR_C[ek](r) || '').trim()).filter(Boolean), cnt = {}; all.forEach((c) => { cnt[c.toLowerCase()] = (cnt[c.toLowerCase()] || 0) + 1; });
         const nomi = {}; all.forEach((c) => { nomi[c.toLowerCase()] = c; });
         rows('qcCampi').forEach((c) => { const n = String(c.coltura || '').trim(); if (n && !(n.toLowerCase() in cnt)) { cnt[n.toLowerCase()] = 0; nomi[n.toLowerCase()] = n; } });
         const chip = (v, l, n) => h('a', { class: 'chip' + ((ui.qcColt || '') === v ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcColt = v; route(); } }, l + (n != null ? ' · ' + n : ''));
@@ -4368,7 +4368,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v225';
+  const APP_VERSION = 'v226';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

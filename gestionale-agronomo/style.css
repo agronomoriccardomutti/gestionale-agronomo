@@ -876,3 +876,4 @@ table.ns tr.ns-r-late td{background:rgba(192,57,43,.08)}table.ns tr.ns-r-ok td.c
 @media (prefers-color-scheme:dark){.ns-alert{background:#3d3210;border-color:#7a6320;color:#f3dd9a}}
 
 .ns-invio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}.ns-invio input{padding:6px 8px}
+input.prod-in{width:78px;padding:4px 5px;font-size:14px}

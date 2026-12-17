@@ -243,8 +243,9 @@
         { k: 'campo', l: 'ID campo', t: 'text', req: 1, listFn: () => rows('qcCampi').map((x) => x.idc) },
         { k: 'anno', l: 'Anno (campagna)', t: 'number', step: '1', req: 1, def: new Date().getFullYear() },
         { k: 'fascicolo', l: 'Superficie da fascicolo aziendale vidimato - ha', t: 'number', step: 'any' },
+        { k: 'prodAttesa', l: 'Produzione attesa dell’anno (q/ha) – per la stima degli asporti', t: 'number', step: 'any' },
         { k: 'fio1', l: 'Inizio fioritura', t: 'date' }, { k: 'fio2', l: 'Fine fioritura', t: 'date' }, { k: 'racc', l: 'Data raccolta', t: 'date' }],
-      dlg: { name: () => 'dati annuali del campo', focus: 'fascicolo', rows: [['campo', 'anno'], ['fascicolo'], ['fio1', 'fio2'], ['racc']] },
+      dlg: { name: () => 'dati annuali del campo', focus: 'fascicolo', rows: [['campo', 'anno'], ['fascicolo', 'prodAttesa'], ['fio1', 'fio2'], ['racc']] },
       title: (r) => (r.campo || '') + ' · ' + (r.anno || ''), cols: ['anno', 'fascicolo'],
     },
     qcAsporti: {
@@ -276,7 +277,6 @@
         { k: 'ha', l: 'Superficie - ha', t: 'number', step: 'any' },
         { k: 'nessunaRacc', l: 'Nessuna raccolta (data di raccolta non richiesta)', t: 'checkbox' },
         { k: 'allev', l: 'Ancora in fase di allevamento (fioritura e raccolta non richieste)', t: 'checkbox' },
-        { k: 'prodAttesa', l: 'Produzione attesa (q/ha)', t: 'number', step: 'any' },
         { k: 'note', l: 'Note', t: 'textarea' },
         { k: 'verifica', l: 'Da verificare (compare nel quaderno)', t: 'text' }],
       title: (r) => r.idc, cols: ['coltura', 'ha', 'particelle'],
@@ -2076,12 +2076,12 @@
      è quella finale delle campagne precedenti; le date di fioritura/raccolta di altri anni non vengono riportate */
   /* una volta sola: macchina e data autocertificazione, che stavano nell'anagrafica, diventano l'autocertificazione dell'anno */
   /* dati annuali del campo (superficie da fascicolo, fioritura, raccolta): un record per campo e per anno */
-  const CA_K = ['fascicolo', 'fio1', 'fio2', 'racc'];
+  const CA_K = ['fascicolo', 'prodAttesa', 'fio1', 'fio2', 'racc'];
   let caMig = false;
   const caDi = (idc, anno) => { if (!caMig && rows('qcCampi').some((c) => CA_K.some((k) => c[k] !== undefined))) { caMig = true; try { qcMigraCampiAnno(); } finally { caMig = false; } } return caDi0(idc, anno); };
   const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
-  const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || !c.allev) && !(k === 'racc' && c.nessunaRacc);
+  const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || k === 'prodAttesa' || !c.allev) && !(k === 'racc' && c.nessunaRacc);
   const caVuoto = (v) => v === undefined || v === null || v === '';
   /* copia le date di fioritura e raccolta dell'anno precedente (spostate di un anno) nella campagna mostrata; non sovrascrive le date già inserite */
   const caCopiaPrec = () => {
@@ -2102,7 +2102,7 @@
     if (sel) { const r = tutti.find((x) => +x.anno === sel); return { v: r ? r[k] : '', y: sel }; }
     const r = tutti.find((x) => +x.anno === y0) || tutti[0]; return r ? { v: r[k], y: +r.anno } : { v: '', y: y0 }; };
   const caCell = (c, k) => { const { v, y } = caVal(c, k), vuoto = caVuoto(v), ca = caDi(c.idc, y), y0 = caY();
-    const txt = vuoto ? '' : (k === 'fascicolo' ? L.num(+v) : L.fmtDate(v)) + (!ui.qcAnno && y !== y0 ? ' (' + y + ')' : ''), ap = (e) => { e.stopPropagation(); openForm('qcCampiAnno', ca, ca ? undefined : { campo: c.idc, anno: y }); setTimeout(() => { const el = document.querySelector('#dlg [name="' + k + '"]'); if (el) el.focus(); }, 80); };
+    const txt = vuoto ? '' : (k === 'fascicolo' || k === 'prodAttesa' ? L.num(+v) : L.fmtDate(v)) + (!ui.qcAnno && y !== y0 ? ' (' + y + ')' : ''), ap = (e) => { e.stopPropagation(); openForm('qcCampiAnno', ca, ca ? undefined : { campo: c.idc, anno: y }); setTimeout(() => { const el = document.querySelector('#dlg [name="' + k + '"]'); if (el) el.focus(); }, 80); };
     if (vuoto && !caReq(c, k)) return h('span', { class: 'ca-na', title: 'Non richiesto' }, '–');
     return h('span', { class: 'ca-c' + (vuoto ? ' ca-vuoto' : ''), title: (vuoto ? 'Da inserire per la campagna ' : 'Campagna ') + y + ' – clic per modificare', onclick: ap }, vuoto ? '⚠ da inserire' : txt); };
   const asDi = (coltura, anno) => { const n = (x) => String(x || '').trim().toLowerCase(); return rows('qcAsporti').find((x) => +x.anno === +anno && n(x.coltura) === n(coltura)) || null; };
@@ -2119,7 +2119,7 @@
   const qcMigraCampiAnno = () => { const az = rows('qcAzienda')[0] || {}, y0 = +az.campagna || new Date().getFullYear(); let mod = 0;
     for (const c of rows('qcCampi')) { if (!CA_K.some((k) => c[k] !== undefined)) continue;
       c.legacyAnnuali = Object.assign({}, c.legacyAnnuali, CA_K.reduce((o, k) => (c[k] !== undefined && c[k] !== '' ? Object.assign(o, { [k]: c[k] }) : o), {}));
-      for (const k of CA_K) { const v = c[k]; if (v !== undefined && v !== '' && v != null) { const y = k === 'fascicolo' ? y0 : +String(v).slice(0, 4) || y0; let r = caDi0(c.idc, y); if (!r) { r = { id: uid(), campo: c.idc, anno: y, updated: new Date().toISOString() }; rows('qcCampiAnno').push(r); } if (r[k] === undefined || r[k] === '') r[k] = v; } delete c[k]; mod = 1; } }
+      for (const k of CA_K) { const v = c[k]; if (v !== undefined && v !== '' && v != null) { const y = k === 'fascicolo' || k === 'prodAttesa' ? y0 : +String(v).slice(0, 4) || y0; let r = caDi0(c.idc, y); if (!r) { r = { id: uid(), campo: c.idc, anno: y, updated: new Date().toISOString() }; rows('qcCampiAnno').push(r); } if (r[k] === undefined || r[k] === '') r[k] = v; } delete c[k]; mod = 1; } }
     if (mod) save(); };
   const qcMigraAutocert = () => { const az = rows('qcAzienda')[0]; if (!az || rows('qcAutocert').length || !(az.macchina || az.dataAutocert)) return;
     const y = +az.campagna || +year(); db.data.qcAutocert = [{ id: uid(), anno: y, macchina: az.macchina || '', data: az.dataAutocert || '', updated: NOW() }]; delete az.macchina; delete az.dataAutocert; save(); };
@@ -2134,7 +2134,7 @@
     });
     qcMigraAutocert(); qcMigraCampiAnno(); qcMigraAsporti();
     const ac = rows('qcAutocert').find((x) => +x.anno === anno) || null;
-    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => { const ca = caDi(c.idc, anno) || {}; return Object.assign({}, c, { fascicolo: ca.fascicolo == null ? '' : ca.fascicolo, fio1: ca.fio1 || '', fio2: ca.fio2 || '', racc: ca.racc || '', _ca: ca.id ? ca : null }, ((a) => (a ? { asN: a.asN, asP: a.asP, asK: a.asK, _as: a } : asReg(c.coltura) || {}))(asDi(c.coltura, anno))); }),
+    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => { const ca = caDi(c.idc, anno) || {}; return Object.assign({}, c, { fascicolo: ca.fascicolo == null ? '' : ca.fascicolo, prodAttesa: ca.prodAttesa == null ? '' : ca.prodAttesa, fio1: ca.fio1 || '', fio2: ca.fio2 || '', racc: ca.racc || '', _ca: ca.id ? ca : null }, ((a) => (a ? { asN: a.asN, asP: a.asP, asK: a.asK, _as: a } : asReg(c.coltura) || {}))(asDi(c.coltura, anno))); }),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
   /* nuovo anno di campagna: si parte dal quaderno corrente (azienda, campi, prodotti, giacenze finali -> iniziali) con registri vuoti */
@@ -2368,10 +2368,11 @@
     qcCampi: { t: 'Identificativo dei campi e delle colture', ek: 'qcCampi', rows: () => rows('qcCampi'), cols: [['ID Campo', (r) => r.idc], ['Tipologia', (r) => r.tipologia], ['Coltura', (r) => r.coltura], ['Particelle', (r) => r.particelle], ['Superficie - ha', (r) => r.ha, 1, 0, (r) => (+r.ha > 0 ? h('span', {}, L.num(+r.ha)) : h('span', { class: 'ca-c ca-vuoto', title: 'Superficie da inserire' }, '⚠ da inserire'))], ['Anno impianto', (r) => r.anno, 1],
       ['Fascicolo - ha', (r) => caVal(r, 'fascicolo').v, 1, 0, (r) => caCell(r, 'fascicolo')], ['Inizio fioritura', (r) => caVal(r, 'fio1').v, 0, 'd', (r) => caCell(r, 'fio1')],
       ['Fine fioritura', (r) => caVal(r, 'fio2').v, 0, 'd', (r) => caCell(r, 'fio2')], ['Raccolta', (r) => caVal(r, 'racc').v, 0, 'd', (r) => caCell(r, 'racc')],
-      ['Asporti kg/ha (N · P₂O₅ · K₂O)', (r) => { const a = asCampo(r), p = +r.prodAttesa; return a && p > 0 ? [a.asN, a.asP, a.asK].map((x) => Math.round(x * p)).join(' · ') : ''; }, 0, 0, (r) => { const a = asCampo(r), p = +r.prodAttesa;
+      ['Produzione attesa q/ha', (r) => caVal(r, 'prodAttesa').v, 1, 0, (r) => caCell(r, 'prodAttesa')],
+      ['Asporti kg/ha (N · P₂O₅ · K₂O)', (r) => { const a = asCampo(r), p = +caVal(r, 'prodAttesa').v; return a && p > 0 ? [a.asN, a.asP, a.asK].map((x) => Math.round(x * p)).join(' · ') : ''; }, 0, 0, (r) => { const a = asCampo(r), p = +caVal(r, 'prodAttesa').v;
         if (r.tipologia !== 'Fruttifero') return h('span', { class: 'ca-na' }, '–'); if (!a) return h('span', { class: 'ca-c ca-vuoto', title: 'Coltura non presente nella tabella regionale: carica i coefficienti in «Asporti»' }, '⚠ coefficienti'); if (!(p > 0)) return h('span', { class: 'ca-c ca-vuoto', title: 'Indica la produzione attesa del campo' }, '⚠ produzione attesa');
         return h('span', { title: 'Coefficiente (kg/q) × produzione attesa ' + L.num(p) + ' q/ha' + (a.asReg ? ' · coefficienti Regione Piemonte' : ' · coefficienti inseriti da te') }, [a.asN, a.asP, a.asK].map((x) => L.num(Math.round(x * p))).join(' · ')); }],
-      ['Asporti totali kg (N · P₂O₅ · K₂O)', (r) => { const a = asCampo(r), p = +r.prodAttesa, ha = +r.ha; return a && p > 0 && ha > 0 ? [a.asN, a.asP, a.asK].map((x) => Math.round(x * p * ha)).join(' · ') : ''; }, 0, 0, (r) => { const a = asCampo(r), p = +r.prodAttesa, ha = +r.ha; return r.tipologia === 'Fruttifero' && a && p > 0 && ha > 0 ? h('span', { title: 'Asporto kg/ha × superficie ' + L.num(ha) + ' ha' }, [a.asN, a.asP, a.asK].map((x) => L.num(Math.round(x * p * ha))).join(' · ')) : h('span', { class: 'ca-na' }, '–'); }]] },
+      ['Asporti totali kg (N · P₂O₅ · K₂O)', (r) => { const a = asCampo(r), p = +caVal(r, 'prodAttesa').v, ha = +r.ha; return a && p > 0 && ha > 0 ? [a.asN, a.asP, a.asK].map((x) => Math.round(x * p * ha)).join(' · ') : ''; }, 0, 0, (r) => { const a = asCampo(r), p = +caVal(r, 'prodAttesa').v, ha = +r.ha; return r.tipologia === 'Fruttifero' && a && p > 0 && ha > 0 ? h('span', { title: 'Asporto kg/ha × superficie ' + L.num(ha) + ' ha' }, [a.asN, a.asP, a.asK].map((x) => L.num(Math.round(x * p * ha))).join(' · ')) : h('span', { class: 'ca-na' }, '–'); }]] },
     qcTrattamenti: { t: 'Registro dei trattamenti fitosanitari', ek: 'qcTrattamenti', rows: () => rows('qcTrattamenti'), cols: [['Data', (r) => r.data, 0, 'd'], ['ID Campo', (r) => r.campo], ['Prodotto', (r) => r.prodotto], ['Avversità', (r) => r.avversita], ['Fase', (r) => r.fase], ['Dose /ha', (r) => r.doseHa, 1], ['Quantità', (r) => r.quantita, 1]], ord: ['Data', -1] },
     qcSemine: { t: 'Registro fertilizzazioni e semine', ek: 'qcSemine', rows: () => rows('qcSemine'), cols: [['Data', (r) => r.data, 0, 'd'], ['Prodotto', (r) => r.prodotto], ['Campi', (r) => r.campi], ['Ha', (r) => r.ha, 1], ['Quantità (kg)', (r) => r.quantita, 1], ['Dose /ha', (r) => r.doseHa, 1], ['Tipo', (r) => r.tipo]], ord: ['Data', -1] },
     qcOperazioni: { t: 'Registro operazioni colturali', ek: 'qcOperazioni', rows: () => rows('qcOperazioni'), cols: [['Data', (r) => r.data, 0, 'd'], ['Operazione', (r) => r.operazione], ['Campi', (r) => r.campi], ['Note', (r) => r.note]], ord: ['Data', -1] },
@@ -2439,8 +2440,8 @@
     if (ek === 'qcCampi') { const T3 = (x) => caReq(r, x); const anniC = rows('qcCampiAnno').filter((x) => x.campo === r.idc).sort((a, b) => b.anno - a.anno);
       return [['Registro dei Trattamenti Fitosanitari', f(rows('qcTrattamenti').filter((t) => t.campo === r.idc)), tr.filter((c) => c[0] !== 'ID Campo'), 'qcTrattamenti', { campo: r.idc, ha: r.ha, data: T }, 'quantita'],
         ['Stima asporti', rows('qcAsporti').filter((a) => String(a.coltura || '').toLowerCase() === String(r.coltura || '').toLowerCase()).sort((a, b) => b.anno - a.anno),
-          [['Anno', (x) => x.anno], ['Superficie - ha', () => r.ha, 1], ['Produzione attesa (q/ha)', () => r.prodAttesa, 1], ['Azoto – asporto unitario', (x) => x.asN, 1], ['Fosforo – asporto unitario', (x) => x.asP, 1], ['Potassio – asporto unitario', (x) => x.asK, 1]], 'qcAsporti', { coltura: r.coltura, anno: caY() }],
-        ['Registro Campo', anniC, [['Campagna', (x) => x.anno], ['Superficie fascicolo - ha', (x) => x.fascicolo, 1, 0, 0, () => T3('fascicolo')], ['Data fioritura', (x) => x.fio1, 0, 'd', 0, () => T3('fio1')], ['Fine fioritura', (x) => x.fio2, 0, 'd', 0, () => T3('fio2')], ['Data raccolta', (x) => x.racc, 0, 'd', 0, () => T3('racc')]], 'qcCampiAnno',
+          [['Anno', (x) => x.anno], ['Superficie - ha', () => r.ha, 1], ['Produzione attesa (q/ha)', (x) => (caDi0(r.idc, x.anno) || {}).prodAttesa, 1], ['Azoto – asporto unitario', (x) => x.asN, 1], ['Fosforo – asporto unitario', (x) => x.asP, 1], ['Potassio – asporto unitario', (x) => x.asK, 1]], 'qcAsporti', { coltura: r.coltura, anno: caY() }],
+        ['Registro Campo', anniC, [['Campagna', (x) => x.anno], ['Superficie fascicolo - ha', (x) => x.fascicolo, 1, 0, 0, () => T3('fascicolo')], ['Data fioritura', (x) => x.fio1, 0, 'd', 0, () => T3('fio1')], ['Fine fioritura', (x) => x.fio2, 0, 'd', 0, () => T3('fio2')], ['Data raccolta', (x) => x.racc, 0, 'd', 0, () => T3('racc')], ['Produzione attesa q/ha', (x) => x.prodAttesa, 1]], 'qcCampiAnno',
           { campo: r.idc, anno: (anniC.some((x) => +x.anno === caY()) ? Math.max(...anniC.map((x) => +x.anno)) + 1 : caY()) }, null, true],
         ['Registro Fertilizzazioni', f(rows('qcSemine').filter((o) => ids(o.campi).includes(r.idc))), se, 'qcSemine', { campi: r.idc, ha: r.ha }, 'quantita'],
         ['Operazioni colturali', f(rows('qcOperazioni').filter((o) => ids(o.campi).includes(r.idc))), op, 'qcOperazioni', { campi: r.idc }]]; }
@@ -4359,7 +4360,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v217';
+  const APP_VERSION = 'v218';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -3663,31 +3663,52 @@
 
   function viewNoteSpese() {
     const list = rows('noteSpese').slice().sort((a, b) => (a.dataNota || '').localeCompare(b.dataNota || '') || String(a.numero || '').localeCompare(String(b.numero || ''), 'it', { numeric: true }));
-    const fi = h('input', { type: 'file', accept: '.xlsx', hidden: true });
+    const fi = h('input', { type: 'file', accept: '.xlsx', multiple: true, hidden: true });
     const ser = (v) => (typeof v === 'number' && v > 20000 ? L.addDays('1899-12-30', Math.round(v)) : /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '');
     fi.addEventListener('change', async () => {
       try {
         if (typeof DecompressionStream === 'undefined') throw new Error('Browser troppo vecchio');
-        const c = await L.xlsxCells(await fi.files[0].arrayBuffer()), col = {};
-        Object.keys(c).filter((k) => /^[A-Z]+1$/.test(k)).forEach((k) => { col[String(c[k]).trim().toLowerCase()] = k.replace(/\d/g, ''); });
-        const NK = ['nota spese', 'n.', 'n', 'n°', 'numero', 'num.', 'nr.', 'n. nota spese']; const nk = NK.find((k) => col[k]); if (nk) col['nota spese'] = col[nk];
-        if (!col['nota spese'] || !col['data nota spese']) throw new Error('Non riconosco le colonne del foglio (servono il numero della nota, «N.» o «Nota Spese», e «Data Nota Spese»)');
-        const bk = ['bollo', 'colonna 2'].find((k) => col[k]), ek2 = col['epap'] || col['epap 4%'];
-        const nrows = [...new Set(Object.keys(c).map((k) => +k.replace(/\D/g, '')))].filter((n) => n > 1).sort((a, b) => a - b);
-        const v = (n, name) => (col[name] ? c[col[name] + n] : undefined), num = (x) => (typeof x === 'number' ? r2(x) : undefined);
-        let add = 0, dup = 0;
-        for (const n of nrows) {
-          const raw = v(n, 'nota spese'), numero = raw == null ? '' : typeof raw === 'number' ? String(Math.round(raw)).padStart(2, '0') : String(raw).trim(), dn = ser(v(n, 'data nota spese'));
-          if (!numero || !dn) continue;
-          const yr = dn.slice(0, 4), same = (x) => parseInt(x.numero, 10) === parseInt(numero, 10) && String(x.dataNota || '').slice(0, 4) === yr;
-          if (rows('noteSpese').some(same)) { dup++; continue; }
-          const rec = { id: uid(), numero, dataNota: dn, rimborsoKm: num(v(n, 'rimborso km')), autostrada: num(v(n, 'autostrada')), ispezioni: num(v(n, 'ispezioni')), fatturaData: ser(v(n, 'fattura emessa')), pagamentoData: ser(v(n, 'data pagamento')), updated: NOW() };
-          const bo = bk ? c[col[bk] + n] : undefined, ep = ek2 ? c[ek2 + n] : undefined, tt = nsCalc(rec).tot;
-          if (typeof bo === 'number' && bo !== 2 && tt > 0) rec.bollo = r2(bo);
-          if (typeof ep === 'number' && ep === 0 && tt > 0) rec.noEpap = true;
-          rows('noteSpese').push(rec); add++;
+        let add = 0, dup = 0, skip = 0; const files = [...fi.files];
+        for (const file of files) {
+          const c = await L.xlsxCells(await file.arrayBuffer());
+          if (String(c.A3 || '').trim().toLowerCase() === 'n' && /operatore/i.test(c.B3 || '')) {
+            // file singolo: nota spese ispettori (modello EcoGruppo) -> una riga del resoconto
+            const m = /(\d{1,3})\D+(20\d\d)/.exec(file.name); let numero = m ? m[1].padStart(2, '0') : '', anno = m ? m[2] : '';
+            const dts = [], tot = { km: 0, aut: 0, isp: 0 }; let nIsp = 0;
+            for (let n = 5; n <= 26; n++) {
+              if (c['B' + n] == null && c['D' + n] == null) continue;
+              const km = +c['G' + n] || 0, ex = +c['H' + n] || 0, al = +c['K' + n] || 0, mv = c['M' + n];
+              const k = L.notaCalc({ km, kmExtra: ex, altre: al, complessita: c['L' + n], importo: typeof mv === 'number' ? mv : undefined });
+              tot.km += k.speseKm; tot.aut += al; tot.isp += k.compenso || 0; nIsp++; const d = ser(c['D' + n]); if (d) dts.push(d);
+            }
+            dts.sort(); if (!nIsp) { skip++; continue; }
+            if (!anno) anno = (dts[dts.length - 1] || L.today()).slice(0, 4);
+            if (!numero) { numero = String(prompt('Numero progressivo della nota spese del file «' + file.name + '» (anno ' + anno + ')', '') || '').trim().padStart(2, '0'); if (!/^\d+$/.test(numero.replace(/^0+/, '') || '0') || numero === '00') { skip++; continue; } }
+            const dn = dts[dts.length - 1] || (anno + '-01-01');
+            if (rows('noteSpese').some((x) => parseInt(x.numero, 10) === parseInt(numero, 10) && String(x.dataNota || '').slice(0, 4) === anno)) { dup++; continue; }
+            rows('noteSpese').push({ id: uid(), numero, dataNota: dn, rimborsoKm: r2(tot.km), autostrada: r2(tot.aut), ispezioni: r2(tot.isp), note: 'Importata dal file ' + file.name + ' (' + nIsp + ' ispezioni, ' + (c.I2 || '') + '). La data nota è l’ultima ispezione: correggila con la data di invio.', updated: NOW() }); add++;
+            continue;
+          }
+          const col = {};
+          Object.keys(c).filter((k) => /^[A-Z]+1$/.test(k)).forEach((k) => { col[String(c[k]).trim().toLowerCase()] = k.replace(/\d/g, ''); });
+          const NK = ['nota spese', 'n.', 'n', 'n°', 'numero', 'num.', 'nr.', 'n. nota spese']; const nk = NK.find((k) => col[k]); if (nk) col['nota spese'] = col[nk];
+          if (!col['nota spese'] || !col['data nota spese']) throw new Error('Non riconosco il file «' + file.name + '»: non è né il foglio riassuntivo (con «N.» e «Data Nota Spese») né una nota spese ispettori');
+          const bk = ['bollo', 'colonna 2'].find((k) => col[k]), ek2 = col['epap'] || col['epap 4%'];
+          const nrows = [...new Set(Object.keys(c).map((k) => +k.replace(/\D/g, '')))].filter((n) => n > 1).sort((a, b) => a - b);
+          const v = (n, name) => (col[name] ? c[col[name] + n] : undefined), num = (x) => (typeof x === 'number' ? r2(x) : undefined);
+          for (const n of nrows) {
+            const raw = v(n, 'nota spese'), numero = raw == null ? '' : typeof raw === 'number' ? String(Math.round(raw)).padStart(2, '0') : String(raw).trim(), dn = ser(v(n, 'data nota spese'));
+            if (!numero || !dn) continue;
+            const yr = dn.slice(0, 4), same = (x) => parseInt(x.numero, 10) === parseInt(numero, 10) && String(x.dataNota || '').slice(0, 4) === yr;
+            if (rows('noteSpese').some(same)) { dup++; continue; }
+            const rec = { id: uid(), numero, dataNota: dn, rimborsoKm: num(v(n, 'rimborso km')), autostrada: num(v(n, 'autostrada')), ispezioni: num(v(n, 'ispezioni')), fatturaData: ser(v(n, 'fattura emessa')), pagamentoData: ser(v(n, 'data pagamento')), updated: NOW() };
+            const bo = bk ? c[col[bk] + n] : undefined, ep = ek2 ? c[ek2 + n] : undefined, tt = nsCalc(rec).tot;
+            if (typeof bo === 'number' && bo !== 2 && tt > 0) rec.bollo = r2(bo);
+            if (typeof ep === 'number' && ep === 0 && tt > 0) rec.noEpap = true;
+            rows('noteSpese').push(rec); add++;
+          }
         }
-        save(); route(); toast(add + ' note importate' + (dup ? ' (' + dup + ' già presenti)' : ''));
+        fi.value = ''; save(); route(); toast(add + ' note importate' + (dup ? ' (' + dup + ' già presenti)' : '') + (skip ? ' · ' + skip + ' file saltati' : ''));
       } catch (e) { toast('Errore: ' + e.message); }
     });
     const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova nota spese', () => openForm('noteSpese', null, { numero: String(list.length + 1).padStart(2, '0') }), 'pri'), btn('📥 Importa dal foglio Excel', () => fi.click(), ''), fi));
@@ -4330,7 +4351,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v215';
+  const APP_VERSION = 'v216';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -2432,6 +2432,7 @@
       SEL ? selBar : null,
       GR_C[ek] ? (() => { const all = G.rows().map((r) => String(GR_C[ek](r) || '').trim()).filter(Boolean), cnt = {}; all.forEach((c) => { cnt[c.toLowerCase()] = (cnt[c.toLowerCase()] || 0) + 1; });
         const nomi = {}; all.forEach((c) => { nomi[c.toLowerCase()] = c; });
+        rows('qcCampi').forEach((c) => { const n = String(c.coltura || '').trim(); if (n && !(n.toLowerCase() in cnt)) { cnt[n.toLowerCase()] = 0; nomi[n.toLowerCase()] = n; } });
         const chip = (v, l, n) => h('a', { class: 'chip' + ((ui.qcColt || '') === v ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcColt = v; route(); } }, l + (n != null ? ' · ' + n : ''));
         return h('div', { class: 'chips qc-colt' }, chip('', 'Tutte', all.length), ...Object.keys(cnt).sort().map((k) => chip(k, PLUR[k] || nomi[k], cnt[k]))); })() : null,
       h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, th, tb)));
@@ -4367,7 +4368,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v224';
+  const APP_VERSION = 'v225';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

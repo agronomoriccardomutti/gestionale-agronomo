@@ -2490,9 +2490,10 @@
         h('div', { class: 'bar' }, btn('＋ Aggiungi campagna ' + (Math.max(...anniR) + 1), () => { rows('qcCampiAnno').push({ id: uid(), campo: rec.idc, anno: Math.max(...anniR) + 1, updated: NOW() }); save(); route(); }, '')));
     };
     caAgg();
+    const RC_DEL = ['qcAsporti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
     const rel = qcRels(R.ek, rec).map(([nome, list, cols, tek, preset, sk, tutti]) => R.ek === 'qcCampi' && nome === 'Registro Campo' ? caTabella() : h('section', { class: 'rc-rel' }, h('h3', {}, nome + ' (' + list.length + ')'),
-      list.length ? h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c[2] ? 'gr-r' : '' }, c[0])))),
-        h('tbody', {}, ...list.map((x) => h('tr', { onclick: () => apri(tek, x.id) }, ...cols.map((c) => h('td', { class: (c[2] ? 'gr-r' : '') + (c[5] && c[5]() && caVuoto(c[1](x)) ? ' ca-vuoto' : '') }, c[1](x) == null || c[1](x) === '' ? (c[5] && c[5]() ? '⚠ da inserire' : '') : c[3] === 'd' ? L.fmtDate(c[1](x)) : c[2] && typeof c[1](x) === 'number' ? L.num(c[1](x)) : String(c[1](x)))))),
+      list.length ? h('div', { class: 'gr-w' }, h('table', { class: 'gr-tab' }, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c[2] ? 'gr-r' : '' }, c[0])), RC_DEL.includes(tek) ? h('th', {}, '') : null)),
+        h('tbody', {}, ...list.map((x) => h('tr', { onclick: () => apri(tek, x.id) }, ...cols.map((c) => h('td', { class: (c[2] ? 'gr-r' : '') + (c[5] && c[5]() && caVuoto(c[1](x)) ? ' ca-vuoto' : '') }, c[1](x) == null || c[1](x) === '' ? (c[5] && c[5]() ? '⚠ da inserire' : '') : c[3] === 'd' ? L.fmtDate(c[1](x)) : c[2] && typeof c[1](x) === 'number' ? L.num(c[1](x)) : String(c[1](x)))), RC_DEL.includes(tek) ? h('td', { onclick: (e) => e.stopPropagation() }, delBtn(tek, x, 'Eliminare questa riga? Non si può annullare.')) : null)),
           sk ? h('tr', { class: 'rc-sum' }, ...cols.map((c, j) => h('td', { class: c[2] ? 'gr-r' : '' }, j === 0 ? 'Σ' : c[0].toLowerCase().includes('quantit') ? L.num(sum(list, sk)) : ''))) : null))) : h('p', { class: 'note' }, 'Nessun elemento.'),
       h('div', { class: 'bar' }, btn('＋ Crea scheda', () => openForm(tek, null, preset), ''))));
     return h('div', { class: 'rc' },
@@ -4361,7 +4362,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v219';
+  const APP_VERSION = 'v220';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

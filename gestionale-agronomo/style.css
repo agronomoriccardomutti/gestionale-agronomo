@@ -874,3 +874,5 @@ table.ns tr.ns-r-late td{background:rgba(192,57,43,.08)}table.ns tr.ns-r-ok td.c
 .ns-alert{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:10px;background:#fff3cd;border:1px solid #e0b64a;color:#5c4400;font-weight:600}
 .ns-alert a.btn{white-space:nowrap;text-decoration:none;padding:7px 14px;border-radius:8px;background:#2e6b43;color:#fff}
 @media (prefers-color-scheme:dark){.ns-alert{background:#3d3210;border-color:#7a6320;color:#f3dd9a}}
+
+.ns-invio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}.ns-invio input{padding:6px 8px}

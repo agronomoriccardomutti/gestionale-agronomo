@@ -3838,6 +3838,7 @@
   const delRec = (ek, r, msg) => { if (!confirm(msg)) return; if (ENT[ek].onDelete) ENT[ek].onDelete(r); tombstone(ek, r.id); db.data[ek] = rows(ek).filter((x) => x.id !== r.id); save(); route(); toast('Eliminato'); };
   const delBtn = (ek, r, msg) => h('button', { type: 'button', class: 'rowdel', title: 'Elimina', 'aria-label': 'Elimina', onclick: (e) => { e.stopPropagation(); delRec(ek, r, msg); } }, '🗑️');
   // nota spese di un periodo -> riga del resoconto (creata o aggiornata al download)
+  const notaOf = (p) => { const n = parseInt(p.notaNum, 10), yr = String((p.chiusura || p.avvio || L.today()).slice(0, 4)); return rows('noteSpese').find((x) => x.periodo === p.id) || (n >= 1 ? rows('noteSpese').find((x) => parseInt(x.numero, 10) === n && String(x.dataNota || '').slice(0, 4) === yr) : null) || null; };
   const notaRecord = (p, st) => {
     const n = parseInt(p.notaNum, 10); if (!(n >= 1)) return;
     const yr = String((p.chiusura || p.avvio || L.today()).slice(0, 4));
@@ -3991,9 +3992,14 @@
         toast(rr.length > 22 ? 'Il modello ha 22 righe: le altre sono escluse' : 'Scaricata: ' + fname);
       } catch (e) { toast('Errore: ' + e.message); }
     };
+    const invio = () => { const r = notaOf(p); const inp = h('input', { type: 'date', 'aria-label': 'Nota spese inviata il', value: (r && r.dataNota) || '', onchange: (e) => {
+        const rec = notaOf(p) || (notaRecord(p, periodoStats(p)), notaOf(p)); if (!rec) { e.target.value = ''; return toast('Prima scarica la nota spese: così le do il numero progressivo'); }
+        if (e.target.value) rec.dataNota = e.target.value; rec.updated = NOW(); save(); route(); toast('Data di invio salvata'); } });
+      return h('div', { class: 'ns-invio' }, h('label', {}, '✉️ Nota spese inviata il ', inp), r ? h('span', { class: 'note' }, ' · nota n. ' + (r.numero || '?') + (r.fatturaData ? ' · fatturata' : r.dataNota ? ' · ' + Math.max(0, L.diffDays(r.dataNota, L.today())) + ' giorni trascorsi, da fatturare' : '') + ' ') : h('span', { class: 'note' }, ' · si crea quando scarichi la nota spese '), r ? h('a', { href: '#/ispezioni/noteSpese' }, 'Vai al resoconto →') : null); };
     const root = h('div', {}, h('p', {}, h('a', { href: '#/ispezioni/periodi' }, '← Periodi')), h('h2', {}, '📋 ' + T),
       h('div', { class: 'row3' }, fld('Anno lavorativo', anno), fld('Avvio trimestre', av), fld('Chiusura trimestre', ch)),
       lbl && h('p', { class: 'note' }, 'Ispezioni BIO effettuate nel mese di ' + lbl),
+      invio(),
       h('div', { class: 'bar' }, btn('📥 Importa Modello 22', () => openImport22(id), 'pri'), btn('+ Azienda', addAz, ''), btn('Spunta tutte', all(true), ''), btn('Togli tutte', all(false), ''),
         btn('⬇️ Nota spese (Excel)', download, ''), btn('Modifica periodo', () => openForm('periodi', p), '')),
       h('p', { class: 'note' }, 'Il Modello 22 elenca le aziende del trimestre: spunta quelle da ispezionare. Km a ' + L.eur(L.KM_EURO) + '/km; importo dall\'azienda o dalla complessità (Basso 80 · Medio 90 · Alto 110 · Altro combinato 40 · Altro singolo 70). Si salva da solo.'));
@@ -4317,7 +4323,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v213';
+  const APP_VERSION = 'v214';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

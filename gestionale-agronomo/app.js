@@ -2393,6 +2393,7 @@
     if (ek === 'qcAzienda' && rows('qcAzienda')[0]) { const a = rows('qcAzienda')[0]; if (!ui.qcRec || ui.qcRec.from !== ek) ui.qcRec = { ek, id: a.id, from: ek, ids: [a.id], prev: [] }; }
     if (ui.qcRec && ui.qcRec.from === ek) return viewRecord();
     if (G.rows.toString().includes('Quaderno') && !window.Quaderno) { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = () => route(); document.head.append(sc); }
+    const DEL_OK = ['qcAsporti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'qcAutocert'];
     let ord = G.ord ? [G.cols.findIndex((c) => c[0] === G.ord[0]), G.ord[1]] : [0, 1], q = '';
     const SEL = ek === 'qcCampi', selBar = h('div', { class: 'gr-sel' });
     if (SEL && !(ui.qcSel instanceof Set)) ui.qcSel = new Set();
@@ -2408,9 +2409,9 @@
       const c = G.cols[ord[0]]; list = list.slice().sort((a, b) => { const x = c[1](a), y = c[1](b); if ((x == null || x === '') && !(y == null || y === '')) return 1; if (!(x == null || x === '') && (y == null || y === '')) return -1;
         return (c[2] ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'it', { numeric: true })) * ord[1]; });
       vis = list;
-      th.replaceChildren(h('tr', {}, SEL ? h('th', { class: 'gr-n' }, h('input', { type: 'checkbox', title: 'Seleziona tutti i visibili', checked: list.length && list.every((r) => ui.qcSel.has(r.id)), onchange: (e) => { list.forEach((r) => (e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id))); draw(); } })) : h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : '')))));
-      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc, ci) => h('td', { class: cc[2] ? 'gr-r' : '' }, ek === 'qcCampi' && ci === 0 ? idChip(r) : cc[4] ? cc[4](r) : show(cc, r)))))
-        : [h('tr', {}, h('td', { colspan: G.cols.length + 1, class: 'note' }, 'Nessun dato.'))]));
+      th.replaceChildren(h('tr', {}, SEL ? h('th', { class: 'gr-n' }, h('input', { type: 'checkbox', title: 'Seleziona tutti i visibili', checked: list.length && list.every((r) => ui.qcSel.has(r.id)), onchange: (e) => { list.forEach((r) => (e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id))); draw(); } })) : h('th', { class: 'gr-n' }, ''), ...G.cols.map((cc, i) => h('th', { class: cc[2] ? 'gr-r' : '', onclick: () => { ord = [i, ord[0] === i ? -ord[1] : 1]; draw(); } }, cc[0] + (ord[0] === i ? (ord[1] > 0 ? ' ▲' : ' ▼') : ''))), DEL_OK.includes(G.ek) ? h('th', { class: 'gr-n' }, '') : null));
+      tb.replaceChildren(...(list.length ? list.map((r, i) => h('tr', { onclick: () => { const t = G.ek || G.open, rid = r._r ? r._r.id : r.id; if (rows(t).some((x) => x.id === rid)) { ui.qcRec = { ek: t, id: rid, from: ek, ids: list.map((x) => (x._r ? x._r.id : x.id)), prev: [] }; route(); } } }, SEL ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ui.qcSel.has(r.id), onchange: (e) => { e.target.checked ? ui.qcSel.add(r.id) : ui.qcSel.delete(r.id); draw(); } })) : h('td', { class: 'gr-n' }, String(i + 1)), ...G.cols.map((cc, ci) => h('td', { class: cc[2] ? 'gr-r' : '' }, ek === 'qcCampi' && ci === 0 ? idChip(r) : cc[4] ? cc[4](r) : show(cc, r))), DEL_OK.includes(G.ek) && !r._r ? h('td', { class: 'gr-n', onclick: (e) => e.stopPropagation() }, delBtn(G.ek, r, 'Eliminare questa riga? Non si può annullare.')) : DEL_OK.includes(G.ek) ? h('td', {}) : null))
+        : [h('tr', {}, h('td', { colspan: G.cols.length + 2, class: 'note' }, 'Nessun dato.'))]));
       if (SEL) { const tutti = G.rows(), scelti = tutti.filter((r) => ui.qcSel.has(r.id)), ha = scelti.reduce((t, r) => t + (+r.ha || 0), 0), idc = scelti.map((r) => r.idc);
         selBar.replaceChildren(...(scelti.length ? [h('b', {}, scelti.length + ' campi · ' + L.num(Math.round(ha * 10000) / 10000) + ' ha'), h('span', {}, 'Inserisci su questi campi:'),
           btn('💧 Trattamento', () => openForm('qcTrattamenti', null, { campo: idc[0], ha: scelti[0].ha, data: L.today(), _altri: idc.slice(1) }), 'pri'),
@@ -4360,7 +4361,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v218';
+  const APP_VERSION = 'v219';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

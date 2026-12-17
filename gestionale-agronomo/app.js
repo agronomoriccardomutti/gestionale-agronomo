@@ -3683,22 +3683,33 @@
         save(); route(); toast(add + ' note importate' + (dup ? ' (' + dup + ' già presenti)' : ''));
       } catch (e) { toast('Errore: ' + e.message); }
     });
-    const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova nota spese', () => openForm('noteSpese', null, { numero: String(list.length + 1).padStart(2, '0') }), 'pri'), btn('📥 Importa dal foglio Excel', () => fi.click(), ''), btn('⬇️ Resoconto Excel', async () => { try { await deliver(resocontoXlsx(list), 'Resoconto_Note_Spese_' + L.today().slice(0, 4) + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Resoconto pronto'); } catch (e) { toast('Errore: ' + e.message); } }, ''), fi));
+    const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova nota spese', () => openForm('noteSpese', null, { numero: String(list.length + 1).padStart(2, '0') }), 'pri'), btn('📥 Importa dal foglio Excel', () => fi.click(), ''), fi));
     if (!list.length) { root.append(h('div', { class: 'empty' }, 'Nessuna nota spese. Aggiungila con «+ Nuova nota spese» oppure importa il tuo foglio «Conteggio Note Spese» (.xlsx).')); return root; }
     const T = { rimb: 0, km: 0, aut: 0, isp: 0, tot: 0, epap: 0, bollo: 0, fatt: 0 }, dafatt = list.filter((r) => !r.fatturaData), attesa = list.filter((r) => r.fatturaData && !r.pagamentoData), soll = attesa.filter((r) => nsStato(r).k === 'late');
     root.append(tiles([['Da fatturare', dafatt.length + ' · ' + L.eur(r2(dafatt.reduce((t, r) => t + nsCalc(r).tot, 0))), dafatt.length > 0], ['In attesa di pagamento', L.eur(r2(attesa.reduce((t, r) => t + nsCalc(r).totFatt, 0)))], ['Da sollecitare', soll.length, soll.length > 0], ['Incassato', L.eur(r2(list.filter((r) => r.pagamentoData).reduce((t, r) => t + nsCalc(r).totFatt, 0)))]]));
+    const HEADS = ['Data nota spese', 'Invio nota spese', 'N.', 'Rimborso km', 'Autostrada', 'Totale rimborso', 'Ispezioni', 'Totale', 'Fattura emessa', '60 gg', 'Data pagamento', 'EPAP 4%', 'Bollo', 'Totale fattura', 'Stato', ''];
+    const ch = (r, k) => (v) => { if (v === '' || v == null) delete r[k]; else r[k] = v; r.updated = NOW(); save(); route(); };
+    const dIn = (r, k, lab) => { const el = h('input', { type: 'date', 'aria-label': lab, value: r[k] || '', onchange: (e) => ch(r, k)(e.target.value) }); return el; };
+    const mIn = (r, k, lab) => decIn(() => r[k], ch(r, k), lab, 'score', true);
     const body = list.map((r) => {
       const k = nsCalc(r), st = nsStato(r); T.km += +r.rimborsoKm || 0; T.aut += +r.autostrada || 0; T.rimb += k.rimb; T.isp += +r.ispezioni || 0; T.tot += k.tot; T.epap += k.epap; T.bollo += k.bollo; T.fatt += k.totFatt;
-      const money = (x) => h('td', { class: 'r' }, x ? L.eur(+x) : '');
-      return h('tr', { class: 'clk', tabindex: '0', onclick: () => openForm('noteSpese', r), onkeydown: (ev) => { if (ev.key === 'Enter') openForm('noteSpese', r); } },
-        h('td', {}, r.numero || ''), h('td', {}, r.dataNota ? L.fmtDate(r.dataNota) : ''), h('td', {}, !r.fatturaData && r.dataNota ? L.diffDays(r.dataNota, L.today()) + ' giorni trascorsi' : ''),
-        money(r.rimborsoKm), money(r.autostrada), money(k.rimb), money(r.ispezioni), money(k.tot), h('td', {}, r.fatturaData ? L.fmtDate(r.fatturaData) : ''),
-        h('td', {}, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, r.pagamentoData ? L.fmtDate(r.pagamentoData) : ''),
-        money(k.epap), money(k.bollo), money(k.totFatt), h('td', {}, h('span', { class: 'ns-' + st.k }, st.k === 'ok' ? '✓ Pagata' : st.k === 'todo' ? 'Da fatturare' : st.k === 'late' ? '⚠️ Sollecitare' : r.fatturaData ? 'In attesa' : '')), h('td', {}, delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
+      const money = (x, b) => h('td', { class: 'r' + (b ? ' tot' : '') }, x ? (b ? h('b', {}, L.eur(+x)) : L.eur(+x)) : '');
+      const sol = r.fatturaData && !r.pagamentoData && st.k === 'late';
+      const tr = h('tr', { class: 'nsr ns-r-' + st.k },
+        h('td', {}, dIn(r, 'dataNota', 'Data nota spese')), h('td', { class: 'inv' }, !r.fatturaData && r.dataNota ? L.diffDays(r.dataNota, L.today()) + ' giorni trascorsi' : ''),
+        h('td', { class: 'c' }, h('a', { href: '#', title: 'Apri la scheda completa', onclick: (e) => { e.preventDefault(); openForm('noteSpese', r); } }, r.numero || '—')),
+        h('td', {}, mIn(r, 'rimborsoKm', 'Rimborso km')), h('td', {}, mIn(r, 'autostrada', 'Autostrada')), money(k.rimb), h('td', {}, mIn(r, 'ispezioni', 'Ispezioni')), money(k.tot, 1),
+        h('td', {}, dIn(r, 'fatturaData', 'Fattura emessa')), h('td', { class: 'gg' }, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, dIn(r, 'pagamentoData', 'Data pagamento')),
+        money(k.epap), money(k.bollo), money(k.totFatt, 1), h('td', {}, h('span', { class: 'ns-' + st.k }, st.k === 'ok' ? '✓ Pagata' : st.k === 'todo' ? 'Da fatturare' : st.k === 'late' ? '⚠️ Sollecitare' : r.fatturaData ? 'In attesa' : '')),
+        h('td', { class: 'xx' }, delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
+      [...tr.children].forEach((td, i) => { td.dataset.l = HEADS[i]; });
+      return tr;
     });
-    root.append(h('div', { class: 'scroll' }, h('table', { class: 'g' },
-      h('thead', {}, h('tr', {}, ['Nota spese', 'Data nota', 'Invio nota spese', 'Rimborso km', 'Autostrada', 'Totale rimborso', 'Ispezioni', 'Totale', 'Fattura emessa', '60 gg', 'Data pagamento', 'EPAP 4%', 'Bollo', 'Totale fattura', 'Stato', ''].map((x) => h('th', {}, x)))),
-      h('tbody', {}, body), h('tfoot', {}, h('tr', {}, h('td', { colspan: 3 }, 'Σ'), ...[T.km, T.aut, T.rimb, T.isp, T.tot].map((x) => h('td', { class: 'r' }, L.eur(r2(x)))), h('td', { colspan: 3 }), ...[T.epap, T.bollo, T.fatt].map((x) => h('td', { class: 'r' }, L.eur(r2(x)))), h('td', {}), h('td', {}))))));
+    const sg = (x) => h('td', { class: 'r tot' }, h('b', {}, L.eur(r2(x))));
+    const foot = h('tr', { class: 'nsf' }, h('td', { class: 'sg' }, 'TOTALI'), h('td'), h('td'), ...[T.km, T.aut, T.rimb, T.isp, T.tot].map(sg), h('td'), h('td'), h('td'), ...[T.epap, T.bollo, T.fatt].map(sg), h('td'), h('td'));
+    [...foot.children].forEach((td, i) => { td.dataset.l = HEADS[i]; });
+    root.append(h('div', { class: 'scroll' }, h('table', { class: 'g tp ns' },
+      h('thead', {}, h('tr', {}, HEADS.map((x) => h('th', {}, x)))), h('tbody', {}, body), h('tfoot', {}, foot))));
     return root;
   }
 
@@ -3833,36 +3844,6 @@
     if (!r) { rows('noteSpese').push({ id: uid(), numero: String(n).padStart(2, '0'), dataNota: L.today(), periodo: p.id, ...vals, updated: NOW() }); return; }
     if (!r.periodo) r.periodo = p.id;
     if (!r.fatturaData) { Object.assign(r, vals); r.updated = NOW(); }
-  };
-  const xesc2 = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const resocontoXlsx = (list) => {
-    const enc = new TextEncoder(), HEAD = ['Data nota spese', 'Invio nota spese', 'N.', 'Rimborso km', 'Autostrada', 'Totale rimborso', 'Ispezioni', 'Totale', 'Fattura emessa', '60 gg', 'Data pagamento', 'EPAP 4%', 'Bollo', 'Totale fattura', 'Stato'];
-    const col = (i) => String.fromCharCode(65 + i), ser = (d) => (d ? Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse('1899-12-30T00:00:00Z')) / 864e5) : null);
-    const c = (ref, v, st, f) => (v == null || v === '' ? (f ? '<c r="' + ref + '" s="' + st + '"><f>' + xesc2(f) + '</f></c>' : '<c r="' + ref + '" s="' + st + '"/>') : typeof v === 'number' ? '<c r="' + ref + '" s="' + st + '">' + (f ? '<f>' + xesc2(f) + '</f>' : '') + '<v>' + v + '</v></c>' : '<c r="' + ref + '" s="' + st + '" t="inlineStr"><is><t xml:space="preserve">' + xesc2(v) + '</t></is></c>');
-    // stili: 0 base, 1 intestazione, 2 data, 3 euro, 4 euro grassetto, 5 testo centrato, 6 totale etichetta
-    let rowsX = '<row r="1" ht="32" customHeight="1">' + HEAD.map((t, i) => c(col(i) + '1', t, 1)).join('') + '</row>';
-    list.forEach((r, k) => {
-      const n = k + 2, k2 = nsCalc(r), st = nsStato(r), num = parseInt(r.numero, 10);
-      rowsX += '<row r="' + n + '">' + [
-        c('A' + n, ser(r.dataNota), 2), c('B' + n, '', 0, 'IF(AND(A' + n + '<>"",I' + n + '=""),TODAY()-A' + n + '&" giorni trascorsi","")'), c('C' + n, isFinite(num) ? num : (r.numero || ''), 5),
-        c('D' + n, +r.rimborsoKm || 0, 3), c('E' + n, +r.autostrada || 0, 3), c('F' + n, k2.rimb, 3, 'D' + n + '+E' + n), c('G' + n, +r.ispezioni || 0, 3), c('H' + n, k2.tot, 4, 'F' + n + '+G' + n),
-        c('I' + n, ser(r.fatturaData), 2), c('J' + n, '', 0, 'IF(OR(I' + n + '="",K' + n + '<>""),"",IF(TODAY()-I' + n + '>60,"SOLLECITARE (Passati "&TODAY()-I' + n + '&" gg)",TODAY()-I' + n + '&" giorni trascorsi"))'), c('K' + n, ser(r.pagamentoData), 2),
-        c('L' + n, k2.epap, 3), c('M' + n, k2.bollo, 3), c('N' + n, k2.totFatt, 4), c('O' + n, st.k === 'ok' ? 'Pagata' : st.k === 'late' ? 'Sollecitare' : r.fatturaData ? 'In attesa' : 'Da fatturare', 5)].join('') + '</row>';
-    });
-    const last = list.length + 1, tr = last + 1;
-    const val = { D: (r) => +r.rimborsoKm || 0, E: (r) => +r.autostrada || 0, F: (r) => nsCalc(r).rimb, G: (r) => +r.ispezioni || 0, H: (r) => nsCalc(r).tot, L: (r) => nsCalc(r).epap, M: (r) => nsCalc(r).bollo, N: (r) => nsCalc(r).totFatt };
-    const sum = (k) => r2(list.reduce((t, r) => t + val[k](r), 0));
-    rowsX += '<row r="' + tr + '">' + c('A' + tr, 'TOTALI', 6) + c('B' + tr, '', 6) + c('C' + tr, '', 6) + ['D', 'E', 'F', 'G', 'H'].map((L2) => c(L2 + tr, sum(L2), 4, 'SUM(' + L2 + '2:' + L2 + last + ')')).join('') + c('I' + tr, '', 6) + c('J' + tr, '', 6) + c('K' + tr, '', 6) + ['L', 'M', 'N'].map((L2) => c(L2 + tr, sum(L2), 4, 'SUM(' + L2 + '2:' + L2 + last + ')')).join('') + c('O' + tr, '', 6) + '</row>';
-    const W = [15, 24, 6, 14, 13, 15, 13, 14, 15, 34, 15, 12, 10, 15, 14];
-    const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + W.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rowsX + '</sheetData><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
-    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00\\ &quot;€&quot;"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="165" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="165" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs></styleSheet>';
-    const files = [
-      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
-      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Note spese" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
-      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
-      ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', sheet]];
-    return L.zipStore(files.map(([name, t]) => ({ name, data: enc.encode(t) })));
   };
 
   function viewPeriodi() {
@@ -4334,7 +4315,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v211';
+  const APP_VERSION = 'v212';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

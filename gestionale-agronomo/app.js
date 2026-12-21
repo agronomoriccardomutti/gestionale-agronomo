@@ -1574,6 +1574,59 @@
       h('div', { class: 'cdp-l' }, l.map(({ p, e }) => { const y = String(p.anno || '').trim() || String(p.scadenza || '').slice(0, 4); return h('a', { class: 'row', href: '#/professione/pratica/' + p.id }, h('span', { class: 't' }, (p.tipo || 'Pratica') + ' – ' + (lab('clienti', p.cliente) || '(senza cliente)') + (y ? ' · ' + y : ''), y && y < cy ? h('span', { class: 'note' }, ' (anno precedente)') : null), h('b', {}, L.eur(e.residuo) + ' da incassare' + (e.incassato > 0 ? ' (incassati ' + L.eur(e.incassato) + ')' : ''))); })));
   }
 
+  /* ---------- Fattura elettronica per Aruba (XML FatturaPA) dalle note spese ---------- */
+  const feCfg = () => (db.settings.fe = db.settings.fe || { prefisso: 'FPR' });
+  const feMancano = (fe) => [['nome', 'nome'], ['cognome', 'cognome'], ['cf', 'codice fiscale'], ['piva', 'partita IVA'], ['indirizzo', 'indirizzo'], ['cap', 'CAP'], ['comune', 'comune'], ['iban', 'IBAN'], ['cliDen', 'cliente: denominazione'], ['cliPiva', 'cliente: partita IVA'], ['cliInd', 'cliente: indirizzo'], ['cliCap', 'cliente: CAP'], ['cliCom', 'cliente: comune']].filter(([k]) => !String(fe[k] || '').trim()).map((x) => x[1]);
+  const feNumero = (r, fe, yr) => {
+    if (r.fatturaNum && String(r.fatturaAnno) === String(yr)) return +r.fatturaNum;
+    const usati = rows('noteSpese').filter((x) => x.fatturaNum && String(x.fatturaAnno) === String(yr)).map((x) => +x.fatturaNum), base = String(fe.ultimoAnno) === String(yr) ? +fe.ultimo || 0 : 0;
+    r.fatturaNum = Math.max(base, ...usati, 0) + 1; r.fatturaAnno = yr; r.updated = NOW(); return r.fatturaNum;
+  };
+  async function feGenera(list) {
+    const fe = feCfg(), man = feMancano(fe);
+    if (man.length) { toast('Mancano i dati per la fattura elettronica: ' + man.join(', ')); location.hash = '#/impostazioni'; return; }
+    if (!list.length) return toast('Nessuna nota spese da fatturare');
+    const yr = String(L.today().slice(0, 4)), out = [], enc = new TextEncoder();
+    for (const r of list.slice().sort((a, b) => String(a.dataNota || '').localeCompare(String(b.dataNota || '')))) {
+      const k = nsCalc(r), n = feNumero(r, fe, yr), prog = String(+yr % 100) + String(n).padStart(3, '0');
+      const xml = L.buildFatturaPA({ prefisso: fe.prefisso || 'FPR', numero: n, anno: yr, data: L.today(), progressivo: prog, compenso: +r.ispezioni || 0, rimborso: k.rimb, bollo: k.bollo, epap: !r.noEpap, aliqCassa: 4,
+        fornitore: { nome: fe.nome, cognome: fe.cognome, cf: fe.cf, piva: fe.piva, indirizzo: fe.indirizzo, cap: fe.cap, comune: fe.comune, prov: fe.prov, email: fe.email, regime: fe.regime || 'RF19', iban: fe.iban, banca: fe.banca },
+        cliente: { den: fe.cliDen, piva: fe.cliPiva, cf: fe.cliCf, indirizzo: fe.cliInd, cap: fe.cliCap, comune: fe.cliCom, prov: fe.cliProv, codDest: fe.cliCod, pec: fe.cliPec } });
+      out.push({ name: 'IT' + String(fe.cf).trim() + '_' + prog + '.xml', data: enc.encode(xml), lab: (fe.prefisso || 'FPR') + ' ' + n + '/' + yr.slice(-2) + ' · nota ' + (r.numero || '?') });
+    }
+    save();
+    if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml');
+    else await deliver(L.zipStore(out.map((o) => ({ name: o.name, data: o.data }))), 'Fatture-Aruba-' + L.today() + '.zip', 'application/zip');
+    route(); toast('Creati ' + out.length + ' file: ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
+  }
+  function feSection() {
+    const fe = feCfg(), box = h('div', {});
+    const inp = (k, lab, ph) => h('div', { class: 'fld' }, h('label', {}, lab), h('input', { type: 'text', value: fe[k] || '', placeholder: ph || '', onchange: (e) => { fe[k] = e.target.value.trim(); save(); } }));
+    const fi = h('input', { type: 'file', accept: '.xml,.p7m,.xml.p7m', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try {
+        let t = new TextDecoder('utf-8').decode(await f.arrayBuffer()); const i = t.indexOf('<?xml'), j = t.lastIndexOf('FatturaElettronica>'); if (i < 0 || j < 0) throw new Error('XML non trovato'); t = t.slice(i, j + 19);
+        const d = new DOMParser().parseFromString(t, 'application/xml'), q = (ctx, tag) => { const el = ctx && ctx.getElementsByTagNameNS('*', tag)[0]; return el ? el.textContent.trim() : ''; };
+        const ce = d.getElementsByTagNameNS('*', 'CedentePrestatore')[0], cc = d.getElementsByTagNameNS('*', 'CessionarioCommittente')[0], dt = d.getElementsByTagNameNS('*', 'DatiTrasmissione')[0], dp = d.getElementsByTagNameNS('*', 'DettaglioPagamento')[0];
+        if (!ce || !cc) throw new Error('non è una fattura elettronica');
+        Object.assign(fe, { nome: q(ce, 'Nome'), cognome: q(ce, 'Cognome'), cf: q(ce, 'CodiceFiscale'), piva: q(ce, 'IdCodice'), indirizzo: q(ce, 'Indirizzo'), cap: q(ce, 'CAP'), comune: q(ce, 'Comune'), prov: q(ce, 'Provincia'), email: q(ce, 'Email') || fe.email, regime: q(ce, 'RegimeFiscale') || 'RF19',
+          cliDen: q(cc, 'Denominazione'), cliPiva: q(cc, 'IdCodice'), cliCf: q(cc, 'CodiceFiscale'), cliInd: q(cc, 'Indirizzo'), cliCap: q(cc, 'CAP'), cliCom: q(cc, 'Comune'), cliProv: q(cc, 'Provincia'), cliCod: q(dt, 'CodiceDestinatario'), cliPec: q(dt, 'PECDestinatario'),
+          iban: q(dp, 'IBAN') || fe.iban, banca: q(dp, 'IstitutoFinanziario') || fe.banca });
+        const m = /^(\D*?)\s*(\d+)\s*\/\s*(\d{2,4})$/.exec(q(d, 'Numero')); if (m) { fe.prefisso = (m[1] || 'FPR').trim(); fe.ultimo = +m[2]; fe.ultimoAnno = m[3].length === 2 ? '20' + m[3] : m[3]; }
+        save(); box.replaceWith(feSection()); toast('Dati compilati dalla fattura' + (m ? ' (ultimo numero: ' + m[2] + ')' : '') + '. Controllali.');
+      } catch (err) { toast('Fattura non letta: ' + err.message); }
+    } });
+    box.append(h('h3', {}, 'Fattura elettronica (file XML per Aruba)'),
+      h('p', { class: 'note' }, 'Servono per creare dalle note spese il file XML da caricare su Aruba. Restano solo su questo dispositivo/nel tuo archivio, non fanno parte del programma. Puoi compilarli in un colpo solo caricando l’XML di una tua fattura già emessa (lo scarichi da Aruba o da «Fatture e Corrispettivi»).'),
+      h('div', { class: 'bar' }, btn('📥 Compila da una mia fattura XML', () => fi.click(), 'pri'), fi),
+      h('div', { class: 'set' }, inp('nome', 'Nome'), inp('cognome', 'Cognome'), inp('cf', 'Codice fiscale'), inp('piva', 'Partita IVA (senza IT)'), inp('indirizzo', 'Indirizzo'), inp('cap', 'CAP'), inp('comune', 'Comune'), inp('prov', 'Provincia (sigla)'), inp('email', 'Email'), inp('iban', 'IBAN'), inp('banca', 'Banca')),
+      h('h4', { class: 'api-h' }, 'Cliente da fatturare (EcoGruppo)'),
+      h('div', { class: 'set' }, inp('cliDen', 'Denominazione'), inp('cliPiva', 'Partita IVA (senza IT)'), inp('cliCf', 'Codice fiscale'), inp('cliInd', 'Indirizzo'), inp('cliCap', 'CAP'), inp('cliCom', 'Comune'), inp('cliProv', 'Provincia (sigla)'), inp('cliCod', 'Codice destinatario (7 caratteri)', '0000000 se usa la PEC'), inp('cliPec', 'PEC destinatario (se non c’è il codice)')),
+      h('h4', { class: 'api-h' }, 'Numerazione'),
+      h('div', { class: 'set' }, inp('prefisso', 'Prefisso numero', 'FPR'), inp('ultimo', 'Ultimo numero già emesso', 'es. 5'), inp('ultimoAnno', 'Nell’anno', String(year()))));
+    return box;
+  }
+
   /* Da incassare, diviso per categoria (tipo pratica) */
   function viewIncassi() {
     const cat = {}, an = {};
@@ -3008,6 +3061,7 @@
       automSection(),
       gmailSection(),
       syncSection(),
+      feSection(),
       calendarSection(),
       h('h3', {}, 'Backup dei dati'),
       snapSection(),
@@ -3804,7 +3858,7 @@
         fi.value = ''; save(); route(); toast(add + ' note importate' + (dup ? ' (' + dup + ' già presenti)' : '') + (skip ? ' · ' + skip + ' file saltati' : ''));
       } catch (e) { toast('Errore: ' + e.message); }
     });
-    const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova nota spese', () => openForm('noteSpese', null, { numero: String(list.length + 1).padStart(2, '0') }), 'pri'), btn('📥 Importa dal foglio Excel', () => fi.click(), ''), fi));
+    const root = h('div', {}, h('div', { class: 'bar' }, btn('+ Nuova nota spese', () => openForm('noteSpese', null, { numero: String(list.length + 1).padStart(2, '0') }), 'pri'), btn('📥 Importa dal foglio Excel', () => fi.click(), ''), fi, (list.some((r) => !r.fatturaData) ? btn('🧾 Crea XML per Aruba (' + list.filter((r) => !r.fatturaData).length + ')', () => feGenera(list.filter((r) => !r.fatturaData)), 'pri') : null)));
     if (!list.length) { root.append(h('div', { class: 'empty' }, 'Nessuna nota spese. Aggiungila con «+ Nuova nota spese» oppure importa il tuo foglio «Conteggio Note Spese» (.xlsx).')); return root; }
     const T = { rimb: 0, km: 0, aut: 0, isp: 0, tot: 0, epap: 0, bollo: 0, fatt: 0 }, dafatt = list.filter((r) => !r.fatturaData), attesa = list.filter((r) => r.fatturaData && !r.pagamentoData), soll = attesa.filter((r) => nsStato(r).k === 'late');
     root.append(tiles([['Da fatturare', dafatt.length + ' · ' + L.eur(r2(dafatt.reduce((t, r) => t + nsCalc(r).tot, 0))), dafatt.length > 0], ['In attesa di pagamento', L.eur(r2(attesa.reduce((t, r) => t + nsCalc(r).totFatt, 0)))], ['Da sollecitare', soll.length, soll.length > 0], ['Incassato', L.eur(r2(list.filter((r) => r.pagamentoData).reduce((t, r) => t + nsCalc(r).totFatt, 0)))]]));
@@ -3824,7 +3878,7 @@
         h('td', {}, mIn(r, 'rimborsoKm', 'Rimborso km')), h('td', {}, mIn(r, 'autostrada', 'Autostrada')), money(k.rimb), h('td', {}, mIn(r, 'ispezioni', 'Ispezioni')), money(k.tot, 1),
         h('td', {}, dIn(r, 'fatturaData', 'Fattura emessa')), h('td', { class: 'gg' }, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, dIn(r, 'pagamentoData', 'Data pagamento')),
         money(k.epap), money(k.bollo), money(k.totFatt, 1), h('td', {}, h('span', { class: 'ns-' + st.k }, st.k === 'ok' ? '✓ Pagata' : st.k === 'todo' ? 'Da fatturare' : st.k === 'late' ? '⚠️ Sollecitare' : r.fatturaData ? 'In attesa' : '')),
-        h('td', { class: 'xx' }, delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
+        h('td', { class: 'xx' }, btn('XML', () => feGenera([r]), 'sm'), delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
       [...tr.children].forEach((td, i) => { td.dataset.l = HEADS[i]; });
       return tr;
     });
@@ -4453,7 +4507,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v239';
+  const APP_VERSION = 'v240';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

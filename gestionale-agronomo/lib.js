@@ -392,5 +392,37 @@
   const nomeMaiusc = (s) => String(s || '').trim().toUpperCase();
   const lstNomi = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]);
 
-  return { buildVerbaleDocx, dataEstesa, oraIt, nomeMaiusc, lstNomi, MESI, parseVerifica, quarterStart, TARIFFE, KM_EURO, notaCalc, periodoLabel, unzipAll, zipStore, buildNotaSpese, quarterFromText, xlsxCells, parseModello22, mergeModelli, quarterEnd, tipoDaNote, splitOperatore, normName, iso, parse, today, addDays, addMonths, diffDays, nextDate, fmtDate, eur, num, buildICS, remindersText, esc, fold };
+
+  /* ---------- Fattura elettronica (FatturaPA FPR12) per regime forfettario, cassa EPAP e bollo virtuale ---------- */
+  const xe = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const f2 = (x) => (Math.round((+x || 0) * 100) / 100).toFixed(2);
+  const fpaTotali = (d) => {
+    const comp = r2(+d.compenso || 0), rimb = r2(+d.rimborso || 0), bollo = r2(+d.bollo || 0), base = r2(comp + rimb + bollo);
+    const cassa = d.epap === false ? 0 : r2(base * (((+d.aliqCassa) || 4) / 100));
+    return { comp, rimb, bollo, base, cassa, totale: r2(base + cassa) };
+  };
+  function buildFatturaPA(d) {
+    const f = d.fornitore || {}, c = d.cliente || {}, t = fpaTotali(d), al = (+d.aliqCassa) || 4;
+    const prog = String(d.progressivo || '00001'), num = d.prefisso + ' ' + d.numero + '/' + String(d.anno).slice(-2);
+    const idF = (o) => '<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>' + xe(String(o.piva || '').replace(/^IT/i, '')) + '</IdCodice></IdFiscaleIVA>' + (o.cf ? '<CodiceFiscale>' + xe(o.cf) + '</CodiceFiscale>' : '');
+    const sede = (o) => '<Sede><Indirizzo>' + xe(o.indirizzo) + '</Indirizzo><CAP>' + xe(o.cap) + '</CAP><Comune>' + xe(o.comune) + '</Comune>' + (o.prov ? '<Provincia>' + xe(o.prov) + '</Provincia>' : '') + '<Nazione>IT</Nazione></Sede>';
+    const righe = []; if (t.comp) righe.push([d.descCompenso || 'Compenso ispezione biologiche', t.comp]); if (t.rimb) righe.push([d.descRimborso || 'Rimborso spese trasferta', t.rimb]); if (t.bollo) righe.push(['Imposta di bollo', t.bollo]);
+    const x = [];
+    x.push('<?xml version="1.0" encoding="UTF-8"?>');
+    x.push('<p:FatturaElettronica versione="FPR12" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2 http://www.fatturapa.gov.it/export/fatturazione/sdi/fatturapa/v1.2/Schema_del_file_xml_FatturaPA_versione_1.2.xsd">');
+    x.push('<FatturaElettronicaHeader><DatiTrasmissione><IdTrasmittente><IdPaese>IT</IdPaese><IdCodice>' + xe(f.cf || f.piva) + '</IdCodice></IdTrasmittente><ProgressivoInvio>' + xe(prog) + '</ProgressivoInvio><FormatoTrasmissione>FPR12</FormatoTrasmissione><CodiceDestinatario>' + xe(c.codDest || '0000000') + '</CodiceDestinatario>' + (c.pec && (!c.codDest || c.codDest === '0000000') ? '<PECDestinatario>' + xe(c.pec) + '</PECDestinatario>' : '') + '</DatiTrasmissione>');
+    x.push('<CedentePrestatore><DatiAnagrafici>' + idF(f) + '<Anagrafica><Nome>' + xe(f.nome) + '</Nome><Cognome>' + xe(f.cognome) + '</Cognome></Anagrafica><RegimeFiscale>' + xe(f.regime || 'RF19') + '</RegimeFiscale></DatiAnagrafici>' + sede(f) + (f.email ? '<Contatti><Email>' + xe(f.email) + '</Email></Contatti>' : '') + '</CedentePrestatore>');
+    x.push('<CessionarioCommittente><DatiAnagrafici>' + idF(c) + '<Anagrafica><Denominazione>' + xe(c.den) + '</Denominazione></Anagrafica></DatiAnagrafici>' + sede(c) + '</CessionarioCommittente></FatturaElettronicaHeader>');
+    x.push('<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa><Data>' + xe(d.data) + '</Data><Numero>' + xe(num) + '</Numero>'
+      + (t.bollo ? '<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>' + f2(t.bollo) + '</ImportoBollo></DatiBollo>' : '')
+      + (t.cassa ? '<DatiCassaPrevidenziale><TipoCassa>TC18</TipoCassa><AlCassa>' + f2(al) + '</AlCassa><ImportoContributoCassa>' + f2(t.cassa) + '</ImportoContributoCassa><ImponibileCassa>' + f2(t.base) + '</ImponibileCassa><AliquotaIVA>0.00</AliquotaIVA><Natura>N2.1</Natura></DatiCassaPrevidenziale>' : '')
+      + '<ImportoTotaleDocumento>' + f2(t.totale) + '</ImportoTotaleDocumento><Causale>' + xe(d.causale || 'Operazione non soggetta a ritenuta alla fonte a titolo di acconto ai sensi dell\'articolo 1, comma 67, l. n. 190 del 2014 e successive modificazioni') + '</Causale></DatiGeneraliDocumento></DatiGenerali>');
+    x.push('<DatiBeniServizi>' + righe.map((r, i) => '<DettaglioLinee><NumeroLinea>' + (i + 1) + '</NumeroLinea><Descrizione>' + xe(r[0]) + '</Descrizione><Quantita>1.00</Quantita><PrezzoUnitario>' + f2(r[1]) + '</PrezzoUnitario><PrezzoTotale>' + f2(r[1]) + '</PrezzoTotale><AliquotaIVA>0.00</AliquotaIVA><Natura>N2.2</Natura></DettaglioLinee>').join('')
+      + (t.cassa ? '<DatiRiepilogo><AliquotaIVA>0.00</AliquotaIVA><Natura>N2.1</Natura><ImponibileImporto>' + f2(t.cassa) + '</ImponibileImporto><Imposta>0.00</Imposta><RiferimentoNormativo>Non soggette - contributo cassa previdenziale</RiferimentoNormativo></DatiRiepilogo>' : '')
+      + '<DatiRiepilogo><AliquotaIVA>0.00</AliquotaIVA><Natura>N2.2</Natura><ImponibileImporto>' + f2(t.base) + '</ImponibileImporto><Imposta>0.00</Imposta><RiferimentoNormativo>Non soggette - altri casi</RiferimentoNormativo></DatiRiepilogo></DatiBeniServizi>');
+    x.push('<DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento><DataScadenzaPagamento>' + xe(d.scadenza || d.data) + '</DataScadenzaPagamento><ImportoPagamento>' + f2(t.totale) + '</ImportoPagamento>' + (f.banca ? '<IstitutoFinanziario>' + xe(f.banca) + '</IstitutoFinanziario>' : '') + (f.iban ? '<IBAN>' + xe(String(f.iban).replace(/\s+/g, '').toUpperCase()) + '</IBAN>' : '') + '</DettaglioPagamento></DatiPagamento></FatturaElettronicaBody></p:FatturaElettronica>');
+    return x.join('\n');
+  }
+
+  return { buildFatturaPA, fpaTotali, buildVerbaleDocx, dataEstesa, oraIt, nomeMaiusc, lstNomi, MESI, parseVerifica, quarterStart, TARIFFE, KM_EURO, notaCalc, periodoLabel, unzipAll, zipStore, buildNotaSpese, quarterFromText, xlsxCells, parseModello22, mergeModelli, quarterEnd, tipoDaNote, splitOperatore, normName, iso, parse, today, addDays, addMonths, diffDays, nextDate, fmtDate, eur, num, buildICS, remindersText, esc, fold };
 });

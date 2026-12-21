@@ -1017,7 +1017,13 @@
   let db;
   try { db = normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { db = normalize({}); }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); SNAP.soon(); } catch (e) { toast('Salvataggio non riuscito (spazio pieno?). Esporta un backup.'); } }
-  function save() { persist(); scheduleSync(); }
+  /* pratica «Da avviare»: appena si registra un'operazione (pagamento, spesa, denuncia, documento, contatto…) passa da sola a «In corso» */
+  function avviaPratiche() {
+    const t = Date.now() - 8000, recente = (x) => { const u = Date.parse(x.updated || ''); return u && u >= t; };
+    for (const p of rows('pratiche')) { if (p.stato !== 'Da avviare') continue;
+      if (PRAT_FIGLI.some((k) => rows(k).some((x) => x.pratica === p.id && recente(x)))) { p.stato = 'In corso'; p.updated = NOW(); } }
+  }
+  function save() { avviaPratiche(); persist(); scheduleSync(); }
   function tombstone(ek, id) { if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
   const rows = (ek) => db.data[ek];
   const byId = (ek, id) => rows(ek).find((r) => r.id === id);
@@ -4386,7 +4392,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v232';
+  const APP_VERSION = 'v233';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

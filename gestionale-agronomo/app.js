@@ -79,7 +79,7 @@
   /* Fatturazione note spese EcoGruppo (come il foglio «Conteggio Note Spese») */
   const nsCalc = (r) => {
     const rimb = r2((+r.rimborsoKm || 0) + (+r.autostrada || 0)), tot = r2(rimb + (+r.ispezioni || 0));
-    const epap = r.noEpap ? 0 : r2(tot * 0.04), bollo = !(tot > 0) ? 0 : r.bollo === undefined || r.bollo === '' || r.bollo === null ? 2 : +r.bollo || 0;
+    const bollo = !(tot > 0) ? 0 : r.bollo === undefined || r.bollo === '' || r.bollo === null ? 2 : +r.bollo || 0, epap = r.noEpap ? 0 : r2((tot + bollo) * 0.04); /* come in fattura: il 4% è sul totale compreso il bollo */
     return { rimb, tot, epap, bollo, totFatt: r2(tot + epap + bollo) };
   };
   const nsStato = (r) => {
@@ -4555,7 +4555,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v243';
+  const APP_VERSION = 'v244';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

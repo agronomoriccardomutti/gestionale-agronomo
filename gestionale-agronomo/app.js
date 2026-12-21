@@ -1450,7 +1450,7 @@
       const incPrat = sum(rows('pagamenti').filter((r) => String(r.data || '').startsWith(y)), 'importo'), daIncPrat = r2(rows('pratiche').reduce((t, p) => { const e = pratEco(p); return t + (e.residuo > 0.004 ? e.residuo : 0); }, 0));
       const inc = r2(sum(f.filter((r) => r.incassata && (r.dataIncasso || '').startsWith(y)), 'importo') + incPrat);
       const soglia = +db.settings.soglia || 85000;
-      return [['Incassato ' + y, L.eur(inc)], ['Da incassare', L.eur(r2(sum(f.filter((r) => !r.incassata), 'importo') + daIncPrat))], ['Fatture scadute', L.eur(sum(f.filter((r) => { const st = fattStato(r); return st && st.late; }), 'importo')), f.some((r) => { const st = fattStato(r); return st && st.late; })], ['Soglia forfettario', Math.round(inc / soglia * 100) + '%', inc / soglia > 0.9]];
+      return [['Incassato ' + y, L.eur(inc)], ['Da incassare', L.eur(r2(sum(f.filter((r) => !r.incassata), 'importo') + daIncPrat))], ['Fatture scadute', L.eur(sum(f.filter((r) => { const st = fattStato(r); return st && st.late; }), 'importo')), f.some((r) => { const st = fattStato(r); return st && st.late; })], ['Soglia forfettario', (Math.round(inc / soglia * 1000) / 10).toLocaleString('it-IT') + '%', inc / soglia > 0.9]];
     },
   };
 
@@ -1514,20 +1514,23 @@
 
   /* Da incassare, diviso per categoria (tipo pratica) */
   function viewIncassi() {
-    const cat = {};
+    const cat = {}, an = {};
     for (const p of rows('pratiche')) {
       const e = pratEco(p); let due = e.residuo;
       if (!(e.dovuto > 0)) due = r2(rows('denunce').filter((x) => x.pratica === p.id && !x.pagato).reduce((t, x) => t + (+x.importo || 0), 0));
       if (!(due > 0.004)) continue;
       const k = (p.tipo || '').trim() || 'Senza categoria';
       (cat[k] = cat[k] || { tot: 0, l: [] }).tot += due; cat[k].l.push({ p, due });
+      const ya = String(p.anno || '').trim() || String(p.scadenza || '').slice(0, 4) || 'Senza anno'; (an[ya] = an[ya] || { p: 0, f: 0, lp: [], lf: [] }).p += due; an[ya].lp.push({ p, due });
     }
     const fat = rows('fatture').filter((r) => !r.incassata && (+r.importo || 0) > 0);
-    const list = Object.entries(cat).sort((a, b) => b[1].tot - a[1].tot);
+    fat.forEach((r) => { const ya = String(r.data || '').slice(0, 4) || 'Senza anno'; (an[ya] = an[ya] || { p: 0, f: 0, lp: [], lf: [] }).f += +r.importo || 0; an[ya].lf.push(r); });
+    const list = Object.entries(cat).sort((a, b) => b[1].tot - a[1].tot), anni = Object.entries(an).sort((a, b) => String(b[0]).localeCompare(String(a[0]))), cy = String(year());
     const totP = r2(list.reduce((t, [, c]) => t + c.tot, 0)), totF = r2(fat.reduce((t, r) => t + (+r.importo || 0), 0));
     if (!list.length && !fat.length) return null;
     const det = (title, tot, n, items) => h('details', { class: 'inc-c' }, h('summary', {}, h('span', { class: 't' }, title, h('span', { class: 'az-n' }, n)), h('b', {}, L.eur(r2(tot)))), h('div', { class: 'inc-l' }, items));
     return h('section', { class: 'pr-sec inc' }, h('div', { class: 'az-h' }, h('h3', {}, '💶 Da incassare per categoria')),
+      anni.length ? h('div', {}, h('h4', { class: 'api-h' }, 'Da incassare per anno'), anni.map(([y, c]) => det((y < cy ? '⚠️ ' : '') + y + (y < cy ? ' – anni precedenti' : ''), c.p + c.f, c.lp.length + c.lf.length, [...c.lp.sort((a, b) => b.due - a.due).map(({ p, due }) => h('a', { class: 'row', href: '#/professione/pratica/' + p.id }, h('span', { class: 't' }, (p.tipo || 'Pratica') + ' – ' + (lab('clienti', p.cliente) || '(senza cliente)')), h('b', {}, L.eur(due)))), ...c.lf.map((r) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('fatture', r) }, h('span', { class: 't' }, ENT.fatture.title(r)), h('b', {}, L.eur(+r.importo || 0))))])), h('h4', { class: 'api-h' }, 'Per categoria')) : null,
       list.map(([k, c]) => det(k, c.tot, c.l.length, c.l.sort((a, b) => b.due - a.due).map(({ p, due }) => h('a', { class: 'row', href: '#/professione/pratica/' + p.id }, h('span', { class: 't' }, lab('clienti', p.cliente) || '(senza cliente)', ' ', h('span', { class: 'note' }, p.stato || '')), h('b', {}, L.eur(due)))))),
       fat.length ? det('Fatture emesse non incassate', totF, fat.length, fat.sort((a, b) => scadFatt(a).localeCompare(scadFatt(b))).map((r) => h('div', { class: 'row', tabindex: '0', onclick: () => openForm('fatture', r) }, h('span', { class: 't' }, ENT.fatture.title(r), scadFatt(r) ? h('span', { class: 'note' }, (fattStato(r).late ? ' · ⚠️ scaduta ' : ' · scade ') + L.fmtDate(scadFatt(r))) : null), h('b', {}, L.eur(+r.importo || 0))))) : null,
       h('p', { class: 'note' }, 'Pratiche: ' + L.eur(totP) + ' (compenso + spese rimborsabili − incassi; per l\u2019anagrafe apistica senza compenso, denunce non pagate).' + (fat.length ? ' Le fatture sono elencate a parte: se una fattura copre una pratica già conteggiata, non sommarle.' : '')));
@@ -4373,7 +4376,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v230';
+  const APP_VERSION = 'v231';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

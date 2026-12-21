@@ -1613,6 +1613,21 @@
       return dir.name + '/' + yr;
     } catch (e) { return false; }
   }
+  /* dati della fattura da ricopiare a mano su Aruba (nessun file) */
+  function feDati(r) {
+    const fe = feCfg(), yr = String(L.today().slice(0, 4)), k = nsCalc(r), n = feNumero({ ...r }, fe, yr);
+    const cli = fe.clienti.find((c) => c.id === (r.fatturaCliente || fe.cliDef)) || fe.clienti[0] || {};
+    const num = (v) => Number(v).toFixed(2).replace('.', ','), base = r2(k.tot + k.bollo);
+    const righe = [['Numero fattura', (fe.prefisso || 'FPR') + ' ' + n + '/' + yr.slice(-2)], ['Data', L.fmtDate(L.today())], ['Cliente', cli.den || ''], ['P.IVA cliente', cli.piva || ''], ['Codice destinatario', cli.cod || ''],
+      ['Riga 1 · descrizione', 'Compenso ispezione biologiche'], ['Riga 1 · importo', num(+r.ispezioni || 0)], ['Riga 2 · descrizione', 'Rimborso spese trasferta'], ['Riga 2 · importo', num(k.rimb)],
+      ['Bollo virtuale', num(k.bollo)], ['Cassa EPAP 4% · imponibile', num(base)], ['Cassa EPAP 4% · importo', num(k.epap)], ['Totale documento', num(r2(base + k.epap))]];
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    dlg.append(h('div', { class: 'dlg-in' }, h('h2', {}, 'Dati per la fattura · nota ' + (r.numero || '')),
+      h('p', { class: 'note' }, 'Tocca "Copia" e incolla nel campo di Aruba. Natura IVA delle righe: N2.2.'),
+      h('table', { class: 'tbl' }, ...righe.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, h('b', {}, b)), h('td', {}, btn('Copia', async (e) => { try { await navigator.clipboard.writeText(b); e.target.textContent = '✓'; } catch (x) { toast('Copia non riuscita'); } }, 'sm'))))),
+      h('div', { class: 'dlg-btns' }, h('button', { type: 'button', class: 'pri', onclick: () => dlg.close() }, 'Chiudi'))));
+    dlg.showModal();
+  }
   async function feGenera(list) {
     const fe = feCfg();
     if (!list.length) return toast('Nessuna nota spese da fatturare');
@@ -3926,7 +3941,7 @@
         h('td', {}, mIn(r, 'rimborsoKm', 'Rimborso km')), h('td', {}, mIn(r, 'autostrada', 'Autostrada')), money(k.rimb), h('td', {}, mIn(r, 'ispezioni', 'Ispezioni')), money(k.tot, 1),
         h('td', {}, dIn(r, 'fatturaData', 'Fattura emessa')), h('td', { class: 'gg' }, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, dIn(r, 'pagamentoData', 'Data pagamento')),
         money(k.epap), money(k.bollo), money(k.totFatt, 1), h('td', {}, h('span', { class: 'ns-' + st.k }, st.k === 'ok' ? '✓ Pagata' : st.k === 'todo' ? 'Da fatturare' : st.k === 'late' ? '⚠️ Sollecitare' : r.fatturaData ? 'In attesa' : '')),
-        h('td', { class: 'xx' }, btn('XML', () => feGenera([r]), 'sm'), delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
+        h('td', { class: 'xx' }, btn('Dati', () => feDati(r), 'sm'), btn('XML', () => feGenera([r]), 'sm'), delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
       [...tr.children].forEach((td, i) => { td.dataset.l = HEADS[i]; });
       return tr;
     });
@@ -4555,7 +4570,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v244';
+  const APP_VERSION = 'v245';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -1079,9 +1079,9 @@
   const cmpEv = (a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''));
   const icsOpts = () => ({ alarmDays: db.settings.alarmDays, alarmTime: db.settings.alarmTime, durationMin: db.settings.durationMin });
 
-  async function deliver(text, name, mime) {
+  async function deliver(text, name, mime, direct) {
     const file = new File([text], name, { type: mime });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (!direct && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const url = URL.createObjectURL(file);
@@ -1584,7 +1584,7 @@
     }
     return fe;
   };
-  const feMancano = (fe, c) => [['nome', 'nome'], ['cognome', 'cognome'], ['cf', 'codice fiscale'], ['piva', 'partita IVA'], ['indirizzo', 'indirizzo'], ['cap', 'CAP'], ['comune', 'comune'], ['iban', 'IBAN']].filter(([k]) => !String(fe[k] || '').trim()).map((x) => x[1])
+  const feMancano = (fe, c) => (fe.cf && !/^([A-Z0-9]{16}|\d{11})$/.test(fe.cf) ? ['codice fiscale non valido (16 caratteri)'] : []).concat(fe.piva && !/^\d{11}$/.test(fe.piva) ? ['partita IVA non valida (11 cifre)'] : []).concat([['nome', 'nome'], ['cognome', 'cognome'], ['cf', 'codice fiscale'], ['piva', 'partita IVA'], ['indirizzo', 'indirizzo'], ['cap', 'CAP'], ['comune', 'comune'], ['iban', 'IBAN']].filter(([k]) => !String(fe[k] || '').trim()).map((x) => x[1]))
     .concat(c ? [['den', 'denominazione'], ['piva', 'partita IVA'], ['ind', 'indirizzo'], ['cap', 'CAP'], ['com', 'comune']].filter(([k]) => !String(c[k] || '').trim()).map((x) => 'cliente: ' + x[1]) : ['un cliente da fatturare']);
   const feNumero = (r, fe, yr) => {
     if (r.fatturaNum && String(r.fatturaAnno) === String(yr)) return +r.fatturaNum;
@@ -1617,6 +1617,8 @@
     const fe = feCfg();
     if (!list.length) return toast('Nessuna nota spese da fatturare');
     const cli = await feScegliCliente(fe); if (!cli && fe.clienti.length > 1) return;
+    const cl = (v) => String(v || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    fe.cf = cl(fe.cf); fe.piva = cl(fe.piva).replace(/^IT(?=\d{11}$)/, ''); if (cli) { cli.piva = cl(cli.piva).replace(/^IT(?=\d{11}$)/, ''); cli.cf = cl(cli.cf); }
     const man = feMancano(fe, cli);
     if (man.length) { toast('Mancano i dati per la fattura elettronica: ' + man.join(', ')); location.hash = '#/impostazioni'; return; }
     const yr = String(L.today().slice(0, 4)), out = [], enc = new TextEncoder();
@@ -1631,8 +1633,8 @@
     save();
     const salvato = await feSalvaInCartella(out, yr);
     if (salvato) { /* già scritti nella cartella */ }
-    else if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml');
-    else await deliver(L.zipStore(out.map((o) => ({ name: o.name, data: o.data }))), 'Fatture-Aruba-' + L.today() + '.zip', 'application/zip');
+    else if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml', true);
+    else await deliver(L.zipStore(out.map((o) => ({ name: o.name, data: o.data }))), 'Fatture-Aruba-' + L.today() + '.zip', 'application/zip', true);
     route(); toast('Creati ' + out.length + ' file' + (salvato ? ' in ' + salvato : '') + ' per ' + cli.den + ': ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
   }
   function feSection() {
@@ -4553,7 +4555,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v242';
+  const APP_VERSION = 'v243';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

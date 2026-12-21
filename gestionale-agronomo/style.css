@@ -880,3 +880,5 @@ input.prod-in{width:78px;padding:4px 5px;font-size:14px}
 .fld.chk .api-sw input[type=checkbox]{width:44px!important;min-width:44px!important;max-width:44px;height:26px!important;min-height:0!important;padding:0!important;flex:none;margin:0}
 .fld.chk .api-sw{gap:12px}.fld.chk .api-sw input[type=checkbox]{box-sizing:border-box;border:0!important;box-shadow:none!important;margin:0 2px 0 0}
 .fld.chk .api-sw input[type=checkbox]{transform:none!important;background:var(--bd)!important}.fld.chk .api-sw input[type=checkbox]:checked{background:var(--pri)!important}
+.quick-new{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.quick-new input{flex:1 1 140px;min-width:0}
+.fld [hidden]{display:none!important}

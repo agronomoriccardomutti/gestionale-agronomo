@@ -502,6 +502,7 @@
         { k: 'codApistico', l: 'Codice apistico', t: 'text', hint: 'Anagrafe apistica: è del cliente, vale per tutte le sue pratiche.' },
         { k: 'indirizzo', l: 'Indirizzo', t: 'text' },
         { k: 'note', l: 'Note', t: 'textarea' }],
+      quickNew: ['cognome', 'nome', 'telefono'],
       title: (r) => [r.titolo, r.cognome, r.nome].filter(Boolean).join(' '), sortKey: (r) => r.cognome ? r.cognome + ' ' + (r.nome || '') : (r.nome || ''), cols: ['telefono', 'email'], actions: [{ label: '➕ Crea pratica', show: () => true, fn: (r) => openForm('pratiche', null, { cliente: r.id }) }, { label: '📬 Mail', show: (r) => !!r.email, fn: (r) => openMailCliente(r) }].concat(gmailActions),
     },
     pratiche: {
@@ -1131,7 +1132,7 @@
     if (ek === 'ispezioni' && rec && daFissare(rec)) r.data = ''; // 31/12 = solo termine del periodo, non una data fissata
     if (isNew) for (const f of ent.fields) if (r[f.k] == null && f.def != null) r[f.k] = f.def === 'today' ? L.today() : f.def === 'annoScol' ? annoScol() : f.def;
     const dlg = document.getElementById('dlg'); dlg.replaceChildren();
-    const inputs = {};
+    const inputs = {}, quickBox = {};
     const D = ent.dlg || null, wrap = {};
     const form = h('form', { class: 'dlg-in' + (D ? ' dlg-c' : ''), method: 'dialog' }, h('h2', {}, D ? (isNew ? 'Nuovo ' : 'Modifica ') + D.name(r) : (isNew ? 'Nuovo: ' : 'Modifica: ') + ent.one),
       D && r.pratica && byId('pratiche', r.pratica) ? h('p', { class: 'dlg-ctx' }, '📁 ' + ENT.pratiche.title(byId('pratiche', r.pratica))) : null,
@@ -1154,6 +1155,15 @@
         el = h('select', { name: f.k }, h('option', { value: '' }, opts.length ? (f.emptyLabel || '—') : '(prima crea: ' + ENT[f.to].label.toLowerCase() + ')'),
           opts.map((o) => h('option', { value: o.id }, ENT[f.to].title(o))));
         el.value = val || '';
+        const qn = ENT[f.to].quickNew;
+        if (qn) {
+          const box = h('div', { class: 'quick-new' }), fieldsQ = qn.map((k) => { const ff = ENT[f.to].fields.find((x) => x.k === k); return [k, h('input', { type: ff.t === 'tel' ? 'tel' : 'text', placeholder: ff.l, 'aria-label': ff.l })]; });
+          const add = btn('Aggiungi', () => { const rec = { id: uid() }; let any = 0; for (const [k, inp] of fieldsQ) { const v = inp.value.trim(); if (v) { rec[k] = v; any = 1; } } if (!any) { fieldsQ[0][1].focus(); return; } rec.updated = NOW(); rows(f.to).push(rec); save();
+            el.append(h('option', { value: rec.id }, ENT[f.to].title(rec))); el.value = rec.id; el.dispatchEvent(new Event('change', { bubbles: true })); box.hidden = true; opener.hidden = false; toast('Aggiunto: ' + ENT[f.to].title(rec)); }, 'pri sm');
+          const opener = btn('＋ Nuovo ' + ENT[f.to].one, () => { box.hidden = false; opener.hidden = true; fieldsQ[0][1].focus(); }, 'sm');
+          box.hidden = true; box.append(...fieldsQ.map((x) => x[1]), add, btn('Annulla', () => { box.hidden = true; opener.hidden = false; }, 'sm'));
+          quickBox[f.k] = h('div', {}, opener, box);
+        }
       } else if (f.t === 'parts') {
         const parts = (Array.isArray(val) && val.length ? val : defParts()).map((p) => Object.assign({}, p));
         el = h('div', { class: 'parts' }); el.partsData = parts;
@@ -1195,7 +1205,7 @@
         drawC(); ctl = h('div', {}, el, box);
       } else if (f.fmt === 'eur') ctl = h('div', { class: 'money' }, h('span', {}, '€'), el);
       else if (f.t === 'checkbox') ctl = h('label', { class: 'api-sw' }, el, h('span', {}, f.l));
-      const fl = h('div', { class: 'fld' + (f.t === 'checkbox' ? ' chk' : '') }, f.t === 'checkbox' ? null : h('label', { for: 'f-' + f.k }, f.l + (f.req ? ' *' : '')), (el.id = 'f-' + f.k, ctl), f.hint ? h('small', {}, f.hint) : null);
+      const fl = h('div', { class: 'fld' + (f.t === 'checkbox' ? ' chk' : '') }, f.t === 'checkbox' ? null : h('label', { for: 'f-' + f.k }, f.l + (f.req ? ' *' : '')), (el.id = 'f-' + f.k, ctl), f.hint ? h('small', {}, f.hint) : null, quickBox[f.k] || null);
       wrap[f.k] = fl; form.append(fl);
     }
     if (ent.live) { const run = (e) => ent.live(inputs, e, r); form.addEventListener('input', run); form.addEventListener('change', run); setTimeout(() => ent.live(inputs, null, r), 0); }
@@ -4376,7 +4386,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v231';
+  const APP_VERSION = 'v232';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

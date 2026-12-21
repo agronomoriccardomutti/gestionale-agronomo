@@ -1026,7 +1026,20 @@
     for (const p of rows('pratiche')) { if (p.stato !== 'Da avviare') continue;
       if (PRAT_FIGLI.some((k) => rows(k).some((x) => x.pratica === p.id && recente(x)))) { p.stato = 'In corso'; p.updated = NOW(); } }
   }
-  function save() { avviaPratiche(); persist(); scheduleSync(); }
+  /* denuncia segnata «Pagato» → registra da solo il pagamento nella pratica (collegato alla denuncia); se torna «No» lo toglie */
+  function pagamentiDenunce() {
+    const t = Date.now() - 8000, recente = (x) => { const u = Date.parse(x.updated || ''); return u && u >= t; };
+    for (const d of rows('denunce')) { if (!d.pratica || !recente(d)) continue;
+      const lk = rows('pagamenti').find((x) => x.denuncia === d.id);
+      if (d.pagato && (+d.importo || 0) > 0) {
+        const data = d.dataPag || L.today();
+        if (lk) { lk.importo = +d.importo; lk.data = data; lk.updated = NOW(); }
+        else { const n = { id: uid(), pratica: d.pratica, denuncia: d.id, data, tipo: 'Pagamento parziale', importo: +d.importo, nota: 'Denuncia ' + (d.anno || ''), updated: NOW() }; rows('pagamenti').push(n);
+          const p = rows('pratiche').find((x) => x.id === d.pratica); if (p && pratEco(p).residuo <= 0.004) n.tipo = 'Saldo'; }
+      } else if (!d.pagato && lk) { tombstone('pagamenti', lk.id); db.data.pagamenti = rows('pagamenti').filter((x) => x.id !== lk.id); }
+    }
+  }
+  function save() { pagamentiDenunce(); avviaPratiche(); persist(); scheduleSync(); }
   function tombstone(ek, id) { if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
   const rows = (ek) => db.data[ek];
   const byId = (ek, id) => rows(ek).find((r) => r.id === id);
@@ -4405,7 +4418,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v235';
+  const APP_VERSION = 'v236';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -1601,6 +1601,18 @@
       h('div', { class: 'dlg-btns' }, h('button', { type: 'button', onclick: () => { dlg.close(); res(null); } }, 'Annulla'), h('button', { type: 'button', class: 'pri', onclick: () => { dlg.close(); res(fe.clienti.find((c) => c.id === sel.value)); } }, 'Crea XML'))));
     dlg.showModal();
   });
+  /* cartella fatture sul computer (solo Chrome/Edge): scelta una volta, poi i file vanno in <cartella>/<anno>/ */
+  const feDirOk = () => typeof window.showDirectoryPicker === 'function';
+  async function feSalvaInCartella(files, yr) {
+    if (!feDirOk()) return false;
+    try {
+      const dir = await FILES.get('dirFatture'); if (!dir) return false;
+      if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return false;
+      const sub = await dir.getDirectoryHandle(String(yr), { create: true });
+      for (const f of files) { const fh = await sub.getFileHandle(f.name, { create: true }), w = await fh.createWritable(); await w.write(f.data); await w.close(); }
+      return dir.name + '/' + yr;
+    } catch (e) { return false; }
+  }
   async function feGenera(list) {
     const fe = feCfg();
     if (!list.length) return toast('Nessuna nota spese da fatturare');
@@ -1617,9 +1629,11 @@
       out.push({ name: 'IT' + String(fe.cf).trim() + '_' + prog + '.xml', data: enc.encode(xml), lab: (fe.prefisso || 'FPR') + ' ' + n + '/' + yr.slice(-2) + ' · nota ' + (r.numero || '?') });
     }
     save();
-    if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml');
+    const salvato = await feSalvaInCartella(out, yr);
+    if (salvato) { /* già scritti nella cartella */ }
+    else if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml');
     else await deliver(L.zipStore(out.map((o) => ({ name: o.name, data: o.data }))), 'Fatture-Aruba-' + L.today() + '.zip', 'application/zip');
-    route(); toast('Creati ' + out.length + ' file per ' + cli.den + ': ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
+    route(); toast('Creati ' + out.length + ' file' + (salvato ? ' in ' + salvato : '') + ' per ' + cli.den + ': ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
   }
   function feSection() {
     const fe = feCfg(), box = h('div', {}), redraw = () => box.replaceWith(feSection());
@@ -1650,8 +1664,12 @@
         h('div', { class: 'bar' }, ...(fe.cliDef === c.id ? [] : [btn('Rendi predefinito', () => { fe.cliDef = c.id; save(); redraw(); }, '')]),
           btn('🗑️ Elimina', () => { if (!confirm('Eliminare ' + (c.den || 'questo cliente') + ' dall’elenco?')) return; fe.clienti = fe.clienti.filter((x) => x.id !== c.id); if (fe.cliDef === c.id) fe.cliDef = (fe.clienti[0] || {}).id; save(); redraw(); }, '')))),
       h('div', { class: 'bar' }, btn('＋ Aggiungi cliente', () => { const c = { id: uid(), den: '' }; fe.clienti.push(c); if (!fe.cliDef) fe.cliDef = c.id; save(); redraw(); }, '')),
+      h('h4', { class: 'api-h' }, 'Cartella dei file XML'),
+      h('p', { class: 'note' }, feDirOk() ? 'Scegli la cartella delle fatture: i file XML vengono salvati da soli nella sottocartella dell’anno (es. …/Fatture/2026), che viene creata se manca. Il browser può chiedere una conferma all’apertura dell’app.' : 'Questo browser non può scrivere in una cartella: i file vanno nei Download. Per il salvataggio automatico usa Chrome o Edge su computer.'),
+      h('div', { class: 'bar' }, ...(feDirOk() ? [btn('📁 Scegli cartella fatture', async () => { try { const d = await window.showDirectoryPicker({ mode: 'readwrite' }); await FILES.put('dirFatture', d); toast('Cartella impostata: ' + d.name); redraw(); } catch (e) { /* annullato */ } }, 'pri')] : []), h('span', { class: 'note', id: 'fe-dir' }, '')),
       h('h4', { class: 'api-h' }, 'Numerazione'),
       h('div', { class: 'set' }, inp(fe, 'prefisso', 'Prefisso numero', 'FPR'), inp(fe, 'ultimo', 'Ultimo numero già emesso', 'es. 5'), inp(fe, 'ultimoAnno', 'Nell’anno', String(year()))));
+    FILES.get('dirFatture').then((d) => { const e = box.querySelector('#fe-dir'); if (e && d) e.textContent = 'Cartella attuale: ' + d.name; }).catch(() => {});
     return box;
   }
 
@@ -4535,7 +4553,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v241';
+  const APP_VERSION = 'v242';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

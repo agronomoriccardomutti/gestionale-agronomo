@@ -1040,7 +1040,9 @@
     }
   }
   function save() { pagamentiDenunce(); avviaPratiche(); persist(); scheduleSync(); }
-  function tombstone(ek, id) { if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
+  /* registro locale delle cancellazioni (ultime 60): serve a capire chi/che cosa ha eliminato un elemento */
+  function logDel(ek, id, origine, rec) { try { const l = db.meta.delLog = db.meta.delLog || []; const r = rec || (db.data[ek] || []).find((x) => x.id === id); let t = ''; try { t = r && ENT[ek] && ENT[ek].title ? ENT[ek].title(r) : ''; } catch (e) {} l.unshift({ t: new Date().toISOString(), ek, id, titolo: String(t || '').slice(0, 60), origine }); if (l.length > 60) l.length = 60; } catch (e) {} }
+  function tombstone(ek, id) { logDel(ek, id, 'cancellato qui'); if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
   const rows = (ek) => db.data[ek];
   const byId = (ek, id) => rows(ek).find((r) => r.id === id);
   const sum = (list, k) => list.reduce((a, r) => a + (+r[k] || 0), 0);
@@ -2951,6 +2953,7 @@
               if (!confirm('Dalla copia del ' + fmtT(x.t) + ' recupero ' + n + ' elementi che oggi non ci sono:\n' + Object.entries(res).map(([k, v]) => '• ' + (ENT[k].label || k) + ': ' + v).join('\n') + '\n\nNon tocco quello che c\'è già. Procedo?')) { db = normalize(JSON.parse(localStorage.getItem(KEY))); return; }
               save(); route(); toast('Recuperati ' + n + ' elementi'); } catch (e) { toast('Copia non valida'); }
           }, 'sm')))) : h('p', { class: 'note' }, 'Nessuna copia ancora: la prima viene creata dopo qualche secondo.'),
+        (db.meta.delLog || []).length ? h('details', { class: 'inc-c' }, h('summary', {}, h('span', { class: 't' }, '🗑️ Registro cancellazioni (ultime ' + db.meta.delLog.length + ')')), h('div', { class: 'inc-l' }, db.meta.delLog.slice(0, 40).map((x) => h('div', { class: 'row' }, h('span', { class: 't' }, fmtT(x.t) + ' · ' + ((ENT[x.ek] && ENT[x.ek].label) || x.ek) + (x.titolo ? ' · ' + x.titolo : '')), h('span', { class: 'note' }, x.origine))))) : null,
         h('div', { class: 'bar' }, btn('🛟 Crea copia adesso', async () => { try { await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'manuale' }); await SNAP.prune(); toast('Copia creata'); draw(); } catch (e) { toast('Copia non riuscita'); } }, '')));
     };
     draw(); return box;
@@ -4411,7 +4414,7 @@
     for (const ek of Object.keys(ENT)) for (const r of nd.data[ek]) { r.updated = now; keep.add(r.id); }
     nd.meta = { lastPull: old.meta.lastPull, lastPush: '', lastSync: old.meta.lastSync, deleted: old.meta.deleted.filter((d) => !keep.has(d.id)) };
     for (const ek of Object.keys(ENT)) if (synced(ek)) for (const r of old.data[ek]) if (!keep.has(r.id)) nd.meta.deleted.push({ id: r.id, entity: ek, updated: now });
-    db = nd;
+    nd.meta.delLog = (old.meta.delLog || []).slice(); db = nd; logDel('', '', 'ripristino completo da copia/backup: tutto ciò che non era nella copia è stato eliminato');
   }
   /* recupera da una copia solo gli elementi che oggi mancano (stesso id): non tocca nulla di quello che c'è già */
   function recuperaMancanti(o) {
@@ -4431,7 +4434,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v237';
+  const APP_VERSION = 'v238';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);
@@ -4471,7 +4474,7 @@
     if (i >= 0 && ts(list[i].updated) >= rt) return false;
     const ti = db.meta.deleted.findIndex((d) => d.id === r.id);
     if (ti >= 0) { if (ts(db.meta.deleted[ti].updated) >= rt) return false; db.meta.deleted.splice(ti, 1); }
-    if (r.deleted) { if (i >= 0) { list.splice(i, 1); return true; } return false; }
+    if (r.deleted) { if (i >= 0) { logDel(r.entity, r.id, 'cancellato da un altro dispositivo (sincronizzazione)', list[i]); list.splice(i, 1); return true; } return false; }
     const rec = Object.assign({}, r.data, { id: r.id, updated: new Date(rt).toISOString() });
     pulled[r.id] = rec.updated;
     if (i >= 0) list[i] = rec; else list.push(rec);

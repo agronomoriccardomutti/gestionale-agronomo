@@ -2944,7 +2944,13 @@
           btn('↩️ Ripristina', async () => {
             if (!confirm('Ripristinare la copia del ' + fmtT(x.t) + '? I dati attuali vengono sostituiti (ne tengo una copia di sicurezza).')) return;
             try { const o = JSON.parse(x.d); await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'prima del ripristino' }); restoreFrom(o); save(); route(); toast('Copia ripristinata'); } catch (e) { toast('Copia non valida'); }
-          }, '')))) : h('p', { class: 'note' }, 'Nessuna copia ancora: la prima viene creata dopo qualche secondo.'),
+          }, ''),
+          btn('➕ Recupera i mancanti', async () => {
+            try { const o = JSON.parse(x.d), prima = await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'prima del recupero' }); const { n, res } = recuperaMancanti(o);
+              if (!n) { toast('Nessun elemento mancante rispetto a questa copia'); return; }
+              if (!confirm('Dalla copia del ' + fmtT(x.t) + ' recupero ' + n + ' elementi che oggi non ci sono:\n' + Object.entries(res).map(([k, v]) => '• ' + (ENT[k].label || k) + ': ' + v).join('\n') + '\n\nNon tocco quello che c\'è già. Procedo?')) { db = normalize(JSON.parse(localStorage.getItem(KEY))); return; }
+              save(); route(); toast('Recuperati ' + n + ' elementi'); } catch (e) { toast('Copia non valida'); }
+          }, 'sm')))) : h('p', { class: 'note' }, 'Nessuna copia ancora: la prima viene creata dopo qualche secondo.'),
         h('div', { class: 'bar' }, btn('🛟 Crea copia adesso', async () => { try { await SNAP.put('p:' + new Date().toISOString(), localStorage.getItem(KEY) || '', { k: 'manuale' }); await SNAP.prune(); toast('Copia creata'); draw(); } catch (e) { toast('Copia non riuscita'); } }, '')));
     };
     draw(); return box;
@@ -4407,6 +4413,13 @@
     for (const ek of Object.keys(ENT)) if (synced(ek)) for (const r of old.data[ek]) if (!keep.has(r.id)) nd.meta.deleted.push({ id: r.id, entity: ek, updated: now });
     db = nd;
   }
+  /* recupera da una copia solo gli elementi che oggi mancano (stesso id): non tocca nulla di quello che c'è già */
+  function recuperaMancanti(o) {
+    const nd = normalize(o), now = new Date().toISOString(), res = {}; let n = 0;
+    for (const ek of Object.keys(ENT)) { const have = new Set(rows(ek).map((r) => r.id)); if (!db.data[ek]) db.data[ek] = [];
+      for (const r of nd.data[ek] || []) { if (have.has(r.id)) continue; r.updated = now; db.data[ek].push(r); db.meta.deleted = db.meta.deleted.filter((d) => d.id !== r.id); res[ek] = (res[ek] || 0) + 1; n++; } }
+    return { n, res };
+  }
   function clearAll() {
     for (const ek of Object.keys(ENT)) for (const r of rows(ek)) tombstone(ek, r.id);
     db = normalize({ meta: db.meta });
@@ -4418,7 +4431,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v236';
+  const APP_VERSION = 'v237';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

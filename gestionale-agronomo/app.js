@@ -1019,7 +1019,26 @@
   }
   let db;
   try { db = normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { db = normalize({}); }
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); SNAP.soon(); } catch (e) { toast('Salvataggio non riuscito (spazio pieno?). Esporta un backup.'); } }
+  /* più finestre/schede aperte (browser + app installata): ognuna ha i dati in memoria e salvando riscriveva tutto,
+     cancellando quanto l'altra aveva appena inserito. Ora prima di scrivere si uniscono le modifiche (vince la più recente). */
+  let lastRaw = localStorage.getItem(KEY);
+  function mergeExternal(o) {
+    const th = normalize(o), ts2 = (x) => Date.parse(x) || 0;
+    const mine = new Map(db.meta.deleted.map((d) => [d.id, d]));
+    for (const d of th.meta.deleted) { const m = mine.get(d.id); if (!m || ts2(d.updated) > ts2(m.updated)) { if (m) db.meta.deleted.splice(db.meta.deleted.indexOf(m), 1); db.meta.deleted.push(d); mine.set(d.id, d); } }
+    for (const ek of Object.keys(ENT)) {
+      const list = rows(ek), idx = new Map(list.map((r, i) => [r.id, i]));
+      for (const r of th.data[ek] || []) { const t = mine.get(r.id); if (t && ts2(t.updated) >= ts2(r.updated)) continue; const i = idx.get(r.id);
+        if (i === undefined) { list.push(r); idx.set(r.id, list.length - 1); } else if (ts2(r.updated) > ts2(list[i].updated)) list[i] = r; }
+      db.data[ek] = list.filter((r) => { const t = mine.get(r.id); return !(t && ts2(t.updated) >= ts2(r.updated)); });
+    }
+    for (const k of Object.keys(th.settings || {})) if (!(k in db.settings)) db.settings[k] = th.settings[k];
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    try { mergeExternal(JSON.parse(e.newValue)); lastRaw = e.newValue; const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) route(); } catch (err) {}
+  });
+  function persist() { try { const cur = localStorage.getItem(KEY); if (cur && cur !== lastRaw) { try { mergeExternal(JSON.parse(cur)); } catch (e) {} } const raw = JSON.stringify(db); localStorage.setItem(KEY, raw); lastRaw = raw; SNAP.soon(); } catch (e) { toast('Salvataggio non riuscito (spazio pieno?). Esporta un backup.'); } }
   /* pratica «Da avviare»: appena si registra un'operazione (pagamento, spesa, denuncia, documento, contatto…) passa da sola a «In corso» */
   function avviaPratiche() {
     const t = Date.now() - 8000, recente = (x) => { const u = Date.parse(x.updated || ''); return u && u >= t; };
@@ -4434,7 +4453,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v238';
+  const APP_VERSION = 'v239';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

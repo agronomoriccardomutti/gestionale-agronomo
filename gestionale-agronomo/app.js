@@ -3939,7 +3939,7 @@
         h('td', {}, dIn(r, 'dataNota', 'Data nota spese')), h('td', { class: 'inv' }, !r.fatturaData && r.dataNota ? L.diffDays(r.dataNota, L.today()) + ' giorni trascorsi' : ''),
         h('td', { class: 'c' }, h('a', { href: '#', title: 'Apri la scheda completa', onclick: (e) => { e.preventDefault(); openForm('noteSpese', r); } }, r.numero || '—')),
         h('td', {}, mIn(r, 'rimborsoKm', 'Rimborso km')), h('td', {}, mIn(r, 'autostrada', 'Autostrada')), money(k.rimb), h('td', {}, mIn(r, 'ispezioni', 'Ispezioni')), money(k.tot, 1),
-        h('td', {}, dIn(r, 'fatturaData', 'Fattura emessa')), h('td', { class: 'gg' }, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, dIn(r, 'pagamentoData', 'Data pagamento')),
+        h('td', {}, dIn(r, 'fatturaData', 'Fattura emessa')), h('td', { class: 'gg' }, r.fatturaData && !r.pagamentoData ? h('b', { class: 'ns-' + st.k }, st.t) : ''), h('td', {}, dIn(r, 'pagamentoData', 'Data pagamento'), r.fatturaData && !r.pagamentoData ? h('div', { class: 'ns-' + st.k, style: 'font-size:.8em;margin-top:2px' }, (st.k === 'late' ? '⚠️ scaduta il ' : 'Attesa entro il ') + L.fmtDate(L.addDays(r.fatturaData, 60)) + (st.k === 'late' ? ' · sollecita' : '')) : ''),
         money(k.epap), money(k.bollo), money(k.totFatt, 1), h('td', {}, h('span', { class: 'ns-' + st.k }, st.k === 'ok' ? '✓ Pagata' : st.k === 'todo' ? 'Da fatturare' : st.k === 'late' ? '⚠️ Sollecitare' : r.fatturaData ? 'In attesa' : '')),
         h('td', { class: 'xx' }, !r.fatturaData ? btn('✅ Inviata', () => { r.fatturaData = L.today(); feNumero(r, feCfg(), L.today().slice(0, 4)); r.updated = NOW(); save(); route(); toast('Fattura segnata come inviata: i 60 giorni scadono il ' + L.fmtDate(L.addDays(r.fatturaData, 60))); }, 'sm') : null, btn('Dati', () => feDati(r), 'sm'), btn('XML', () => feGenera([r]), 'sm'), delBtn('noteSpese', r, 'Eliminare la nota spese ' + (r.numero || '') + '? Non si può annullare.')));
       [...tr.children].forEach((td, i) => { td.dataset.l = HEADS[i]; });
@@ -4570,7 +4570,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v246';
+  const APP_VERSION = 'v247';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

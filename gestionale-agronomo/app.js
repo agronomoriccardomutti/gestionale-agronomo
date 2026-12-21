@@ -510,12 +510,13 @@
         { k: 'cliente', l: 'Cliente', t: 'ref', to: 'clienti' },
         { k: 'tipo', l: 'Tipo pratica', t: 'text', listFn: () => tipiPratica(), learn: 1 },
         { k: 'descrizione', l: 'Descrizione', t: 'text' },
+        { k: 'anno', l: 'Anno di riferimento', t: 'select', opts: ['2024', '2025', '2026', '2027', '2028'], def: String(new Date().getFullYear()) },
         { k: 'scadenza', l: 'Scadenza', t: 'date' },
         { k: 'stato', l: 'Stato', t: 'select', opts: STATI_PRATICA, def: 'Da avviare', req: 1 },
         { k: 'compenso', l: 'Compenso (€)', t: 'number', step: '0.01', fmt: 'eur' },
         { k: 'note', l: 'Note', t: 'textarea' }],
       title: (r) => (r.tipo || 'Pratica') + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''),
-      cols: ['descrizione', 'scadenza', 'compenso'], statoPill: { k: 'stato', opts: STATI_PRATICA },
+      cols: ['anno', 'descrizione', 'scadenza', 'compenso'], statoPill: { k: 'stato', opts: STATI_PRATICA },
       isDone: (r) => r.stato === 'Consegnata' || r.stato === 'Chiusa',
       events: (r) => (r.scadenza ? [{ date: r.scadenza, title: 'Pratica ' + r.tipo + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''), description: r.descrizione }] : []),
       doneLabel: 'Chiuse',
@@ -4162,9 +4163,9 @@
     };
     const side = (title, content) => h('section', { class: 'az-side' }, h('div', { class: 'az-h' }, h('h3', {}, title)), content);
     const cli = cl ? [line('👤', 'Cliente', ENT.clienti.title(cl)), line('✉️', 'Email', cl.email, 'mailto:'), line('📱', 'Telefono', cl.telefono, 'tel:')].filter(Boolean) : [];
-    const dati = [line('📞', 'Ultimo contatto', ultimo ? L.fmtDate(ultimo.data) + (ultimo.canale ? ' · ' + ultimo.canale : '') : ''), line('📅', 'Scadenza', p.scadenza ? L.fmtDate(p.scadenza) : ''), line('📝', 'Descrizione', p.descrizione), isApi && line('🐝', 'Codice apistico', cl && cl.codApistico), line('📬', 'Cartella cloud', (doc.find((x) => x.tipo === 'Cartella cloud') || {}).titolo)].filter(Boolean);
+    const dati = [line('📞', 'Ultimo contatto', ultimo ? L.fmtDate(ultimo.data) + (ultimo.canale ? ' · ' + ultimo.canale : '') : ''), line('🗓️', 'Anno di riferimento', p.anno), line('📅', 'Scadenza', p.scadenza ? L.fmtDate(p.scadenza) : ''), line('📝', 'Descrizione', p.descrizione), isApi && line('🐝', 'Codice apistico', cl && cl.codApistico), line('📬', 'Cartella cloud', (doc.find((x) => x.tipo === 'Cartella cloud') || {}).titolo)].filter(Boolean);
     return h('div', { class: 'az pr ' + (e.residuo > 0 ? 'res-dev' : e.residuo < 0 ? 'res-ecc' : 'res-ok') }, h('p', {}, h('a', { href: '#/professione/pratiche' }, '← Pratiche')),
-      h('div', { class: 'az-top' }, h('div', {}, h('h2', {}, '📁 ' + (p.tipo || 'Pratica')), h('div', { class: 'vtags' }, tag(p.stato || 'Da avviare', PCL[p.stato] || ''), cl && h('span', { class: 'pill' }, ENT.clienti.title(cl)), p.scadenza && tag('scade ' + L.fmtDate(p.scadenza), !done && p.scadenza < T ? 'warn' : ''), ultimo && tag('contattato il ' + L.fmtDate(ultimo.data), ''))),
+      h('div', { class: 'az-top' }, h('div', {}, h('h2', {}, '📁 ' + (p.tipo || 'Pratica')), h('div', { class: 'vtags' }, tag(p.stato || 'Da avviare', PCL[p.stato] || ''), p.anno && h('span', { class: 'pill' }, 'Anno ' + p.anno), cl && h('span', { class: 'pill' }, ENT.clienti.title(cl)), p.scadenza && tag('scade ' + L.fmtDate(p.scadenza), !done && p.scadenza < T ? 'warn' : ''), ultimo && tag('contattato il ' + L.fmtDate(ultimo.data), ''))),
         h('div', { class: 'bar' }, btn('✏️ Modifica', () => openForm('pratiche', p), ''))),
       h('div', { class: 'bar az-act' }, done ? btn('↩ Riapri', () => { p.stato = 'In corso'; p.updated = NOW(); save(); route(); }, '') : btn('✓ Consegnata', () => { p.stato = 'Consegnata'; p.updated = NOW(); save(); route(); }, 'pri'),
         btn('⧉ Duplica', () => duplicaPratica(p), ''),
@@ -4368,7 +4369,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v226';
+  const APP_VERSION = 'v227';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

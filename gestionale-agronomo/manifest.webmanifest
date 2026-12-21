@@ -3,7 +3,7 @@
   "short_name": "Gestionale",
   "description": "Campagna, cascina, ispezioni, professione, scuola.",
   "lang": "it",
-  "start_url": "./",
+  "start_url": "./#/oggi",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f5f0",

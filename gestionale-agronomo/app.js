@@ -2857,6 +2857,13 @@
     const refresh = () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); };
     const root = h('div', { class: 'agenda' });
     /* il permesso di Google dura 1 ora e si perde chiudendo il browser: avviso ben visibile con un solo tocco per ricollegarlo */
+    { /* note spese EcoGruppo: da fatturare / da sollecitare */
+      const ns = rows('noteSpese'), daf = ns.filter((r) => !r.fatturaData && (+r.ispezioni || +r.rimborsoKm || +r.autostrada)), sol = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k === 'late'), att = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k !== 'late');
+      const vaNs = (e) => { e.preventDefault(); location.hash = '#/ispezioni/noteSpese'; };
+      if (daf.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '🧾 ' + (daf.length === 1 ? '1 nota spese' : daf.length + ' note spese') + ' da fatturare su Aruba: ' + L.eur(r2(daf.reduce((t, r) => t + nsCalc(r).totFatt, 0))) + ' (n. ' + daf.map((r) => r.numero || '?').join(', ') + ')'), h('a', { class: 'btn pri', href: '#/ispezioni/noteSpese', onclick: vaNs }, 'Vai alle note spese')));
+      if (sol.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '⚠️ ' + (sol.length === 1 ? '1 fattura' : sol.length + ' fatture') + ' non pagat' + (sol.length === 1 ? 'a' : 'e') + ' da oltre 60 giorni: sollecita (n. ' + sol.map((r) => r.numero || '?').join(', ') + ') · ' + L.eur(r2(sol.reduce((t, r) => t + nsCalc(r).totFatt, 0)))), h('a', { class: 'btn pri', href: '#/ispezioni/noteSpese', onclick: vaNs }, 'Vai alle note spese')));
+      if (att.length) root.append(h('div', { class: 'note', style: 'margin:6px 0' }, '⏳ ' + att.length + ' fattur' + (att.length === 1 ? 'a' : 'e') + ' in attesa di pagamento: ' + L.eur(r2(att.reduce((t, r) => t + nsCalc(r).totFatt, 0))) + ' · prossima scadenza ' + L.fmtDate(att.map((r) => L.addDays(r.fatturaData, 60)).sort()[0])));
+    }
     const gId = String((db.settings && db.settings.gClientId) || '').trim();
     if (gId && !(AG.gtok && AG.gexp > Date.now())) root.append(h('div', { class: 'ag-gban' }, h('span', {}, '📆 Gli impegni di Google Calendar non sono visibili: ' + (AG.gtok ? 'il collegamento è scaduto.' : 'collega il calendario.')),
       btn('Collega Google Calendar', () => agGoogle().then(() => agSync()).then(() => { route(); toast(AG.err || 'Calendario collegato'); }).catch((e) => toast(e.message)), 'pri')));
@@ -4570,7 +4577,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v247';
+  const APP_VERSION = 'v248';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);
@@ -4700,6 +4707,8 @@
     if (cl) r.classe = cl.id;
     save(); toast(nuovo ? 'Appunti aggiunti: ' + (r.titolo || 'nuova pagina') : 'Appunti aggiornati');
   }
+  /* all'apertura dell'app (nuova sessione) si parte sempre da «Oggi» */
+  try { if (!sessionStorage.getItem('gestionale-ag:avviato')) { sessionStorage.setItem('gestionale-ag:avviato', '1'); if (!/^#\/(oggi)?$/.test(location.hash) && location.hash !== '') history.replaceState(null, '', location.pathname + location.search + '#/oggi'); } } catch (e) { /* ignora */ }
   function route() {
     try { importaAppunto(); } catch (e) { /* non blocca la vista */ }
     try { normTipi(); } catch (e) { /* non blocca la vista */ }

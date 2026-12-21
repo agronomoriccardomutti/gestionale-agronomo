@@ -499,10 +499,13 @@
         { k: 'telefono', l: 'Telefono', t: 'tel' },
         { k: 'email', l: 'Email', t: 'email' },
         { k: 'cfpiva', l: 'C.F. / P.IVA', t: 'text' },
+        { k: 'apistico', l: 'Cliente dell’anagrafe apistica', t: 'checkbox' },
         { k: 'codApistico', l: 'Codice apistico', t: 'text', hint: 'Anagrafe apistica: è del cliente, vale per tutte le sue pratiche.' },
         { k: 'indirizzo', l: 'Indirizzo', t: 'text' },
         { k: 'note', l: 'Note', t: 'textarea' }],
       quickNew: ['cognome', 'nome', 'telefono'],
+      extra: (r) => (r.apistico || r.codApistico ? ['🐝 Anagrafe apistica' + (r.codApistico ? ' ' + r.codApistico : '')] : []),
+      live: (inp, e, r) => { if (!e && inp.apistico && r && r.apistico === undefined && r.codApistico) inp.apistico.checked = true; const w = inp.codApistico && inp.codApistico.closest('.fld'); if (w) w.hidden = !(inp.apistico && inp.apistico.checked); },
       title: (r) => [r.titolo, r.cognome, r.nome].filter(Boolean).join(' '), sortKey: (r) => r.cognome ? r.cognome + ' ' + (r.nome || '') : (r.nome || ''), cols: ['telefono', 'email'], actions: [{ label: '➕ Crea pratica', show: () => true, fn: (r) => openForm('pratiche', null, { cliente: r.id }) }, { label: '📬 Mail', show: (r) => !!r.email, fn: (r) => openMailCliente(r) }].concat(gmailActions),
     },
     pratiche: {
@@ -4189,7 +4192,7 @@
           h('td', {}, h('input', { type: 'date', class: 'api-d', value: x.dataPag || '', 'aria-label': 'Data pagamento ' + x.anno, onclick: (ev) => ev.stopPropagation(), onchange: (ev) => { x.dataPag = ev.target.value; x.updated = NOW(); save(); route(); } })),
           h('td', {}, h('div', { class: 'api-dw' }, h('input', { type: 'date', class: 'api-d', value: x.dataAgg || '', 'aria-label': 'Data aggiornamento ' + x.anno, onclick: (ev) => ev.stopPropagation(), onchange: (ev) => { x.dataAgg = ev.target.value; x.updated = NOW(); save(); route(); } }), x.dataAgg ? h('button', { type: 'button', class: 'api-x', title: 'Svuota la data', 'aria-label': 'Svuota la data', onclick: (ev) => { ev.stopPropagation(); x.dataAgg = ''; x.updated = NOW(); save(); route(); } }, '✕') : null)), h('td', {}, x.nota || ''))))) : h('p', { class: 'note' }, 'Nessuna denuncia registrata: usa «+ Nuova denuncia» per aggiungere l’anno.');
       return h('section', { class: 'pr-sec api' }, h('div', { class: 'az-h' }, h('h3', {}, 'Anagrafe apistica', h('span', { class: 'az-n' }, den.length)), h('div', { class: 'bar' }, btn('+ Nuova denuncia', () => openForm('denunce', null, { pratica: id, anno: ultimo ? (+ultimo.anno || new Date().getFullYear()) + 1 : new Date().getFullYear(), importo: ultimo ? ultimo.importo : 40 }), 'pri'))),
-        h('div', { class: 'api-top' }, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Denominazione'), h('input', { type: 'text', value: ENT.clienti.title(cl), readonly: true, tabindex: '-1' })) : null, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Codice apistico (del cliente)'), h('input', { type: 'text', value: cl.codApistico || '', placeholder: '123AL023', onchange: (ev) => { cl.codApistico = ev.target.value.trim(); cl.updated = NOW(); save(); route(); } })) : h('p', { class: 'note' }, 'Collega un cliente alla pratica (✏️ Modifica) per indicare il codice apistico.')),
+        h('div', { class: 'api-top' }, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Denominazione'), h('input', { type: 'text', value: ENT.clienti.title(cl), readonly: true, tabindex: '-1' })) : null, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Codice apistico (del cliente)'), h('input', { type: 'text', value: cl.codApistico || '', placeholder: '123AL023', onchange: (ev) => { cl.codApistico = ev.target.value.trim(); if (cl.codApistico) cl.apistico = true; cl.updated = NOW(); save(); route(); } })) : h('p', { class: 'note' }, 'Collega un cliente alla pratica (✏️ Modifica) per indicare il codice apistico.')),
         h('h3', { class: 'api-h' }, 'Archivio denunce'), tbl,
         (() => { const pagD = r2(den.filter((x) => x.pagato).reduce((t, x) => t + (+x.importo || 0), 0)), ec = pratEco(p), mk = r2(pagD - ec.incassato); return mk > 0.004 ? h('p', { class: 'note ns-late' }, 'Denunce pagate ' + L.eur(pagD) + ' ma pagamenti registrati ' + L.eur(ec.incassato) + ' · manca un pagamento di ' + L.eur(mk) + ' ', btn('+ Registra ' + L.eur(mk), () => prePag('Pagamento parziale', mk), 'sm')) : null; })(),
         nonPag.length ? h('p', { class: 'note' }, 'Da incassare: ' + nonPag.length + (nonPag.length === 1 ? ' denuncia' : ' denunce') + ' non pagat' + (nonPag.length === 1 ? 'a' : 'e') + ' (' + nonPag.map((x) => x.anno).join(', ') + ') · ' + L.eur(r2(nonPag.reduce((t, x) => t + (+x.importo || 0), 0)))) : null);
@@ -4402,7 +4405,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v234';
+  const APP_VERSION = 'v235';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

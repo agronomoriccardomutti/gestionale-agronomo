@@ -1447,9 +1447,10 @@
     scuola: () => [['Classi', rows('classi').length], ['Studenti', rows('studenti').length], ['Verifiche', rows('verifiche').length]],
     professione: () => {
       const y = year(); const f = rows('fatture');
-      const inc = sum(f.filter((r) => r.incassata && (r.dataIncasso || '').startsWith(y)), 'importo');
+      const incPrat = sum(rows('pagamenti').filter((r) => String(r.data || '').startsWith(y)), 'importo'), daIncPrat = r2(rows('pratiche').reduce((t, p) => { const e = pratEco(p); return t + (e.residuo > 0.004 ? e.residuo : 0); }, 0));
+      const inc = r2(sum(f.filter((r) => r.incassata && (r.dataIncasso || '').startsWith(y)), 'importo') + incPrat);
       const soglia = +db.settings.soglia || 85000;
-      return [['Incassato ' + y, L.eur(inc)], ['Da incassare', L.eur(sum(f.filter((r) => !r.incassata), 'importo'))], ['Fatture scadute', L.eur(sum(f.filter((r) => { const st = fattStato(r); return st && st.late; }), 'importo')), f.some((r) => { const st = fattStato(r); return st && st.late; })], ['Soglia forfettario', Math.round(inc / soglia * 100) + '%', inc / soglia > 0.9]];
+      return [['Incassato ' + y, L.eur(inc)], ['Da incassare', L.eur(r2(sum(f.filter((r) => !r.incassata), 'importo') + daIncPrat))], ['Fatture scadute', L.eur(sum(f.filter((r) => { const st = fattStato(r); return st && st.late; }), 'importo')), f.some((r) => { const st = fattStato(r); return st && st.late; })], ['Soglia forfettario', Math.round(inc / soglia * 100) + '%', inc / soglia > 0.9]];
     },
   };
 
@@ -4372,7 +4373,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v229';
+  const APP_VERSION = 'v230';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

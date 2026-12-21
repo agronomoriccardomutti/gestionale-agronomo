@@ -595,10 +595,11 @@
         { k: 'anno', l: 'Anno', t: 'number', step: '1' },
         { k: 'importo', l: 'Importo (€)', t: 'number', step: '0.01', fmt: 'eur', def: 40 },
         { k: 'pagato', l: 'Pagato', t: 'checkbox' },
+        { k: 'dataPag', l: 'Data pagamento', t: 'date' },
         { k: 'dataAgg', l: 'Data aggiornamento', t: 'date', hint: 'Facoltativa: puoi inserirla in un secondo momento.' },
         { k: 'nota', l: 'Note pagamento', t: 'text' }],
       title: (r) => 'Denuncia ' + (r.anno || '') + ' – ' + lab('pratiche', r.pratica), cols: ['anno', 'importo'],
-      dlg: { name: () => 'denuncia', hide: ['pratica'], rows: [['anno', 'importo'], ['dataAgg', 'pagato']], focus: 'anno' },
+      dlg: { name: () => 'denuncia', hide: ['pratica'], rows: [['anno', 'importo'], ['pagato'], ['dataPag', 'dataAgg'], ['nota']], focus: 'anno' },
     },
     fatture: {
       label: 'Fatture', one: 'fattura', order: { k: 'data', dir: -1 },
@@ -4151,10 +4152,11 @@
       if (cl && !cl.codApistico && p.apCodice) { cl.codApistico = p.apCodice; cl.updated = NOW(); save(); }
       const den = rows('denunce').filter((x) => x.pratica === id).sort((x, y) => (+x.anno || 0) - (+y.anno || 0)), nonPag = den.filter((x) => !x.pagato);
             const ultimo = den[den.length - 1];
-      const tbl = den.length ? h('table', { class: 'g' }, h('thead', {}, h('tr', {}, ['Anno', 'Importo', 'Pagato?', 'Data aggiornamento', 'Note pagamento'].map((c) => h('th', {}, c)))),
+      const tbl = den.length ? h('table', { class: 'g' }, h('thead', {}, h('tr', {}, ['Anno', 'Importo', 'Pagato?', 'Data pagamento', 'Data aggiornamento', 'Note pagamento'].map((c) => h('th', {}, c)))),
         h('tbody', {}, den.map((x) => h('tr', { class: 'clk', tabindex: '0', onclick: () => openForm('denunce', x) },
           h('td', {}, String(x.anno || '')), h('td', {}, L.eur(+x.importo || 0)),
-          h('td', {}, h('button', { type: 'button', class: 'apy ' + (x.pagato ? 'si' : 'no'), title: 'Tocca per cambiare', onclick: (ev) => { ev.stopPropagation(); x.pagato = !x.pagato; x.updated = NOW(); save(); route(); } }, h('i', {}, x.pagato ? '✓' : '✕'), x.pagato ? 'Sì' : 'No')),
+          h('td', {}, h('button', { type: 'button', class: 'apy ' + (x.pagato ? 'si' : 'no'), title: 'Tocca per cambiare', onclick: (ev) => { ev.stopPropagation(); x.pagato = !x.pagato; if (x.pagato && !x.dataPag) x.dataPag = L.today(); x.updated = NOW(); save(); route(); } }, h('i', {}, x.pagato ? '✓' : '✕'), x.pagato ? 'Sì' : 'No')),
+          h('td', {}, h('input', { type: 'date', class: 'api-d', value: x.dataPag || '', 'aria-label': 'Data pagamento ' + x.anno, onclick: (ev) => ev.stopPropagation(), onchange: (ev) => { x.dataPag = ev.target.value; x.updated = NOW(); save(); route(); } })),
           h('td', {}, h('div', { class: 'api-dw' }, h('input', { type: 'date', class: 'api-d', value: x.dataAgg || '', 'aria-label': 'Data aggiornamento ' + x.anno, onclick: (ev) => ev.stopPropagation(), onchange: (ev) => { x.dataAgg = ev.target.value; x.updated = NOW(); save(); route(); } }), x.dataAgg ? h('button', { type: 'button', class: 'api-x', title: 'Svuota la data', 'aria-label': 'Svuota la data', onclick: (ev) => { ev.stopPropagation(); x.dataAgg = ''; x.updated = NOW(); save(); route(); } }, '✕') : null)), h('td', {}, x.nota || ''))))) : h('p', { class: 'note' }, 'Nessuna denuncia registrata: usa «+ Nuova denuncia» per aggiungere l’anno.');
       return h('section', { class: 'pr-sec api' }, h('div', { class: 'az-h' }, h('h3', {}, 'Anagrafe apistica', h('span', { class: 'az-n' }, den.length)), h('div', { class: 'bar' }, btn('+ Nuova denuncia', () => openForm('denunce', null, { pratica: id, anno: ultimo ? (+ultimo.anno || new Date().getFullYear()) + 1 : new Date().getFullYear(), importo: ultimo ? ultimo.importo : 40 }), 'pri'))),
         h('div', { class: 'api-top' }, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Denominazione'), h('input', { type: 'text', value: ENT.clienti.title(cl), readonly: true, tabindex: '-1' })) : null, cl ? h('label', { class: 'nf w2' }, h('small', {}, 'Codice apistico (del cliente)'), h('input', { type: 'text', value: cl.codApistico || '', placeholder: '123AL023', onchange: (ev) => { cl.codApistico = ev.target.value.trim(); cl.updated = NOW(); save(); route(); } })) : h('p', { class: 'note' }, 'Collega un cliente alla pratica (✏️ Modifica) per indicare il codice apistico.')),
@@ -4369,7 +4371,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v227';
+  const APP_VERSION = 'v228';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

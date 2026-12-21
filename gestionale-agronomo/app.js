@@ -1575,33 +1575,55 @@
   }
 
   /* ---------- Fattura elettronica per Aruba (XML FatturaPA) dalle note spese ---------- */
-  const feCfg = () => (db.settings.fe = db.settings.fe || { prefisso: 'FPR' });
-  const feMancano = (fe) => [['nome', 'nome'], ['cognome', 'cognome'], ['cf', 'codice fiscale'], ['piva', 'partita IVA'], ['indirizzo', 'indirizzo'], ['cap', 'CAP'], ['comune', 'comune'], ['iban', 'IBAN'], ['cliDen', 'cliente: denominazione'], ['cliPiva', 'cliente: partita IVA'], ['cliInd', 'cliente: indirizzo'], ['cliCap', 'cliente: CAP'], ['cliCom', 'cliente: comune']].filter(([k]) => !String(fe[k] || '').trim()).map((x) => x[1]);
+  const feCfg = () => {
+    const fe = (db.settings.fe = db.settings.fe || { prefisso: 'FPR' });
+    if (!Array.isArray(fe.clienti)) { // dati vecchi: un solo cliente -> elenco
+      fe.clienti = fe.cliDen ? [{ id: uid(), den: fe.cliDen, piva: fe.cliPiva, cf: fe.cliCf, ind: fe.cliInd, cap: fe.cliCap, com: fe.cliCom, prov: fe.cliProv, cod: fe.cliCod, pec: fe.cliPec }] : [];
+      ['cliDen', 'cliPiva', 'cliCf', 'cliInd', 'cliCap', 'cliCom', 'cliProv', 'cliCod', 'cliPec'].forEach((k) => delete fe[k]);
+      if (fe.clienti[0]) fe.cliDef = fe.clienti[0].id;
+    }
+    return fe;
+  };
+  const feMancano = (fe, c) => [['nome', 'nome'], ['cognome', 'cognome'], ['cf', 'codice fiscale'], ['piva', 'partita IVA'], ['indirizzo', 'indirizzo'], ['cap', 'CAP'], ['comune', 'comune'], ['iban', 'IBAN']].filter(([k]) => !String(fe[k] || '').trim()).map((x) => x[1])
+    .concat(c ? [['den', 'denominazione'], ['piva', 'partita IVA'], ['ind', 'indirizzo'], ['cap', 'CAP'], ['com', 'comune']].filter(([k]) => !String(c[k] || '').trim()).map((x) => 'cliente: ' + x[1]) : ['un cliente da fatturare']);
   const feNumero = (r, fe, yr) => {
     if (r.fatturaNum && String(r.fatturaAnno) === String(yr)) return +r.fatturaNum;
     const usati = rows('noteSpese').filter((x) => x.fatturaNum && String(x.fatturaAnno) === String(yr)).map((x) => +x.fatturaNum), base = String(fe.ultimoAnno) === String(yr) ? +fe.ultimo || 0 : 0;
     r.fatturaNum = Math.max(base, ...usati, 0) + 1; r.fatturaAnno = yr; r.updated = NOW(); return r.fatturaNum;
   };
+  /* sceglie a quale cliente intestare le fatture (se ce n'è più d'uno chiede quale; il predefinito è già selezionato) */
+  const feScegliCliente = (fe) => new Promise((res) => {
+    if (fe.clienti.length <= 1) return res(fe.clienti[0] || null);
+    const dlg = document.getElementById('dlg'); dlg.replaceChildren();
+    const sel = h('select', {}, fe.clienti.map((c) => h('option', { value: c.id }, c.den || '(senza nome)')));
+    sel.value = fe.clienti.some((c) => c.id === fe.cliDef) ? fe.cliDef : fe.clienti[0].id;
+    dlg.append(h('div', { class: 'dlg-in' }, h('h2', {}, 'Intestare la fattura a…'), h('div', { class: 'fld' }, h('label', {}, 'Cliente'), sel),
+      h('div', { class: 'dlg-btns' }, h('button', { type: 'button', onclick: () => { dlg.close(); res(null); } }, 'Annulla'), h('button', { type: 'button', class: 'pri', onclick: () => { dlg.close(); res(fe.clienti.find((c) => c.id === sel.value)); } }, 'Crea XML'))));
+    dlg.showModal();
+  });
   async function feGenera(list) {
-    const fe = feCfg(), man = feMancano(fe);
-    if (man.length) { toast('Mancano i dati per la fattura elettronica: ' + man.join(', ')); location.hash = '#/impostazioni'; return; }
+    const fe = feCfg();
     if (!list.length) return toast('Nessuna nota spese da fatturare');
+    const cli = await feScegliCliente(fe); if (!cli && fe.clienti.length > 1) return;
+    const man = feMancano(fe, cli);
+    if (man.length) { toast('Mancano i dati per la fattura elettronica: ' + man.join(', ')); location.hash = '#/impostazioni'; return; }
     const yr = String(L.today().slice(0, 4)), out = [], enc = new TextEncoder();
     for (const r of list.slice().sort((a, b) => String(a.dataNota || '').localeCompare(String(b.dataNota || '')))) {
       const k = nsCalc(r), n = feNumero(r, fe, yr), prog = String(+yr % 100) + String(n).padStart(3, '0');
+      r.fatturaCliente = cli.id;
       const xml = L.buildFatturaPA({ prefisso: fe.prefisso || 'FPR', numero: n, anno: yr, data: L.today(), progressivo: prog, compenso: +r.ispezioni || 0, rimborso: k.rimb, bollo: k.bollo, epap: !r.noEpap, aliqCassa: 4,
         fornitore: { nome: fe.nome, cognome: fe.cognome, cf: fe.cf, piva: fe.piva, indirizzo: fe.indirizzo, cap: fe.cap, comune: fe.comune, prov: fe.prov, email: fe.email, regime: fe.regime || 'RF19', iban: fe.iban, banca: fe.banca },
-        cliente: { den: fe.cliDen, piva: fe.cliPiva, cf: fe.cliCf, indirizzo: fe.cliInd, cap: fe.cliCap, comune: fe.cliCom, prov: fe.cliProv, codDest: fe.cliCod, pec: fe.cliPec } });
+        cliente: { den: cli.den, piva: cli.piva, cf: cli.cf, indirizzo: cli.ind, cap: cli.cap, comune: cli.com, prov: cli.prov, codDest: cli.cod, pec: cli.pec } });
       out.push({ name: 'IT' + String(fe.cf).trim() + '_' + prog + '.xml', data: enc.encode(xml), lab: (fe.prefisso || 'FPR') + ' ' + n + '/' + yr.slice(-2) + ' · nota ' + (r.numero || '?') });
     }
     save();
     if (out.length === 1) await deliver(out[0].data, out[0].name, 'application/xml');
     else await deliver(L.zipStore(out.map((o) => ({ name: o.name, data: o.data }))), 'Fatture-Aruba-' + L.today() + '.zip', 'application/zip');
-    route(); toast('Creati ' + out.length + ' file: ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
+    route(); toast('Creati ' + out.length + ' file per ' + cli.den + ': ' + out.map((o) => o.lab).join(', ') + '. Caricali su Aruba, poi segna «Fattura emessa il».');
   }
   function feSection() {
-    const fe = feCfg(), box = h('div', {});
-    const inp = (k, lab, ph) => h('div', { class: 'fld' }, h('label', {}, lab), h('input', { type: 'text', value: fe[k] || '', placeholder: ph || '', onchange: (e) => { fe[k] = e.target.value.trim(); save(); } }));
+    const fe = feCfg(), box = h('div', {}), redraw = () => box.replaceWith(feSection());
+    const inp = (o, k, lab, ph) => h('div', { class: 'fld' }, h('label', {}, lab), h('input', { type: 'text', value: o[k] || '', placeholder: ph || '', onchange: (e) => { o[k] = e.target.value.trim(); save(); if (k === 'den') { const t = e.target.closest('details'); if (t) t.querySelector('.t').textContent = (o.den || '(nuovo cliente)') + (fe.cliDef === o.id ? ' · predefinito' : ''); } } }));
     const fi = h('input', { type: 'file', accept: '.xml,.p7m,.xml.p7m', hidden: true, onchange: async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try {
@@ -1609,21 +1631,27 @@
         const d = new DOMParser().parseFromString(t, 'application/xml'), q = (ctx, tag) => { const el = ctx && ctx.getElementsByTagNameNS('*', tag)[0]; return el ? el.textContent.trim() : ''; };
         const ce = d.getElementsByTagNameNS('*', 'CedentePrestatore')[0], cc = d.getElementsByTagNameNS('*', 'CessionarioCommittente')[0], dt = d.getElementsByTagNameNS('*', 'DatiTrasmissione')[0], dp = d.getElementsByTagNameNS('*', 'DettaglioPagamento')[0];
         if (!ce || !cc) throw new Error('non è una fattura elettronica');
-        Object.assign(fe, { nome: q(ce, 'Nome'), cognome: q(ce, 'Cognome'), cf: q(ce, 'CodiceFiscale'), piva: q(ce, 'IdCodice'), indirizzo: q(ce, 'Indirizzo'), cap: q(ce, 'CAP'), comune: q(ce, 'Comune'), prov: q(ce, 'Provincia'), email: q(ce, 'Email') || fe.email, regime: q(ce, 'RegimeFiscale') || 'RF19',
-          cliDen: q(cc, 'Denominazione'), cliPiva: q(cc, 'IdCodice'), cliCf: q(cc, 'CodiceFiscale'), cliInd: q(cc, 'Indirizzo'), cliCap: q(cc, 'CAP'), cliCom: q(cc, 'Comune'), cliProv: q(cc, 'Provincia'), cliCod: q(dt, 'CodiceDestinatario'), cliPec: q(dt, 'PECDestinatario'),
-          iban: q(dp, 'IBAN') || fe.iban, banca: q(dp, 'IstitutoFinanziario') || fe.banca });
-        const m = /^(\D*?)\s*(\d+)\s*\/\s*(\d{2,4})$/.exec(q(d, 'Numero')); if (m) { fe.prefisso = (m[1] || 'FPR').trim(); fe.ultimo = +m[2]; fe.ultimoAnno = m[3].length === 2 ? '20' + m[3] : m[3]; }
-        save(); box.replaceWith(feSection()); toast('Dati compilati dalla fattura' + (m ? ' (ultimo numero: ' + m[2] + ')' : '') + '. Controllali.');
+        Object.assign(fe, { nome: q(ce, 'Nome'), cognome: q(ce, 'Cognome'), cf: q(ce, 'CodiceFiscale'), piva: q(ce, 'IdCodice'), indirizzo: q(ce, 'Indirizzo'), cap: q(ce, 'CAP'), comune: q(ce, 'Comune'), prov: q(ce, 'Provincia'), email: q(ce, 'Email') || fe.email, regime: q(ce, 'RegimeFiscale') || 'RF19', iban: q(dp, 'IBAN') || fe.iban, banca: q(dp, 'IstitutoFinanziario') || fe.banca });
+        const c = { den: q(cc, 'Denominazione') || [q(cc, 'Nome'), q(cc, 'Cognome')].join(' ').trim(), piva: q(cc, 'IdCodice'), cf: q(cc, 'CodiceFiscale'), ind: q(cc, 'Indirizzo'), cap: q(cc, 'CAP'), com: q(cc, 'Comune'), prov: q(cc, 'Provincia'), cod: q(dt, 'CodiceDestinatario'), pec: q(dt, 'PECDestinatario') };
+        const ex = fe.clienti.find((x) => (c.piva && x.piva === c.piva) || (c.den && String(x.den).toLowerCase() === c.den.toLowerCase()));
+        if (ex) Object.assign(ex, c); else { c.id = uid(); fe.clienti.push(c); if (!fe.cliDef) fe.cliDef = c.id; }
+        const m = /^(\D*?)\s*(\d+)\s*\/\s*(\d{2,4})$/.exec(q(d, 'Numero')); if (m) { const an = m[3].length === 2 ? '20' + m[3] : m[3]; fe.prefisso = (m[1] || 'FPR').trim(); if (String(fe.ultimoAnno) !== an || +m[2] > (+fe.ultimo || 0)) { fe.ultimo = +m[2]; fe.ultimoAnno = an; } }
+        save(); redraw(); toast('Dati compilati dalla fattura' + (m ? ' (ultimo numero: ' + m[2] + ')' : '') + '. Cliente: ' + c.den);
       } catch (err) { toast('Fattura non letta: ' + err.message); }
     } });
     box.append(h('h3', {}, 'Fattura elettronica (file XML per Aruba)'),
-      h('p', { class: 'note' }, 'Servono per creare dalle note spese il file XML da caricare su Aruba. Restano solo su questo dispositivo/nel tuo archivio, non fanno parte del programma. Puoi compilarli in un colpo solo caricando l’XML di una tua fattura già emessa (lo scarichi da Aruba o da «Fatture e Corrispettivi»).'),
+      h('p', { class: 'note' }, 'Servono per creare dalle note spese il file XML da caricare su Aruba. Restano nel tuo archivio, non fanno parte del programma. Puoi compilarli caricando l’XML di una tua fattura già emessa: legge i tuoi dati e aggiunge il cliente all’elenco.'),
       h('div', { class: 'bar' }, btn('📥 Compila da una mia fattura XML', () => fi.click(), 'pri'), fi),
-      h('div', { class: 'set' }, inp('nome', 'Nome'), inp('cognome', 'Cognome'), inp('cf', 'Codice fiscale'), inp('piva', 'Partita IVA (senza IT)'), inp('indirizzo', 'Indirizzo'), inp('cap', 'CAP'), inp('comune', 'Comune'), inp('prov', 'Provincia (sigla)'), inp('email', 'Email'), inp('iban', 'IBAN'), inp('banca', 'Banca')),
-      h('h4', { class: 'api-h' }, 'Cliente da fatturare (EcoGruppo)'),
-      h('div', { class: 'set' }, inp('cliDen', 'Denominazione'), inp('cliPiva', 'Partita IVA (senza IT)'), inp('cliCf', 'Codice fiscale'), inp('cliInd', 'Indirizzo'), inp('cliCap', 'CAP'), inp('cliCom', 'Comune'), inp('cliProv', 'Provincia (sigla)'), inp('cliCod', 'Codice destinatario (7 caratteri)', '0000000 se usa la PEC'), inp('cliPec', 'PEC destinatario (se non c’è il codice)')),
+      h('div', { class: 'set' }, inp(fe, 'nome', 'Nome'), inp(fe, 'cognome', 'Cognome'), inp(fe, 'cf', 'Codice fiscale'), inp(fe, 'piva', 'Partita IVA (senza IT)'), inp(fe, 'indirizzo', 'Indirizzo'), inp(fe, 'cap', 'CAP'), inp(fe, 'comune', 'Comune'), inp(fe, 'prov', 'Provincia (sigla)'), inp(fe, 'email', 'Email'), inp(fe, 'iban', 'IBAN'), inp(fe, 'banca', 'Banca')),
+      h('h4', { class: 'api-h' }, 'Clienti da fatturare (' + fe.clienti.length + ')'),
+      ...(fe.clienti.length ? [] : [h('p', { class: 'note' }, 'Nessun cliente: aggiungine uno o carica una tua fattura XML.')]),
+      ...fe.clienti.map((c) => h('details', { class: 'inc-c' }, h('summary', {}, h('span', { class: 't' }, (c.den || '(nuovo cliente)') + (fe.cliDef === c.id ? ' · predefinito' : ''))),
+        h('div', { class: 'set' }, inp(c, 'den', 'Denominazione'), inp(c, 'piva', 'Partita IVA (senza IT)'), inp(c, 'cf', 'Codice fiscale'), inp(c, 'ind', 'Indirizzo'), inp(c, 'cap', 'CAP'), inp(c, 'com', 'Comune'), inp(c, 'prov', 'Provincia (sigla)'), inp(c, 'cod', 'Codice destinatario (7 caratteri)', '0000000 se usa la PEC'), inp(c, 'pec', 'PEC destinatario (se non c’è il codice)')),
+        h('div', { class: 'bar' }, ...(fe.cliDef === c.id ? [] : [btn('Rendi predefinito', () => { fe.cliDef = c.id; save(); redraw(); }, '')]),
+          btn('🗑️ Elimina', () => { if (!confirm('Eliminare ' + (c.den || 'questo cliente') + ' dall’elenco?')) return; fe.clienti = fe.clienti.filter((x) => x.id !== c.id); if (fe.cliDef === c.id) fe.cliDef = (fe.clienti[0] || {}).id; save(); redraw(); }, '')))),
+      h('div', { class: 'bar' }, btn('＋ Aggiungi cliente', () => { const c = { id: uid(), den: '' }; fe.clienti.push(c); if (!fe.cliDef) fe.cliDef = c.id; save(); redraw(); }, '')),
       h('h4', { class: 'api-h' }, 'Numerazione'),
-      h('div', { class: 'set' }, inp('prefisso', 'Prefisso numero', 'FPR'), inp('ultimo', 'Ultimo numero già emesso', 'es. 5'), inp('ultimoAnno', 'Nell’anno', String(year()))));
+      h('div', { class: 'set' }, inp(fe, 'prefisso', 'Prefisso numero', 'FPR'), inp(fe, 'ultimo', 'Ultimo numero già emesso', 'es. 5'), inp(fe, 'ultimoAnno', 'Nell’anno', String(year()))));
     return box;
   }
 
@@ -4507,7 +4535,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v240';
+  const APP_VERSION = 'v241';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

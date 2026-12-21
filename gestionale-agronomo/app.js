@@ -1528,6 +1528,15 @@
     return h('div', {}, bar, listEl);
   }
 
+  /* Pratiche consegnate ma ancora da pagare: in evidenza in cima a Professione */
+  function viewConsegnateDaPagare() {
+    const l = rows('pratiche').filter((p) => p.stato === 'Consegnata').map((p) => ({ p, e: pratEco(p) })).filter((x) => x.e.residuo > 0.004).sort((a, b) => (a.p.anno || a.p.scadenza || '').localeCompare(b.p.anno || b.p.scadenza || '') || b.e.residuo - a.e.residuo);
+    if (!l.length) return null;
+    const tot = r2(l.reduce((t, x) => t + x.e.residuo, 0)), cy = String(year());
+    return h('section', { class: 'ns-alert cons-da-pagare' }, h('div', { class: 'cdp-h' }, h('b', {}, '⚠️ Pratiche consegnate da pagare (' + l.length + ') · ' + L.eur(tot))),
+      h('div', { class: 'cdp-l' }, l.map(({ p, e }) => { const y = String(p.anno || '').trim() || String(p.scadenza || '').slice(0, 4); return h('a', { class: 'row', href: '#/professione/pratica/' + p.id }, h('span', { class: 't' }, (p.tipo || 'Pratica') + ' – ' + (lab('clienti', p.cliente) || '(senza cliente)') + (y ? ' · ' + y : ''), y && y < cy ? h('span', { class: 'note' }, ' (anno precedente)') : null), h('b', {}, L.eur(e.residuo) + ' da incassare' + (e.incassato > 0 ? ' (incassati ' + L.eur(e.incassato) + ')' : ''))); })));
+  }
+
   /* Da incassare, diviso per categoria (tipo pratica) */
   function viewIncassi() {
     const cat = {}, an = {};
@@ -2580,6 +2589,7 @@
         : mod.id === 'scuola' && ek === 'docAnnuali' ? h('div', { class: 'bar' }, btn('➕ Crea elenco ' + annoScol(), creaDocAnnuali, 'pri'), h('span', { class: 'note' }, 'PDP, Piani di lavoro, Relazioni finali e Documento 15 maggio (solo 5°) per ogni classe e materia. Le scadenze sono indicative: modificale con quelle della tua scuola.')) : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
     const pagina = h('div', {}, mod.id === 'campagna' ? null : h('h2', {}, mod.icon + ' ' + mod.label),
       mod.id === 'scuola' ? h('p', { class: 'note sc-n' }, rows('classi').length + ' classi · ' + rows('studenti').length + ' studenti') : SUMMARY[mod.id] && mod.id !== 'campagna' && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
+      mod.id === 'professione' && ek !== 'versamenti' && viewConsegnateDaPagare(),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
@@ -4392,7 +4402,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v233';
+  const APP_VERSION = 'v234';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

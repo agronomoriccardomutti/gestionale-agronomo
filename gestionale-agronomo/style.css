@@ -882,3 +882,4 @@ input.prod-in{width:78px;padding:4px 5px;font-size:14px}
 .fld.chk .api-sw input[type=checkbox]{transform:none!important;background:var(--bd)!important}.fld.chk .api-sw input[type=checkbox]:checked{background:var(--pri)!important}
 .quick-new{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.quick-new input{flex:1 1 140px;min-width:0}
 .fld [hidden]{display:none!important}
+.cons-da-pagare{display:block;border-width:2px;border-color:#d4a017}.cons-da-pagare .cdp-l{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-weight:500}.cons-da-pagare .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.55);color:inherit;text-decoration:none}.cons-da-pagare .row b{white-space:nowrap;color:#a33}

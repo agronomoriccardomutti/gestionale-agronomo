@@ -1534,7 +1534,9 @@
         const i = rows(ek).findIndex((x) => x.id === r.id); const copy = Object.assign({}, rows(ek)[i]);
         a.run(copy); copy.updated = new Date().toISOString(); rows(ek)[i] = copy; save(); route();
       })),
-      evs.length > 0 && btn('📅 Calendario', () => exportICS(evs, ek + '-' + (ent.title(r) || 'evento').replace(/[^\w]+/g, '_').slice(0, 30) + '.ics'))));
+      evs.length > 0 && btn('📅 Calendario', () => exportICS(evs, ek + '-' + (ent.title(r) || 'evento').replace(/[^\w]+/g, '_').slice(0, 30) + '.ics')),
+      ek === 'pratiche' && rows('pratiche').some((x) => x.id !== r.id && x.cliente === r.cliente && (x.tipo || '') === (r.tipo || '') && String(x.anno || '') === String(r.anno || '') && (x.descrizione || '') === (r.descrizione || '')) && h('span', { class: 'badge ug-b', title: 'Stesso cliente, tipo, anno e descrizione di un’altra pratica' }, '⚠️ possibile doppia'),
+      ['pratiche', 'clienti'].includes(ek) && delBtn(ek, r, ek === 'pratiche' ? 'Eliminare la pratica «' + (ent.title(r) || '') + '»?' + (PRAT_FIGLI.some((k) => rows(k).some((x) => x.pratica === r.id)) ? '\nVerranno eliminati anche pagamenti, spese, preventivi e documenti collegati.' : '') + '\nNon si può annullare.' : 'Eliminare il cliente «' + (ent.title(r) || '') + '»?' + (rows('pratiche').some((p) => p.cliente === r.id) ? '\nHa delle pratiche: restano, ma senza cliente.' : '') + '\nNon si può annullare.')));
   }
 
   function viewList(ek) {
@@ -4633,7 +4635,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v250';
+  const APP_VERSION = 'v251';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

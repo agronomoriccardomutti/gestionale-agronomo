@@ -2857,6 +2857,19 @@
     const refresh = () => { AG.at = 0; Promise.resolve(typeof syncNow === 'function' && cfg.on && getSession() ? syncNow(false) : 0).catch(() => 0).then(() => agSync()).then(() => { route(); toast(AG.err || 'Aggiornato'); }); };
     const root = h('div', { class: 'agenda' });
     /* il permesso di Google dura 1 ora e si perde chiudendo il browser: avviso ben visibile con un solo tocco per ricollegarlo */
+    { /* verifiche: da correggere e alunni assenti che devono ancora farla */
+      const da = L.addDays(t, -90), vv = rows('verifiche').filter((v) => v.data && v.data <= t && v.data >= da).sort((a, b) => String(a.data).localeCompare(b.data)), corr = [], ass = [];
+      for (const v of vv) {
+        const st = studentsOf(v.classe), nome = (v.titolo || 'Verifica') + ' – ' + lab('classi', v.classe);
+        const dc = st.filter((x) => { const va = valOf(v.id, x.id); return !(va && (va.assente || calcVal(v, va).eff !== null)); });
+        if (dc.length) corr.push({ v, nome, n: dc.length });
+        const as = st.filter((x) => { const va = valOf(v.id, x.id); return va && va.assente; });
+        if (as.length) ass.push({ v, nome, as: as.map((x) => x.nome + (valOf(v.id, x.id).rec ? ' (recupero ' + L.fmtDate(valOf(v.id, x.id).rec) + ')' : '')) });
+      }
+      const vaV = (v) => (e) => { e.preventDefault(); location.hash = '#/scuola/correggi/' + v.id; };
+      if (corr.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '📝 Verifiche da correggere: ' + corr.map((c) => c.nome + ' (' + c.n + ')').join(' · ')), ...corr.slice(0, 3).map((c) => h('a', { class: 'btn pri', href: '#/scuola/correggi/' + c.v.id, onclick: vaV(c.v) }, 'Correggi ' + (c.v.titolo || '')))));
+      if (ass.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '🙋 Alunni assenti che devono ancora fare la verifica: ' + ass.map((c) => c.nome + ': ' + c.as.join(', ')).join(' · ')), ...ass.slice(0, 3).map((c) => h('a', { class: 'btn', href: '#/scuola/correggi/' + c.v.id, onclick: vaV(c.v) }, 'Apri ' + (c.v.titolo || '')))));
+    }
     { /* note spese EcoGruppo: da fatturare / da sollecitare */
       const ns = rows('noteSpese'), daf = ns.filter((r) => !r.fatturaData && (+r.ispezioni || +r.rimborsoKm || +r.autostrada)), sol = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k === 'late'), att = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k !== 'late');
       const vaNs = (e) => { e.preventDefault(); location.hash = '#/ispezioni/noteSpese'; };
@@ -4577,7 +4590,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v248';
+  const APP_VERSION = 'v249';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

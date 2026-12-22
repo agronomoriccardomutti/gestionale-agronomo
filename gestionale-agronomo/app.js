@@ -129,7 +129,7 @@
   const gmailCompose = (to, subj) => 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + (subj ? '&su=' + encodeURIComponent(subj) : '');
   const gmailActions = [{ label: '✉️ Scrivi (Gmail)', show: (r) => !!r.email, href: (r) => gmailCompose(r.email) }, { label: '🔍 Mail in Gmail', show: (r) => !!(r.email || r.nome || r.cognome || r.ragione), href: (r) => gmailSearch(r.email ? 'from:' + r.email + ' OR to:' + r.email : '"' + ([r.cognome, r.nome].filter(Boolean).join(' ') || r.ragione) + '"') }];
   const SP_CAT = ['Spesa alimentare','Carburante','Manutenzione veicoli','Assicurazione/Bollo','Casa/Utenze','Telefono/Internet','Farmacia','Salute','Abbigliamento','Bar','Ristoranti/Svago','Regali','Libri/Cultura','Amazon','Figlie','Abbonamenti','Rate/Finanziamenti','Tasse/Imposte','Altro'];
-  const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti']);
+  const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti', 'Riporto contanti']);
   const VASI_P = ['Confettura Extra (tappo argento)', 'Composta (tappo oro)'];
   const SP_VEI = ['Nissan', 'Jeep Compass', 'Africa Twin', 'Trattore Landini'];
   /* Elenchi a tendina del registro trattamenti (avversità e fasi fenologiche, scala BBCH). Voci già usate nei tuoi trattamenti si aggiungono da sole. */
@@ -3618,11 +3618,12 @@
   }
   // budget contanti del periodo: prelievo mensile fisso, speso = uscite pagate in contanti, residuo = ancora da spendere (tolto dal budget settimanale)
   const spCashPer = (key) => {
-    const B = +(db.settings && db.settings.contantiMese) || 0; let prel = 0, spesi = 0;
-    for (const m of rows('movimenti')) { if (!m.data || spPer(m.data) !== key) continue; const v = +m.importo || 0; if (m.tipo === 'Prelievo') prel += v; else if (m.tipo === 'Uscita' && m.metodo === 'Contanti') spesi += v; }
-    return { B, prel: r2(prel), spesi: r2(spesi), res: r2(Math.max(0, B - spesi)) };
+    const B0 = +(db.settings && db.settings.contantiMese) || 0; let prel = 0, spesi = 0, rip = 0;
+    for (const m of rows('movimenti')) { if (!m.data || spPer(m.data) !== key) continue; const v = +m.importo || 0; if (m.tipo === 'Prelievo') { if (m.categoria === 'Riporto contanti') rip += v; else prel += v; } else if (m.tipo === 'Uscita' && m.metodo === 'Contanti') spesi += v; }
+    const B = B0 > 0 ? r2(B0 + rip) : 0; /* il riporto (contanti avanzati dal periodo prima) si somma al budget */
+    return { B, rip: r2(rip), prel: r2(prel), spesi: r2(spesi), res: r2(Math.max(0, B - spesi)) };
   };
-  const spCash = () => { let p = 0, s = 0; for (const m of rows('movimenti')) { const v = +m.importo || 0; if (m.tipo === 'Prelievo') p += v; else if (m.tipo === 'Uscita' && m.metodo === 'Contanti') s += v; } return r2(p - s); };
+  const spCash = () => { let p = 0, s = 0; for (const m of rows('movimenti')) { const v = +m.importo || 0; if (m.tipo === 'Prelievo') { if (m.categoria !== 'Riporto contanti') p += v; } else if (m.tipo === 'Uscita' && m.metodo === 'Contanti') s += v; } return r2(p - s); };
   const spLastStip = () => { const s = rows('movimenti').filter((m) => m.tipo === 'Entrata' && m.categoria === 'Stipendio').sort((x, y) => (y.data || '').localeCompare(x.data || '')); return s.length ? +s[0].importo : null; };
   const spReserve = (key) => { let tot = 0; for (const r of rows('ricorrenti')) { const q = (+r.importo || 0) / (+r.mesi || 1); let pg = 0; for (const m of rows('movimenti')) if (m.ricorrenteId === r.id && m.tipo === 'Uscita' && m.data && spPer(m.data) === key) pg += +m.importo || 0; tot += Math.max(0, q - pg); } return r2(tot); };
   function spPay(r) {
@@ -3670,7 +3671,7 @@
     const mov = rows('movimenti');
     const body = h('div');
     const head = h('div', { class: 'sp-top' }, h('div', { class: 'sp-per' }, btn('‹', () => { SP.per = spShift(key, -1); route(); }, 'sm'), h('div', { class: 'sp-pl' }, h('b', {}, spLab(key)), h('small', {}, isCur ? 'Periodo in corso · ' + Math.max(0, spDays(T, spShift(key, 1))) + ' giorni al prossimo stipendio' : key < cur ? 'Periodo chiuso' : 'Periodo futuro')), key < cur ? btn('›', () => { SP.per = spShift(key, 1); route(); }, 'sm') : h('span', { style: 'width:34px' })),
-      h('div', { class: 'bar' }, btn('📥 Importa', openImportSpese, ''), h('a', { class: 'btnlink', href: '#/spese/movimenti' }, 'Tutti i movimenti'), h('a', { class: 'btnlink', href: '#/spese/ricorrenti' }, 'Ricorrenti')));
+      h('div', { class: 'bar' }, btn('📥 Importa', openImportSpese, ''), btn('↪ Riporto contanti', () => { const v = +String(prompt('Quanti contanti ti sono avanzati dal periodo precedente? (€)', '') || '').replace(',', '.'); if (!(v > 0)) return; rows('movimenti').push({ id: uid(), tipo: 'Prelievo', data: T >= key && T <= spEnd(key) ? T : key, importo: r2(v), descrizione: 'Contanti avanzati dal periodo precedente', categoria: 'Riporto contanti', metodo: 'Contanti', veicolo: '', updated: NOW() }); save(); route(); toast('Riporto registrato: ' + L.eur(v) + ' in più nel budget contanti'); }, ''), h('a', { class: 'btnlink', href: '#/spese/movimenti' }, 'Tutti i movimenti'), h('a', { class: 'btnlink', href: '#/spese/ricorrenti' }, 'Ricorrenti')));
     const root = h('div', { class: 'sp' }, h('h2', {}, '💶 Spese'), head, body);
     // banner stipendio
     if (isCur && !t.stip) {
@@ -4635,7 +4636,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v251';
+  const APP_VERSION = 'v252';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

@@ -116,6 +116,7 @@
   const linkOf = (u) => { u = String(u || '').trim(); return !u ? '' : /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u; };
   const provider = (u) => { u = String(u || '').toLowerCase(); return /drive\.google|docs\.google/.test(u) ? 'Google Drive' : /icloud/.test(u) ? 'iCloud' : /dropbox/.test(u) ? 'Dropbox' : /onedrive|sharepoint|1drv/.test(u) ? 'OneDrive' : /^https?:|^[a-z0-9.-]+\.[a-z]{2,}/.test(u) ? 'Link' : ''; };
   const STATI_PRATICA = ['Da avviare', 'In corso', 'In attesa', 'Consegnata', 'Chiusa'];
+  const STATI_CONTATTO = ['Da contattare', 'Contattato', 'In attesa risposta', 'Preventivo inviato', 'Cliente attivo', 'Non interessato'];
   const lab = (ek, id) => { const r = id && rows(ek).find((x) => x.id === id); return r ? ENT[ek].title(r) : ''; };
   const prodottiMagazzino = () => rows('magazzino').map((r) => r.prodotto).filter(Boolean);
 
@@ -499,11 +500,15 @@
         { k: 'telefono', l: 'Telefono', t: 'tel' },
         { k: 'email', l: 'Email', t: 'email' },
         { k: 'cfpiva', l: 'C.F. / P.IVA', t: 'text' },
+        { k: 'contatto', l: 'Stato contatto', t: 'select', opts: STATI_CONTATTO },
+        { k: 'ultimoContatto', l: 'Ultimo contatto', t: 'date' },
+        { k: 'prossimoContatto', l: 'Da ricontattare il', t: 'date' },
         { k: 'apistico', l: 'Cliente dell’anagrafe apistica', t: 'checkbox' },
         { k: 'codApistico', l: 'Codice apistico', t: 'text', hint: 'Anagrafe apistica: è del cliente, vale per tutte le sue pratiche.' },
         { k: 'indirizzo', l: 'Indirizzo', t: 'text' },
         { k: 'note', l: 'Note', t: 'textarea' }],
       quickNew: ['cognome', 'nome', 'telefono'],
+      events: (r) => (r.prossimoContatto ? [{ date: r.prossimoContatto, title: '📞 Ricontattare ' + [r.cognome, r.nome].filter(Boolean).join(' ') }] : []),
       extra: (r) => (r.apistico || r.codApistico ? ['🐝 Anagrafe apistica' + (r.codApistico ? ' ' + r.codApistico : '')] : []),
       live: (inp, e, r) => { if (!e && inp.apistico && r && r.apistico === undefined && r.codApistico) inp.apistico.checked = true; const w = inp.codApistico && inp.codApistico.closest('.fld'); if (w) w.hidden = !(inp.apistico && inp.apistico.checked); },
       title: (r) => [r.titolo, r.cognome, r.nome].filter(Boolean).join(' '), sortKey: (r) => r.cognome ? r.cognome + ' ' + (r.nome || '') : (r.nome || ''), cols: ['telefono', 'email'], actions: [{ label: '➕ Crea pratica', show: () => true, fn: (r) => openForm('pratiche', null, { cliente: r.id }) }, { label: '📬 Mail', show: (r) => !!r.email, fn: (r) => openMailCliente(r) }].concat(gmailActions),
@@ -1566,6 +1571,43 @@
   }
 
   /* Pratiche consegnate ma ancora da pagare: in evidenza in cima a Professione */
+  /* ---------- Professione: schede cliente (stato contatto, pratiche in corso, da incassare) ---------- */
+  function viewClientiCards() {
+    const T = L.today(), cl = rows('clienti'); if (!cl.length) return null;
+    const nm = (c) => [c.titolo, c.cognome, c.nome].filter(Boolean).join(' ') || '(senza nome)';
+    const info = cl.map((c) => {
+      const pr = rows('pratiche').filter((p) => p.cliente === c.id), cnt = {}; let inc = 0;
+      pr.forEach((p) => { cnt[p.stato] = (cnt[p.stato] || 0) + 1; inc += Math.max(0, pratEco(p).residuo); });
+      const att = (c.prossimoContatto && c.prossimoContatto <= T ? 3 : 0) + (c.contatto === 'Da contattare' ? 2 : 0) + (cnt['In corso'] ? 1 : 0);
+      return { c, pr, cnt, inc: r2(inc), att };
+    });
+    const q = (ui.clQ || '').toLowerCase(), f = ui.clF || '';
+    const vis = info.filter((x) => (!f || (f === '_nd' ? !x.c.contatto : x.c.contatto === f)) && (!q || (nm(x.c) + ' ' + (x.c.telefono || '') + ' ' + (x.c.email || '')).toLowerCase().includes(q)))
+      .sort((a, b) => b.att - a.att || nm(a.c).localeCompare(nm(b.c), 'it'));
+    const hue = (t) => { let n = 0; for (const ch of t) n = (n * 31 + ch.charCodeAt(0)) % 360; return n; };
+    const touch = (c, fn) => { fn(); c.updated = NOW(); save(); route(); };
+    const ev = (c) => { const p = [];
+      if (c.ultimoContatto) { const g = L.diffDays(c.ultimoContatto, T); p.push(h('span', { class: 'cl-ev' }, '🕑 contattato ' + (g <= 0 ? 'oggi' : g === 1 ? 'ieri' : g + ' giorni fa'))); } else p.push(h('span', { class: 'cl-ev cl-no' }, '🕑 mai contattato'));
+      if (c.prossimoContatto) p.push(h('span', { class: 'cl-ev' + (c.prossimoContatto <= T ? ' cl-late' : '') }, '🔔 ricontattare ' + (c.prossimoContatto <= T ? 'subito (' + L.fmtDate(c.prossimoContatto) + ')' : 'il ' + L.fmtDate(c.prossimoContatto))));
+      return p; };
+    const chip = (k, l, n) => h('a', { class: 'chip' + (f === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.clF = k; route(); } }, l + (n != null ? ' · ' + n : ''));
+    const card = ({ c, cnt, inc, pr }) => h('article', { class: 'cl-card' + (c.contatto === 'Da contattare' ? ' cl-hot' : ''), style: '--h:' + hue(nm(c)) },
+      h('div', { class: 'cl-top' }, h('div', { class: 'cl-av' }, nm(c).replace(/^(Sig\.ra|Sig\.|Dott\.ssa|Dott\. Agr\.|Dott\.|Ing\.|Arch\.|Geom\.|Avv\.|Prof\.ssa|Prof\.|Spett\.le)\s*/, '').split(/\s+/).slice(0, 2).map((w) => (w[0] || '').toUpperCase()).join('')),
+        h('div', { class: 'cl-n' }, h('b', {}, nm(c)), c.apistico || c.codApistico ? h('span', { class: 'cl-bee' }, '🐝') : null)),
+      h('div', { class: 'cl-ct' }, c.telefono ? h('a', { href: 'tel:' + c.telefono.replace(/\s+/g, '') }, '📞 ' + c.telefono) : null, c.email ? h('a', { href: 'mailto:' + c.email }, '✉️ ' + c.email) : null),
+      h('select', { class: 'cl-st cl-s' + STATI_CONTATTO.indexOf(c.contatto), 'aria-label': 'Stato contatto', onchange: (e) => touch(c, () => { if (e.target.value) c.contatto = e.target.value; else delete c.contatto; if (/^(Contattato|In attesa risposta|Preventivo inviato)$/.test(e.target.value) && !c.ultimoContatto) c.ultimoContatto = T; }) },
+        h('option', { value: '' }, '— stato contatto —'), ...STATI_CONTATTO.map((x) => h('option', { value: x, selected: c.contatto === x }, x))),
+      h('div', { class: 'cl-evs' }, ...ev(c)),
+      h('div', { class: 'cl-pr' }, ...(pr.length ? STATI_PRATICA.filter((x) => cnt[x]).map((x) => h('a', { class: 'cl-pill ps-' + STATI_PRATICA.indexOf(x), href: '#/professione/pratiche' }, x + ' ' + cnt[x])) : [h('span', { class: 'cl-ev cl-no' }, 'nessuna pratica')])),
+      inc > 0 ? h('div', { class: 'cl-inc' }, '💶 da incassare ' + L.eur(inc)) : null,
+      h('div', { class: 'cl-bt' }, btn('📞 Contattato oggi', () => touch(c, () => { c.ultimoContatto = T; if (!c.contatto || c.contatto === 'Da contattare') c.contatto = 'Contattato'; }), 'sm'), btn('＋ Pratica', () => openForm('pratiche', null, { cliente: c.id }), 'sm'), btn('Scheda', () => openForm('clienti', c), 'sm')));
+    const search = h('input', { type: 'search', placeholder: 'Cerca cliente…', value: ui.clQ || '', 'aria-label': 'Cerca cliente', oninput: (e) => { ui.clQ = e.target.value; clearTimeout(viewClientiCards.t); viewClientiCards.t = setTimeout(() => { route(); const i = document.querySelector('.cl-sec input[type=search]'); if (i) { i.focus(); i.setSelectionRange(99, 99); } }, 250); } });
+    const nd = info.filter((x) => !x.c.contatto).length;
+    return h('section', { class: 'cl-sec' }, h('div', { class: 'az-h' }, h('h3', {}, '👥 Clienti · ' + cl.length), search),
+      h('div', { class: 'chips' }, chip('', 'Tutti', cl.length), ...STATI_CONTATTO.map((k) => chip(k, k, info.filter((x) => x.c.contatto === k).length)), nd ? chip('_nd', 'Senza stato', nd) : null),
+      h('div', { class: 'cl-grid' }, ...vis.map(card)), vis.length ? null : h('p', { class: 'note' }, 'Nessun cliente con questo filtro.'));
+  }
+
   function viewConsegnateDaPagare() {
     const l = rows('pratiche').filter((p) => p.stato === 'Consegnata').map((p) => ({ p, e: pratEco(p) })).filter((x) => x.e.residuo > 0.004).sort((a, b) => (a.p.anno || a.p.scadenza || '').localeCompare(b.p.anno || b.p.scadenza || '') || b.e.residuo - a.e.residuo);
     if (!l.length) return null;
@@ -2744,6 +2786,7 @@
       mod.id === 'scuola' ? h('p', { class: 'note sc-n' }, rows('classi').length + ' classi · ' + rows('studenti').length + ' studenti') : SUMMARY[mod.id] && mod.id !== 'campagna' && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewConsegnateDaPagare(),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
+      mod.id === 'professione' && (ek === 'pratiche' || ek === 'clienti') && viewClientiCards(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
     return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(ek), pagina), M.fi); })() : pagina;
@@ -4590,7 +4633,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v249';
+  const APP_VERSION = 'v250';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

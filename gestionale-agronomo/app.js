@@ -276,6 +276,7 @@
         { k: 'anno', l: 'Anno di impianto', t: 'number', step: '1' },
         { k: 'particelle', l: 'Particelle (es. SSM 21/185, SSM 21/333)', t: 'text' },
         { k: 'ha', l: 'Superficie - ha', t: 'number', step: 'any' },
+        { k: 'eppo', l: 'Codice EPPO coltura', t: 'text', hint: 'Si compila da solo dalla coltura (es. pesco PRNPS). Cambialo solo se serve.' },
         { k: 'nessunaRacc', l: 'Nessuna raccolta (data di raccolta non richiesta)', t: 'checkbox' },
         { k: 'allev', l: 'Ancora in fase di allevamento (fioritura e raccolta non richieste)', t: 'checkbox' },
         { k: 'note', l: 'Note', t: 'textarea' },
@@ -1573,6 +1574,28 @@
   }
 
   /* Pratiche consegnate ma ancora da pagare: in evidenza in cima a Professione */
+  /* ---------- Registro trattamenti elettronico (Reg. UE 2023/564, DM 30/12/2025): controlli ed esportazione strutturata ---------- */
+  const EPPO_COLT = [[/pesc|nettarin/, 'PRNPS'], [/albicocc/, 'PRNAR'], [/cilieg/, 'PRNAV'], [/susin/, 'PRNDO'], [/nocciol/, 'CVLAV'], [/uva|vite|vigna/, 'VITVI'], [/\bmel[oi]\b|melo/, 'MABSD'], [/\bper[oi]\b|pero/, 'PYUCO'], [/oliv|ulivo/, 'OLVEU'], [/kiwi|actinid/, 'ACTDE'], [/noce\b|noci\b/, 'JUGRE'], [/castagn/, 'CSTSA'], [/mais/, 'ZEAMX'], [/frument|grano/, 'TRZAX'], [/soia/, 'GLXMA'], [/pomodor/, 'LYPES']];
+  const eppoDi = (c) => { if (!c) return ''; if (c.eppo) return String(c.eppo).trim().toUpperCase(); const t = String(c.coltura || '').toLowerCase(); const m = EPPO_COLT.find((x) => x[0].test(t)); return m ? m[1] : ''; };
+  function regElRighe(anno) {
+    const camp = (id) => rows('qcCampi').find((c) => c.idc === id), prod = (n) => rows('qcProdotti').find((p) => p.nome === n);
+    return rows('qcTrattamenti').filter((t) => !anno || String(t.data || '').startsWith(String(anno))).sort((a, b) => String(a.data || '').localeCompare(b.data || '')).map((t) => {
+      const c = camp(t.campo) || {}, p = prod(t.prodotto) || {};
+      return { data: t.data || '', id_campo: t.campo || '', ubicazione: c.particelle || '', coltura: c.coltura || '', codice_eppo: eppoDi(c), superficie_trattata_ha: t.ha !== undefined && t.ha !== '' ? +t.ha : (c.ha != null && c.ha !== '' ? +c.ha : ''), prodotto: t.prodotto || '', n_autorizzazione: p.registrazione || '', sostanza_attiva: p.sostanza || '', dose_per_ha: t.doseHa !== undefined && t.doseHa !== '' ? +t.doseHa : '', unita: p.unita || '', quantita_totale: t.quantita !== undefined && t.quantita !== '' ? +t.quantita : '', avversita: t.avversita || '', fase_fenologica: t.fase || '', carenza_giorni: t.carenza !== undefined && t.carenza !== '' ? +t.carenza : '', note: t.note || '' };
+    });
+  }
+  function viewRegEl() {
+    const anno = +ui.qcAnno || 0, righe = regElRighe(anno), nome = (anno || 'tutti');
+    const man = [['n_autorizzazione', 'numero di autorizzazione del prodotto'], ['codice_eppo', 'codice EPPO della coltura'], ['superficie_trattata_ha', 'superficie trattata'], ['dose_per_ha', 'dose per ettaro'], ['avversita', 'avversità'], ['ubicazione', 'ubicazione (particelle del campo)']]
+      .map(([k, l]) => ({ k, l, n: righe.filter((r) => r[k] === '' || r[k] == null).length })).filter((x) => x.n);
+    const prodSenza = [...new Set(righe.filter((r) => !r.n_autorizzazione && r.prodotto).map((r) => r.prodotto))];
+    const csv = () => { const cols = Object.keys(righe[0] || { data: 1 }); const q = (v) => { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; return '\ufeff' + [cols.join(';'), ...righe.map((r) => cols.map((k) => q(r[k])).join(';'))].join('\r\n'); };
+    return h('div', { class: 'cl-sec', style: 'margin:10px 0' }, h('div', { class: 'az-h' }, h('h3', {}, '📤 Registro trattamenti elettronico · ' + (anno || 'tutti gli anni'))),
+      h('p', { class: 'note' }, righe.length + ' trattamenti. Dal 1° gennaio 2027 il registro deve essere in formato elettronico leggibile da un programma (Reg. UE 2023/564): scarica il file e conservalo almeno 3 anni.'),
+      man.length ? h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '⚠️ Dati che mancano nel registro: ' + man.map((x) => x.l + ' (' + x.n + ')').join(' · ') + (prodSenza.length ? '. Prodotti senza numero di autorizzazione: ' + prodSenza.join(', ') + ' → inseriscilo in Prodotti, campo «N. di registrazione».' : ''))) : h('p', { class: 'note' }, '✅ Tutti i campi richiesti sono compilati.'),
+      h('div', { class: 'bar' }, btn('📥 Scarica CSV', () => deliver(csv(), 'registro-trattamenti-' + nome + '.csv', 'text/csv', true), 'pri'), btn('📥 Scarica JSON', () => deliver(JSON.stringify({ registro: 'trattamenti fitosanitari', azienda: (rows('qcAzienda')[0] || {}).ragione || '', cuaa: (rows('qcAzienda')[0] || {}).cuaa || '', anno: anno || 'tutti', generato: L.today(), trattamenti: righe }, null, 1), 'registro-trattamenti-' + nome + '.json', 'application/json', true), '')));
+  }
+
   /* ---------- Professione: schede cliente (stato contatto, pratiche in corso, da incassare) ---------- */
   function viewClientiCards() {
     const T = L.today(), cl = rows('clienti'); if (!cl.length) return null;
@@ -2789,6 +2812,7 @@
       mod.id === 'professione' && ek !== 'versamenti' && viewConsegnateDaPagare(),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
       mod.id === 'professione' && (ek === 'pratiche' || ek === 'clienti') && viewClientiCards(),
+      mod.id === 'campagna' && ek === 'qcTrattamenti' && viewRegEl(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
     return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(ek), pagina), M.fi); })() : pagina;
@@ -4636,7 +4660,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v252';
+  const APP_VERSION = 'v253';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

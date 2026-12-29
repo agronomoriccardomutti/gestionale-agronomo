@@ -129,6 +129,10 @@
   const gmailCompose = (to, subj) => 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + (subj ? '&su=' + encodeURIComponent(subj) : '');
   const gmailActions = [{ label: '✉️ Scrivi (Gmail)', show: (r) => !!r.email, href: (r) => gmailCompose(r.email) }, { label: '🔍 Mail in Gmail', show: (r) => !!(r.email || r.nome || r.cognome || r.ragione), href: (r) => gmailSearch(r.email ? 'from:' + r.email + ' OR to:' + r.email : '"' + ([r.cognome, r.nome].filter(Boolean).join(' ') || r.ragione) + '"') }];
   const SP_CAT = ['Spesa alimentare','Carburante','Manutenzione veicoli','Assicurazione/Bollo','Casa/Utenze','Telefono/Internet','Farmacia','Salute','Abbigliamento','Bar','Ristoranti/Svago','Regali','Libri/Cultura','Amazon','Figlie','Abbonamenti','Rate/Finanziamenti','Tasse/Imposte','Altro'];
+  const SP_ENTR = ['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate'];
+  /* categorie personalizzate (Impostazioni locali): si aggiungono da «＋ Nuova categoria…» nel modulo Spese */
+  const spCustom = (t) => ((db.settings && db.settings['spCat' + t]) || []).filter(Boolean);
+  const spCats = (t) => (t === 'Uscita' ? SP_CAT : t === 'Entrata' ? SP_ENTR : []).concat(spCustom(t).filter((c) => !(t === 'Uscita' ? SP_CAT : SP_ENTR).includes(c)));
   const SP_CAT_ALL = SP_CAT.concat(['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate', 'Prelievo contanti', 'Riporto contanti']);
   const VASI_P = ['Confettura Extra (tappo argento)', 'Composta (tappo oro)'];
   const SP_VEI = ['Nissan', 'Jeep Compass', 'Africa Twin', 'Trattore Landini'];
@@ -665,7 +669,7 @@
         { k: 'data', l: 'Data', t: 'date', req: 1, def: 'today' },
         { k: 'importo', l: 'Importo (€)', t: 'number', step: '0.01', req: 1, fmt: 'eur' },
         { k: 'descrizione', l: 'Descrizione', t: 'text', req: 1 },
-        { k: 'categoria', l: 'Categoria', t: 'text', list: SP_CAT_ALL },
+        { k: 'categoria', l: 'Categoria', t: 'text', listFn: () => SP_CAT_ALL.concat(spCustom('Uscita'), spCustom('Entrata')) },
         { k: 'metodo', l: 'Pagamento', t: 'select', opts: ['Contanti', 'Carta', 'Bonifico'] },
         { k: 'veicolo', l: 'Veicolo', t: 'select', opts: SP_VEI }],
       title: (r) => (r.tipo === 'Entrata' ? '+' : r.tipo === 'Uscita' ? '−' : '') + L.eur(+r.importo || 0) + ' · ' + (r.descrizione || ''), cols: ['data', 'categoria', 'metodo'],
@@ -677,7 +681,7 @@
         { k: 'importo', l: 'Importo (€)', t: 'number', step: '0.01', req: 1, fmt: 'eur' },
         { k: 'mesi', l: 'Ogni quanti mesi', t: 'select', opts: ['1', '2', '3', '4', '6', '12'], req: 1 },
         { k: 'prossima', l: 'Prossima scadenza', t: 'date', req: 1, def: 'today' },
-        { k: 'categoria', l: 'Categoria', t: 'text', list: SP_CAT },
+        { k: 'categoria', l: 'Categoria', t: 'text', listFn: () => SP_CAT.concat(spCustom('Uscita')) },
         { k: 'metodo', l: 'Pagamento', t: 'select', opts: ['Carta', 'Bonifico', 'Contanti'] },
         { k: 'veicolo', l: 'Veicolo', t: 'select', opts: SP_VEI }],
       title: (r) => (r.descrizione || '') + ' – ' + L.eur(+r.importo || 0), cols: ['prossima', 'mesi', 'categoria'],
@@ -3749,11 +3753,16 @@
     // nuovo movimento
     const f = {}; const mk = (k, el) => (f[k] = el);
     const seg = h('div', { class: 'chips' }, ['Uscita', 'Entrata', 'Prelievo'].map((x) => h('a', { class: 'chip' + (SP.tipo === x ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); SP.tipo = x; route(); } }, x)));
-    const catList = SP.tipo === 'Uscita' ? SP_CAT : SP.tipo === 'Entrata' ? ['Stipendio', 'Consulenze agronomo', 'Rimborsi', 'Regali ricevuti', 'Altre entrate'] : [];
+    const catList = spCats(SP.tipo);
     const sel = (k, opts, v) => { const s = h('select', {}, opts.map((o) => h('option', { value: o }, o))); s.value = v; return mk(k, s); };
     const fl = (l, el, cls) => h('div', { class: 'fld' + (cls ? ' ' + cls : '') }, h('label', {}, l), el);
-    const catSel = SP.tipo !== 'Prelievo' ? sel('categoria', catList, catList[0]) : null, vei = h('select', {}, h('option', { value: '' }, '—'), SP_VEI.map((o) => h('option', { value: o }, o))); mk('veicolo', vei);
+    const catSel = SP.tipo !== 'Prelievo' ? sel('categoria', catList.concat(['＋ Nuova categoria…'], spCustom(SP.tipo).length ? ['🗑️ Elimina una mia categoria…'] : []), catList.includes(SP.cat) ? SP.cat : catList[0]) : null, vei = h('select', {}, h('option', { value: '' }, '—'), SP_VEI.map((o) => h('option', { value: o }, o))); mk('veicolo', vei);
     const veiFld = SP.tipo === 'Uscita' ? fl('Veicolo', vei) : null; if (veiFld) { const upd = () => { veiFld.hidden = !['Carburante', 'Manutenzione veicoli', 'Assicurazione/Bollo'].includes(catSel.value); }; catSel.addEventListener('change', upd); upd(); }
+    if (catSel) catSel.addEventListener('change', () => {
+      if (catSel.value === '＋ Nuova categoria…') { const n = String(prompt('Nome della nuova categoria (' + SP.tipo.toLowerCase() + ')') || '').trim(); if (n && !spCats(SP.tipo).some((c) => c.toLowerCase() === n.toLowerCase())) { const k = 'spCat' + SP.tipo; db.settings[k] = spCustom(SP.tipo).concat([n]); SP.cat = n; save(); route(); toast('Categoria «' + n + '» aggiunta'); } else { if (n) SP.cat = spCats(SP.tipo).find((c) => c.toLowerCase() === n.toLowerCase()); route(); } }
+      else if (catSel.value === '🗑️ Elimina una mia categoria…') { const n = String(prompt('Quale categoria personale elimino?\n' + spCustom(SP.tipo).join(', ')) || '').trim(); const k = 'spCat' + SP.tipo, ok = spCustom(SP.tipo).find((c) => c.toLowerCase() === n.toLowerCase()); if (ok) { db.settings[k] = spCustom(SP.tipo).filter((c) => c !== ok); if (SP.cat === ok) delete SP.cat; save(); route(); toast('Categoria «' + ok + '» eliminata (i movimenti già registrati restano)'); } else { route(); } }
+      else SP.cat = catSel.value;
+    });
     const dt = mk('data', h('input', { type: 'date', value: T })), im = mk('importo', h('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', placeholder: '0,00' })), ds = mk('descrizione', h('input', { type: 'text', list: 'sp-desc', autocomplete: 'off', placeholder: SP.tipo === 'Entrata' ? 'es. Consulenza' : 'es. Gasolio, Spesa' }));
     const met = SP.tipo !== 'Prelievo' ? sel('metodo', ['Contanti', 'Carta', 'Bonifico'], SP.tipo === 'Entrata' ? 'Bonifico' : 'Contanti') : null;
     if (ds && catSel) {
@@ -4671,7 +4680,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v254';
+  const APP_VERSION = 'v255';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

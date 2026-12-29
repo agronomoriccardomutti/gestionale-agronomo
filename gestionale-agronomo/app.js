@@ -1607,6 +1607,27 @@
       h('div', { class: 'bar' }, btn('📥 Scarica CSV', () => deliver(csv(), 'registro-trattamenti-' + nome + '.csv', 'text/csv', true), 'pri'), btn('📥 Scarica JSON', () => deliver(JSON.stringify({ registro: 'trattamenti fitosanitari', azienda: (rows('qcAzienda')[0] || {}).ragione || '', cuaa: (rows('qcAzienda')[0] || {}).cuaa || '', anno: anno || 'tutti', generato: L.today(), trattamenti: righe }, null, 1), 'registro-trattamenti-' + nome + '.json', 'application/json', true), '')));
   }
 
+  /* ---------- Professione: controllo coerenza pratiche e pagamenti ---------- */
+  function viewControlloPratiche() {
+    const pr = rows('pratiche'), nm = (p) => (lab('clienti', p.cliente) || '?') + ' · ' + (p.tipo || '') + (p.anno ? ' ' + p.anno : ''), eco = new Map(pr.map((p) => [p.id, pratEco(p)]));
+    const pagCons = pr.filter((p) => p.stato === 'Consegnata' && eco.get(p.id).dovuto > 0 && eco.get(p.id).residuo <= 0.004);
+    const pagNoCons = pr.filter((p) => ['Da avviare', 'In corso', 'In attesa'].includes(p.stato) && eco.get(p.id).dovuto > 0 && eco.get(p.id).residuo <= 0.004);
+    const chiuseRes = pr.filter((p) => p.stato === 'Chiusa' && eco.get(p.id).residuo > 0.004);
+    const chiave = (p) => [p.cliente, p.tipo, p.anno, p.descrizione].map((x) => String(x || '').trim().toLowerCase()).join('|'), gr = {}; pr.forEach((p) => (gr[chiave(p)] = gr[chiave(p)] || []).push(p));
+    const doppie = Object.values(gr).filter((g) => g.length > 1);
+    const ids = new Set(pr.map((p) => p.id)), orfani = rows('pagamenti').filter((x) => x.pratica && !ids.has(x.pratica));
+    const set = (list, stato) => () => { list.forEach((p) => { p.stato = stato; p.updated = NOW(); }); save(); route(); toast(list.length + ' pratiche aggiornate'); };
+    const riga = (ico, txt, nomi, bt) => h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, ico + ' ' + txt + (nomi ? ': ' + nomi : '')), bt);
+    const lst = (l) => l.slice(0, 6).map(nm).join(' · ') + (l.length > 6 ? ' …' : '');
+    const out = [];
+    if (pagCons.length) out.push(riga('✅', pagCons.length + ' pratiche consegnate e già pagate per intero, ancora non chiuse', lst(pagCons), btn('Chiudile', set(pagCons, 'Chiusa'), 'pri')));
+    if (pagNoCons.length) out.push(riga('💶', pagNoCons.length + ' pratiche già pagate per intero ma non ancora consegnate', lst(pagNoCons), btn('Segna consegnate', set(pagNoCons, 'Consegnata'), '')));
+    if (chiuseRes.length) out.push(riga('⚠️', chiuseRes.length + ' pratiche chiuse con importi ancora da incassare', chiuseRes.slice(0, 6).map((p) => nm(p) + ' (' + L.eur(eco.get(p.id).residuo) + ')').join(' · '), btn('Riportale a «Consegnata»', set(chiuseRes, 'Consegnata'), 'pri')));
+    if (doppie.length) out.push(riga('👯', doppie.length + ' pratiche doppie (stesso cliente, tipo, anno e descrizione)', doppie.slice(0, 6).map((g) => nm(g[0]) + ' ×' + g.length + (g.some((p) => rows('pagamenti').some((x) => x.pratica === p.id)) ? ' (una ha pagamenti: tieni quella)' : '')).join(' · '), h('span', { class: 'note' }, 'cancella con 🗑️ nella lista')));
+    if (orfani.length) out.push(riga('🧾', orfani.length + ' pagamenti collegati a pratiche che non esistono più', L.eur(r2(orfani.reduce((t, x) => t + (+x.importo || 0), 0))) + ' in totale', btn('Vedi pagamenti', () => { location.hash = '#/professione/pagamenti'; }, '')));
+    return out.length ? h('div', { class: 'cl-sec' }, h('h3', {}, '🧹 Controllo pratiche e pagamenti'), ...out) : null;
+  }
+
   /* ---------- Professione: schede cliente (stato contatto, pratiche in corso, da incassare) ---------- */
   function viewClientiCards() {
     const T = L.today(), cl = rows('clienti'); if (!cl.length) return null;
@@ -2822,6 +2843,7 @@
       mod.id === 'scuola' ? h('p', { class: 'note sc-n' }, rows('classi').length + ' classi · ' + rows('studenti').length + ' studenti') : SUMMARY[mod.id] && mod.id !== 'campagna' && !(mod.id === 'professione' && ek === 'versamenti') && tiles(SUMMARY[mod.id]()),
       mod.id === 'professione' && ek !== 'versamenti' && viewConsegnateDaPagare(),
       mod.id === 'professione' && ek !== 'versamenti' && viewIncassi(),
+      mod.id === 'professione' && ek === 'pratiche' && viewControlloPratiche(),
       mod.id === 'professione' && (ek === 'pratiche' || ek === 'clienti') && viewClientiCards(),
       mod.id === 'campagna' && ek === 'qcTrattamenti' && viewRegEl(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
@@ -4680,7 +4702,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v255';
+  const APP_VERSION = 'v256';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

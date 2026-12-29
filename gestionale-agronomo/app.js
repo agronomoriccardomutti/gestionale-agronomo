@@ -1051,6 +1051,13 @@
     for (const p of rows('pratiche')) { if (p.stato !== 'Da avviare') continue;
       if (PRAT_FIGLI.some((k) => rows(k).some((x) => x.pratica === p.id && recente(x)))) { p.stato = 'In corso'; p.updated = NOW(); } }
   }
+  /* pratica con denunce apistiche: se la denuncia dell'anno ha la «Data aggiornamento», la pratica è fatta (Consegnata) */
+  const apiFatta = (p) => { if (!p || ['Consegnata', 'Chiusa'].includes(p.stato)) return false; const d = rows('denunce').filter((x) => x.pratica === p.id), a = d.filter((x) => String(x.anno || '') === String(p.anno || '')), l = a.length ? a : d; return l.length > 0 && l.every((x) => x.dataAgg); };
+  function chiudiApistiche(tutte) {
+    const t = Date.now() - 8000, recente = (x) => { const u = Date.parse(x.updated || ''); return u && u >= t; }; let n = 0;
+    for (const p of rows('pratiche')) if (apiFatta(p) && (tutte || rows('denunce').some((d) => d.pratica === p.id && recente(d)))) { p.stato = 'Consegnata'; p.updated = NOW(); n++; }
+    return n;
+  }
   /* denuncia segnata «Pagato» → registra da solo il pagamento nella pratica (collegato alla denuncia); se torna «No» lo toglie */
   function pagamentiDenunce() {
     const t = Date.now() - 8000, recente = (x) => { const u = Date.parse(x.updated || ''); return u && u >= t; };
@@ -1064,7 +1071,7 @@
       } else if (!d.pagato && lk) { tombstone('pagamenti', lk.id); db.data.pagamenti = rows('pagamenti').filter((x) => x.id !== lk.id); }
     }
   }
-  function save() { pagamentiDenunce(); avviaPratiche(); persist(); scheduleSync(); }
+  function save() { pagamentiDenunce(); avviaPratiche(); chiudiApistiche(); persist(); scheduleSync(); }
   /* registro locale delle cancellazioni (ultime 60): serve a capire chi/che cosa ha eliminato un elemento */
   function logDel(ek, id, origine, rec) { try { const l = db.meta.delLog = db.meta.delLog || []; const r = rec || (db.data[ek] || []).find((x) => x.id === id); let t = ''; try { t = r && ENT[ek] && ENT[ek].title ? ENT[ek].title(r) : ''; } catch (e) {} l.unshift({ t: new Date().toISOString(), ek, id, titolo: String(t || '').slice(0, 60), origine }); if (l.length > 60) l.length = 60; } catch (e) {} }
   function tombstone(ek, id) { logDel(ek, id, 'cancellato qui'); if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
@@ -2939,6 +2946,10 @@
       if (corr.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '📝 Verifiche da correggere: ' + corr.map((c) => c.nome + ' (' + c.n + ')').join(' · ')), ...corr.slice(0, 3).map((c) => h('a', { class: 'btn pri', href: '#/scuola/correggi/' + c.v.id, onclick: vaV(c.v) }, 'Correggi ' + (c.v.titolo || '')))));
       if (ass.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '🙋 Alunni assenti che devono ancora fare la verifica: ' + ass.map((c) => c.nome + ': ' + c.as.join(', ')).join(' · ')), ...ass.slice(0, 3).map((c) => h('a', { class: 'btn', href: '#/scuola/correggi/' + c.v.id, onclick: vaV(c.v) }, 'Apri ' + (c.v.titolo || '')))));
     }
+    { /* pratiche apistiche già aggiornate ma ancora aperte */
+      const ap = rows('pratiche').filter(apiFatta);
+      if (ap.length) root.append(h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, '🐝 ' + ap.length + (ap.length === 1 ? ' pratica ha' : ' pratiche hanno') + ' già la data di aggiornamento della denuncia ma risultano ancora aperte: ' + ap.slice(0, 6).map((p) => lab('clienti', p.cliente) || p.tipo).join(', ') + (ap.length > 6 ? '…' : '')), btn('✓ Segna consegnate', () => { const n = chiudiApistiche(true); save(); route(); toast(n + ' pratiche segnate come consegnate'); }, 'pri')));
+    }
     { /* note spese EcoGruppo: da fatturare / da sollecitare */
       const ns = rows('noteSpese'), daf = ns.filter((r) => !r.fatturaData && (+r.ispezioni || +r.rimborsoKm || +r.autostrada)), sol = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k === 'late'), att = ns.filter((r) => r.fatturaData && !r.pagamentoData && nsStato(r).k !== 'late');
       const vaNs = (e) => { e.preventDefault(); location.hash = '#/ispezioni/noteSpese'; };
@@ -4660,7 +4671,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v253';
+  const APP_VERSION = 'v254';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

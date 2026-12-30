@@ -1628,6 +1628,42 @@
     return out.length ? h('div', { class: 'cl-sec' }, h('h3', {}, '🧹 Controllo pratiche e pagamenti'), ...out) : null;
   }
 
+  /* ---------- Ispezioni: schede azienda (ultima/prossima ispezione, verbali, pagamenti) ---------- */
+  function viewAziendeCards() {
+    const T = L.today(), az = rows('aziende'); if (!az.length) return null;
+    const ins = rows('ispezioni'), q = (ui.azQ || '').toLowerCase(), f = ui.azF || '';
+    const info = az.map((a) => {
+      const mie = ins.filter((i) => i.azienda === a.id), fatte = mie.filter((i) => i.data && i.data <= T && ['Svolta', 'Verbale da consegnare', 'Chiusa'].includes(i.stato)).sort((x, y) => y.data.localeCompare(x.data));
+      const prossime = mie.filter((i) => i.data && i.data >= T && i.stato === 'Programmata').sort((x, y) => x.data.localeCompare(y.data)), daFissare = mie.filter((i) => !i.data && i.stato === 'Programmata');
+      const verb = mie.filter((i) => i.stato === 'Verbale da consegnare'), pag = mie.filter((i) => ['Svolta', 'Verbale da consegnare', 'Chiusa'].includes(i.stato) && i.pagamento === 'Da registrare');
+      const att = (verb.length ? 3 : 0) + (daFissare.length ? 2 : 0) + (prossime.length ? 1 : 0);
+      const k = verb.length ? 'verb' : daFissare.length ? 'fissare' : prossime.length ? 'prog' : mie.length ? 'ok' : 'nessuna';
+      return { a, mie, ult: fatte[0], pros: prossime[0], daFissare, verb, pag, att, k };
+    });
+    const FIL = [['', 'Tutte'], ['verb', 'Verbale da consegnare'], ['fissare', 'Da fissare'], ['prog', 'Programmate'], ['ok', 'Fatte'], ['nessuna', 'Senza ispezioni']];
+    const vis = info.filter((x) => (!f || x.k === f) && (!q || [x.a.ragione, x.a.codice, x.a.comune, x.a.provincia].join(' ').toLowerCase().includes(q)))
+      .sort((x, y) => y.att - x.att || (x.pros && y.pros ? x.pros.data.localeCompare(y.pros.data) : 0) || String(x.a.ragione || '').localeCompare(String(y.a.ragione || ''), 'it'));
+    const hue = (t) => { let n = 0; for (const ch of String(t)) n = (n * 31 + ch.charCodeAt(0)) % 360; return n; };
+    const chip = ([k, l]) => h('a', { class: 'chip' + (f === k ? ' on' : ''), href: '#', onclick: (e) => { e.preventDefault(); ui.azF = k; route(); } }, l + ' · ' + (k ? info.filter((x) => x.k === k).length : info.length));
+    const dd = (d) => { const g = L.diffDays(T, d); return L.fmtDate(d) + (g === 0 ? ' (oggi)' : g === 1 ? ' (domani)' : g > 1 && g <= 30 ? ' (tra ' + g + ' gg)' : ''); };
+    const card = (x) => { const a = x.a, tel = a.telefono || a.fisso, luogo = [a.ubicazione, a.comune, a.provincia].filter(Boolean).join(', ');
+      return h('article', { class: 'cl-card' + (x.k === 'verb' ? ' cl-hot' : ''), style: '--h:' + hue(a.ragione) },
+        h('div', { class: 'cl-top' }, h('div', { class: 'cl-av' }, String(a.ragione || '?').replace(/^(az\.?|azienda|soc\.?|societ.|ditta)\s+(agricola\s+)?/i, '').split(/\s+/).slice(0, 2).map((w) => (w[0] || '').toUpperCase()).join('')), h('div', { class: 'cl-n' }, h('b', {}, a.ragione || '(senza nome)'))),
+        h('div', { class: 'cl-ct' }, a.codice ? h('span', {}, '🏷️ ' + a.codice) : null, luogo ? h('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(luogo), target: '_blank', rel: 'noopener' }, '📍 ' + luogo) : null, tel ? h('a', { href: 'tel:' + String(tel).replace(/\s+/g, '') }, '📞 ' + tel) : null, a.email ? h('a', { href: 'mailto:' + a.email }, '✉️ ' + a.email) : null),
+        h('div', { class: 'cl-evs' },
+          x.pros ? h('span', { class: 'cl-ev', style: 'font-weight:600' }, '📅 prossima ' + dd(x.pros.data) + (x.pros.tipo ? ' · ' + x.pros.tipo : '')) : null,
+          x.daFissare.length ? h('span', { class: 'cl-ev cl-late' }, '⏳ da fissare' + (x.daFissare.length > 1 ? ' (' + x.daFissare.length + ')' : '')) : null,
+          x.ult ? h('span', { class: 'cl-ev' }, '✔️ ultima ' + L.fmtDate(x.ult.data) + (x.ult.tipo ? ' · ' + x.ult.tipo : '')) : (x.pros || x.daFissare.length ? null : h('span', { class: 'cl-ev cl-no' }, 'nessuna ispezione registrata'))),
+        h('div', { class: 'cl-pr' },
+          ...x.verb.map((i) => h('span', { class: 'cl-pill ps-2' }, '📄 verbale da consegnare' + (i.scadVerbale ? ' entro ' + L.fmtDate(i.scadVerbale) : ''))),
+          x.pag.length ? h('span', { class: 'cl-pill ps-0' }, '💶 ' + x.pag.length + ' da registrare') : null),
+        a.importo ? h('div', { class: 'cl-ev', style: 'align-self:flex-start' }, 'Compenso ispezione ' + L.eur(+a.importo)) : null,
+        h('div', { class: 'cl-bt' }, btn('＋ Ispezione', () => openForm('ispezioni', null, { azienda: a.id }), 'sm'), btn('Scheda', () => { location.hash = '#/ispezioni/azienda/' + a.id; }, 'sm'), btn('Modifica', () => openForm('aziende', a), 'sm'))); };
+    const search = h('input', { type: 'search', placeholder: 'Cerca azienda, codice, comune…', value: ui.azQ || '', 'aria-label': 'Cerca azienda', oninput: (e) => { ui.azQ = e.target.value; clearTimeout(viewAziendeCards.t); viewAziendeCards.t = setTimeout(() => { route(); const i = document.querySelector('.az-sec input[type=search]'); if (i) { i.focus(); i.setSelectionRange(99, 99); } }, 250); } });
+    return h('section', { class: 'cl-sec az-sec' }, h('div', { class: 'az-h' }, h('h3', {}, '🌿 Aziende · ' + az.length), search), h('div', { class: 'chips' }, ...FIL.map(chip)),
+      h('div', { class: 'cl-grid' }, ...vis.map(card)), vis.length ? null : h('p', { class: 'note' }, 'Nessuna azienda con questo filtro.'));
+  }
+
   /* ---------- Professione: schede cliente (stato contatto, pratiche in corso, da incassare) ---------- */
   function viewClientiCards() {
     const T = L.today(), cl = rows('clienti'); if (!cl.length) return null;
@@ -2846,6 +2882,7 @@
       mod.id === 'professione' && ek === 'pratiche' && viewControlloPratiche(),
       mod.id === 'professione' && (ek === 'pratiche' || ek === 'clienti') && viewClientiCards(),
       mod.id === 'campagna' && ek === 'qcTrattamenti' && viewRegEl(),
+      mod.id === 'ispezioni' && ek === 'aziende' && viewAziendeCards(),
       mod.ents.length > 1 && h('div', { class: 'chips' }, mod.id === 'campagna' && h('a', { class: 'chip', href: '#/campagna' }, '🏠 Quaderno'), mod.ents.map((k) => h('a', { class: 'chip' + (k === ek ? ' on' : ''), href: '#/' + mod.id + '/' + k }, ENT[k].label)), mod.id === 'ispezioni' && h('a', { class: 'chip', href: '#/ispezioni/mappa' }, '🗺️ Mappa')),
       extra, mod.id === 'cascina' && ek === 'vasi' && viewVasiTop(), body);
     return mod.id === 'campagna' ? (() => { const M = qcMenu(); return h('div', { class: 'qc-wrap' }, qcSide(M, ek), h('div', { class: 'qc-main' }, qcTabs(ek), pagina), M.fi); })() : pagina;
@@ -4702,7 +4739,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v256';
+  const APP_VERSION = 'v257';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

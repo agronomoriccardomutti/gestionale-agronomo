@@ -2460,7 +2460,7 @@
     });
     qcMigraAutocert(); qcMigraCampiAnno(); qcMigraAsporti();
     const ac = rows('qcAutocert').find((x) => +x.anno === anno) || null;
-    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => { const ca = caDi(c.idc, anno) || {}; return Object.assign({}, c, { fascicolo: ca.fascicolo == null ? '' : ca.fascicolo, prodAttesa: ca.prodAttesa == null ? '' : ca.prodAttesa, fio1: ca.fio1 || '', fio2: ca.fio2 || '', racc: ca.racc || '', _ca: ca.id ? ca : null }, ((a) => (a ? { asN: a.asN, asP: a.asP, asK: a.asK, _as: a } : asReg(c.coltura) || {}))(asDi(c.coltura, anno))); }),
+    return { azienda: az && Object.assign({}, az, { macchina: ac ? ac.macchina : '', dataAutocert: ac ? ac.data : '' }), autocert: ac, anno, prodotti, campi: rows('qcCampi').map((c) => { const ca = caDi(c.idc, anno) || {}; return Object.assign({}, c, { ha: az && +az.haDaAnno && anno >= +az.haDaAnno ? (ca.fascicolo == null ? '' : ca.fascicolo) : c.ha, fascicolo: ca.fascicolo == null ? '' : ca.fascicolo, prodAttesa: ca.prodAttesa == null ? '' : ca.prodAttesa, fio1: ca.fio1 || '', fio2: ca.fio2 || '', racc: ca.racc || '', _ca: ca.id ? ca : null }, ((a) => (a ? { asN: a.asN, asP: a.asP, asK: a.asK, _as: a } : asReg(c.coltura) || {}))(asDi(c.coltura, anno))); }),
       acquisti: acq.filter(dentro), trattamenti: tr.filter(dentro), semine: se.filter(dentro), operazioni: rows('qcOperazioni').filter(dentro) };
   };
   /* nuovo anno di campagna: si parte dal quaderno corrente (azienda, campi, prodotti, giacenze finali -> iniziali) con registri vuoti */
@@ -2472,10 +2472,11 @@
     const dlg = document.getElementById('dlg'); dlg.replaceChildren();
     dlg.append(h('h3', {}, '➕ Nuova campagna ' + nuovo),
       h('p', { class: 'note' }, 'Il quaderno ' + nuovo + ' parte da quello attuale, senza cancellare niente degli anni precedenti.'),
-      h('ul', {}, h('li', {}, '✅ Riportati: dati azienda, ' + dn.campi.length + ' campi con particelle e superfici, ' + dn.prodotti.length + ' prodotti'),
+      h('ul', {}, h('li', {}, '✅ Riportati: dati azienda, ' + dn.campi.length + ' campi con particelle, ' + dn.prodotti.length + ' prodotti'),
+        h('li', {}, '🆕 Superfici delle colture azzerate: da inserire dal fascicolo aziendale vidimato del ' + nuovo),
         h('li', {}, '✅ Giacenza iniziale: ' + conGiac + ' prodotti partono dalla giacenza finale del ' + (nuovo - 1)),
         h('li', {}, '🆕 Vuoti: trattamenti, acquisti, semine, operazioni, fioritura e raccolta (da compilare con la guida)')),
-      h('div', { class: 'bar' }, btn('Crea ' + nuovo, () => { az.anni = [...new Set([...(az.anni || []), nuovo])]; az.campagna = nuovo; az.updated = NOW(); save(); dlg.close(); route(); toast('Campagna ' + nuovo + ' creata'); }, 'pri'), btn('Annulla', () => dlg.close(), '')));
+      h('div', { class: 'bar' }, btn('Crea ' + nuovo, () => { if (!az.haDaAnno) az.haDaAnno = nuovo; az.anni = [...new Set([...(az.anni || []), nuovo])]; az.campagna = nuovo; az.updated = NOW(); save(); dlg.close(); route(); toast('Campagna ' + nuovo + ' creata'); }, 'pri'), btn('Annulla', () => dlg.close(), '')));
     dlg.showModal();
   };
   const qcCambiaAnno = () => {
@@ -4746,7 +4747,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v262';
+  const APP_VERSION = 'v263';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

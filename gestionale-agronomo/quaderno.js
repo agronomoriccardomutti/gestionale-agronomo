@@ -57,8 +57,9 @@
     if (!campi.length) m('Campi', 'Nessun campo registrato', 'Importare o inserire i campi', { e: 'qcCampi', r: null });
     for (const c of campi) {
       if (!has(c.particelle)) m('Campi', c.idc + ': foglio e particelle', 'Indicare le particelle catastali', { e: 'qcCampi', r: c, f: 'particelle' });
-      if (!(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari', { e: 'qcCampi', r: c, f: 'ha' });
-      if (c.tipologia === 'Fruttifero' && !has(c.fascicolo)) m('Campi', c.idc + ': superficie fascicolo aziendale ' + (d.anno || ''), 'Indicare la superficie da fascicolo vidimato per la campagna ' + (d.anno || ''), { e: 'qcCampiAnno', r: c._ca || null, f: 'fascicolo', p: { campo: c.idc, anno: d.anno }, cid: c.id });
+      const daFasc = !!(d.azienda && +d.azienda.haDaAnno && +d.anno >= +d.azienda.haDaAnno);
+      if (!daFasc && !(+c.ha > 0)) m('Campi', c.idc + ': superficie', 'Indicare la superficie in ettari', { e: 'qcCampi', r: c, f: 'ha' });
+      if ((daFasc || c.tipologia === 'Fruttifero') && !has(c.fascicolo)) m('Campi', c.idc + ': superficie fascicolo aziendale ' + (d.anno || ''), 'Indicare la superficie da fascicolo vidimato per la campagna ' + (d.anno || ''), { e: 'qcCampiAnno', r: c._ca || null, f: 'fascicolo', p: { campo: c.idc, anno: d.anno }, cid: c.id });
       if (c.tipologia === 'Fruttifero' && !c.allev) [['fio1', 'Inizio fioritura'], ['fio2', 'Fine fioritura'], ['racc', 'Data di raccolta']].filter(([k]) => !((k === 'racc' || k === 'fio1' || k === 'fio2') && c.nessunaRacc)).forEach(([k, l]) => { if (!has(c[k])) m('Fenologia', c.idc + ': ' + l.toLowerCase(), 'Inserire la data per la campagna ' + (d.anno || ''), { e: 'qcCampiAnno', r: c._ca || null, f: k, p: { campo: c.idc, anno: d.anno }, cid: c.id }); });
       if (has(c.verifica)) v('Campi', c.idc, c.verifica, { e: 'qcCampi', r: c, f: 'verifica' });
       else if (c.tipologia === 'Fruttifero' && +c.prodAttesa > 0 && ['asN', 'asP', 'asK'].some((k) => !(+c[k] > 0))) m('Stima asporti', c.idc + ': asporti unitari ' + (d.anno || ''), 'Caricare gli asporti N / P2O5 / K2O della coltura ' + (c.coltura || '') + ' dal disciplinare ' + (d.anno || ''), { e: 'qcAsporti', r: null, f: 'asN', p: { anno: d.anno, coltura: c.coltura }, cid: c.id });

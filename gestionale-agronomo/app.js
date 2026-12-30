@@ -1616,9 +1616,10 @@
     const chiave = (p) => [p.cliente, p.tipo, p.anno, p.descrizione].map((x) => String(x || '').trim().toLowerCase()).join('|'), gr = {}; pr.forEach((p) => (gr[chiave(p)] = gr[chiave(p)] || []).push(p));
     const doppie = Object.values(gr).filter((g) => g.length > 1);
     const ids = new Set(pr.map((p) => p.id)), orfani = rows('pagamenti').filter((x) => x.pratica && !ids.has(x.pratica));
+    const nl = (l) => l.slice(0, 6).map((p, i) => [i ? ' · ' : '', h('a', { href: '#/professione/pratica/' + p.id }, nm(p))]).flat().concat(l.length > 6 ? [' …'] : []);
     const set = (list, stato) => () => { list.forEach((p) => { p.stato = stato; p.updated = NOW(); }); save(); route(); toast(list.length + ' pratiche aggiornate'); };
-    const riga = (ico, txt, nomi, bt) => h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, ico + ' ' + txt + (nomi ? ': ' + nomi : '')), bt);
-    const lst = (l) => l.slice(0, 6).map(nm).join(' · ') + (l.length > 6 ? ' …' : '');
+    const riga = (ico, txt, nomi, bt) => h('div', { class: 'ns-alert', role: 'alert' }, h('span', {}, ico + ' ' + txt + (nomi ? ': ' : ''), ...(Array.isArray(nomi) ? nomi : nomi ? [nomi] : [])), bt);
+    const lst = nl;
     const out = [];
     if (pagCons.length) out.push(riga('✅', pagCons.length + ' pratiche consegnate e già pagate per intero, ancora non chiuse', lst(pagCons), btn('Chiudile', set(pagCons, 'Chiusa'), 'pri')));
     if (pagNoCons.length) out.push(riga('💶', pagNoCons.length + ' pratiche già pagate per intero ma non ancora consegnate', lst(pagNoCons), btn('Segna consegnate', set(pagNoCons, 'Consegnata'), '')));
@@ -1691,7 +1692,7 @@
       h('select', { class: 'cl-st cl-s' + STATI_CONTATTO.indexOf(c.contatto), 'aria-label': 'Stato contatto', onchange: (e) => touch(c, () => { if (e.target.value) c.contatto = e.target.value; else delete c.contatto; if (/^(Contattato|In attesa risposta|Preventivo inviato)$/.test(e.target.value) && !c.ultimoContatto) c.ultimoContatto = T; }) },
         h('option', { value: '' }, '— stato contatto —'), ...STATI_CONTATTO.map((x) => h('option', { value: x, selected: c.contatto === x }, x))),
       h('div', { class: 'cl-evs' }, ...ev(c)),
-      h('div', { class: 'cl-pr' }, ...(pr.length ? STATI_PRATICA.filter((x) => cnt[x]).map((x) => h('a', { class: 'cl-pill ps-' + STATI_PRATICA.indexOf(x), href: '#/professione/pratiche' }, x + ' ' + cnt[x])) : [h('span', { class: 'cl-ev cl-no' }, 'nessuna pratica')])),
+      h('div', { class: 'cl-pr' }, ...(pr.length ? pr.slice().sort((a, b) => ['Chiusa', 'Consegnata'].includes(a.stato) - ['Chiusa', 'Consegnata'].includes(b.stato) || String(b.anno || '').localeCompare(String(a.anno || ''))).slice(0, 8).map((p) => h('a', { class: 'cl-pill ps-' + STATI_PRATICA.indexOf(p.stato), href: '#/professione/pratica/' + p.id, title: 'Apri la pratica' }, (p.tipo || 'Pratica') + (p.anno ? ' ' + p.anno : '') + ' · ' + (p.stato || ''))).concat(pr.length > 8 ? [h('a', { class: 'cl-pill', href: '#/professione/pratiche' }, '+' + (pr.length - 8) + ' altre')] : []) : [h('span', { class: 'cl-ev cl-no' }, 'nessuna pratica')])),
       inc > 0 ? h('div', { class: 'cl-inc' }, '💶 da incassare ' + L.eur(inc)) : null,
       h('div', { class: 'cl-bt' }, btn('📞 Contattato oggi', () => touch(c, () => { c.ultimoContatto = T; if (!c.contatto || c.contatto === 'Da contattare') c.contatto = 'Contattato'; }), 'sm'), btn('＋ Pratica', () => openForm('pratiche', null, { cliente: c.id }), 'sm'), btn('Scheda', () => openForm('clienti', c), 'sm')));
     const search = h('input', { type: 'search', placeholder: 'Cerca cliente…', value: ui.clQ || '', 'aria-label': 'Cerca cliente', oninput: (e) => { ui.clQ = e.target.value; clearTimeout(viewClientiCards.t); viewClientiCards.t = setTimeout(() => { route(); const i = document.querySelector('.cl-sec input[type=search]'); if (i) { i.focus(); i.setSelectionRange(99, 99); } }, 250); } });
@@ -4739,7 +4740,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v257';
+  const APP_VERSION = 'v258';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

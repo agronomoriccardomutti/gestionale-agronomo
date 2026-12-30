@@ -2624,7 +2624,7 @@
         h('div', { class: 'qp-pills' }, [c.tipologia, c.coltura, 'Campagna ' + anno].filter(has).map((t) => h('span', {}, t))),
         hd('Dati del campo'), kv([['Tipologia', c.tipologia, !has(c.tipologia)], ['Coltura', c.coltura, !has(c.coltura)], ['Comune – foglio – particella/e', Q.catasto(c.particelle), !has(c.particelle)], ['Superficie', has(c.ha) ? n(c.ha, 4) + ' ha' : '', !(+c.ha > 0)]]),
         hd('Fenologia e raccolta – campagna ' + anno),
-        kv(c.allev ? [['Stato impianto', 'In fase di allevamento: fioritura e raccolta non richieste']] : [['Inizio fioritura', fd(c.fio1), !c.nessunaRacc && !has(c.fio1)], ['Fine fioritura', fd(c.fio2), !c.nessunaRacc && !has(c.fio2)], c.nessunaRacc ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc), !has(c.racc)]]),
+        kv([['Inizio fioritura', fd(c.fio1), !c.allev && !c.nessunaRacc && !has(c.fio1)], ['Fine fioritura', fd(c.fio2), !c.allev && !c.nessunaRacc && !has(c.fio2)], c.nessunaRacc && !c.allev ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc), !c.allev && !has(c.racc)]]),
         hd('Note'), h('div', { class: 'qp-note' + (has(c.verifica) ? ' miss' : '') }, c.note || '', has(c.verifica) ? h('b', {}, ' (!) ' + c.verifica) : null),
         h('button', { type: 'button', class: 'qp-ed', onclick: () => openForm('qcCampi', rows('qcCampi').find((x) => x.id === c.id) || c) }, '✏️ Modifica campo')));
       /* 5 · magazzino fitosanitari + registro trattamenti */
@@ -4746,7 +4746,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v261';
+  const APP_VERSION = 'v262';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

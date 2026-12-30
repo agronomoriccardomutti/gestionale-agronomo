@@ -216,7 +216,7 @@
       T('ID CAMPO', M, y, 7, FB, GREY); y -= 24; T(c.idc, M, y, 20, FB, G); y -= 24;
       let x = M; [c.tipologia, c.coltura, 'Campagna ' + anno].filter(has).forEach((s) => { const w = tw(s, FB, 8) + 16; pg.drawRectangle({ x, y: y - 5, width: w, height: 17, color: HEAD }); T(s, x + 8, y, 8, FB, G); x += w + 6; }); y -= 26;
       heading('Dati del campo'); kv([['Tipologia', c.tipologia, !has(c.tipologia)], ['Coltura', c.coltura, !has(c.coltura)], ['Comune – foglio – particella/e', catasto(c.particelle), !has(c.particelle)], ['Superficie', has(c.ha) ? n(c.ha, 4) + ' ha' : '', !(+c.ha > 0)]]);
-      heading('Fenologia e raccolta – campagna ' + anno); kv(c.allev ? [['Stato impianto', 'In fase di allevamento: fioritura e raccolta non richieste']] : [['Inizio fioritura', fd(c.fio1)], ['Fine fioritura', fd(c.fio2)], c.nessunaRacc ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc)]]);
+      heading('Fenologia e raccolta – campagna ' + anno); kv([['Inizio fioritura', fd(c.fio1)], ['Fine fioritura', fd(c.fio2)], c.nessunaRacc && !c.allev ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc)]]);
       heading('Note'); const nl = wrap(c.note || '', F, 9, W - 2 * M - 16), bh = Math.max(46, nl.length * 12 + 16);
       pg.drawRectangle({ x: M, y: y - bh + 6, width: W - 2 * M, height: bh, borderColor: LINE, borderWidth: 0.6, color: has(c.verifica) ? YEL : rgb(1, 1, 1) });
       nl.forEach((ln, i) => T(ln, M + 8, y - 8 - i * 12, 9)); if (has(c.verifica)) T('(!) ' + c.verifica, M + 8, y - 8 - nl.length * 12, 9, FB);

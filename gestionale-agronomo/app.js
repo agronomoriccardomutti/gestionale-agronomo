@@ -532,7 +532,10 @@
       title: (r) => (r.tipo || 'Pratica') + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''),
       cols: ['anno', 'descrizione', 'scadenza', 'compenso'], statoPill: { k: 'stato', opts: STATI_PRATICA },
       isDone: (r) => r.stato === 'Consegnata' || r.stato === 'Chiusa',
-      events: (r) => (r.scadenza ? [{ date: r.scadenza, title: 'Pratica ' + r.tipo + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''), description: r.descrizione }] : []),
+      events: (r) => { if (r.stato === 'Consegnata') { /* consegnata: niente più scadenza operativa, ma sollecito del pagamento se c'è un residuo e nessun ricontatto già fissato */
+          if (r.stato !== 'Consegnata' || pratEco(r).residuo <= 0.004 || rows('contatti').some((c) => c.pratica === r.id && c.prossimo && !c.fatto)) return [];
+          return [{ date: L.addDays(r.dataConsegna || L.today(), 30), title: '💶 Sollecitare pagamento – ' + (r.tipo || 'pratica') + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''), description: 'Residuo ' + L.eur(pratEco(r).residuo), done: false }]; }
+        return r.scadenza ? [{ date: r.scadenza, title: 'Pratica ' + r.tipo + (r.cliente ? ' – ' + lab('clienti', r.cliente) : ''), description: r.descrizione }] : []; },
       doneLabel: 'Chiuse',
       detail: (r) => '#/professione/pratica/' + r.id,
       extra: (r) => { const e = pratEco(r); return e.dovuto > 0 ? ['Incassato ' + L.eur(e.incassato) + ' su ' + L.eur(e.dovuto)] : []; },
@@ -587,8 +590,8 @@
         { k: 'prossimo', l: 'Da ricontattare il', t: 'date' },
         { k: 'fatto', l: 'Ricontatto già fatto', t: 'checkbox' }],
       title: (r) => 'Contatto ' + (r.data ? L.fmtDate(r.data) : '') + ' – ' + lab('pratiche', r.pratica), cols: ['data', 'canale', 'prossimo'],
-      isDone: (r) => !!r.fatto,
-      events: (r) => (r.prossimo && !r.fatto ? [{ date: r.prossimo, title: 'Ricontattare – ' + lab('pratiche', r.pratica), description: r.nota }] : []),
+      isDone: (r) => { if (r.fatto) return true; const p = rows('pratiche').find((x) => x.id === r.pratica); return !!p && (p.stato === 'Chiusa' || (p.stato === 'Consegnata' && pratEco(p).residuo <= 0.004)); },
+      events: (r) => { if (!r.prossimo || r.fatto) return []; const p = rows('pratiche').find((x) => x.id === r.pratica); if (p && ['Consegnata', 'Chiusa'].includes(p.stato)) return p.stato === 'Consegnata' && pratEco(p).residuo > 0.004 ? [{ date: r.prossimo, title: '💶 Sollecitare pagamento – ' + lab('pratiche', r.pratica), description: r.nota }] : []; return [{ date: r.prossimo, title: 'Ricontattare – ' + lab('pratiche', r.pratica), description: r.nota }]; },
       dlg: { name: () => 'contatto', hide: ['pratica'], chips: ['canale'], rows: [['data', 'canale'], ['prossimo', 'fatto']], focus: 'nota' },
     },
     documenti: {
@@ -1075,7 +1078,8 @@
       } else if (!d.pagato && lk) { tombstone('pagamenti', lk.id); db.data.pagamenti = rows('pagamenti').filter((x) => x.id !== lk.id); }
     }
   }
-  function save() { pagamentiDenunce(); avviaPratiche(); chiudiApistiche(); persist(); scheduleSync(); }
+  function datiConsegna() { for (const p of rows('pratiche')) { if (p.stato === 'Consegnata' && !p.dataConsegna) { p.dataConsegna = L.today(); p.updated = NOW(); } } }
+  function save() { pagamentiDenunce(); avviaPratiche(); chiudiApistiche(); datiConsegna(); persist(); scheduleSync(); }
   /* registro locale delle cancellazioni (ultime 60): serve a capire chi/che cosa ha eliminato un elemento */
   function logDel(ek, id, origine, rec) { try { const l = db.meta.delLog = db.meta.delLog || []; const r = rec || (db.data[ek] || []).find((x) => x.id === id); let t = ''; try { t = r && ENT[ek] && ENT[ek].title ? ENT[ek].title(r) : ''; } catch (e) {} l.unshift({ t: new Date().toISOString(), ek, id, titolo: String(t || '').slice(0, 60), origine }); if (l.length > 60) l.length = 60; } catch (e) {} }
   function tombstone(ek, id) { logDel(ek, id, 'cancellato qui'); if (synced(ek)) db.meta.deleted.push({ id, entity: ek, updated: new Date().toISOString() }); }
@@ -1089,7 +1093,7 @@
   function eventsOf(ek, r) {
     const ent = ENT[ek]; if (!ent.events) return [];
     return ent.events(r).filter((e) => e.date).map((e, i) => Object.assign({}, e, {
-      uid: ek + '-' + r.id + '-' + i + '@gestionale-agronomo', entKey: ek, id: r.id, done: !!(ent.isDone && ent.isDone(r)),
+      uid: ek + '-' + r.id + '-' + i + '@gestionale-agronomo', entKey: ek, id: r.id, done: e.done !== undefined ? e.done : !!(ent.isDone && ent.isDone(r)),
     }));
   }
   function allEvents() { return Object.keys(ENT).flatMap((ek) => rows(ek).flatMap((r) => eventsOf(ek, r))); }
@@ -4541,7 +4545,7 @@
         h('div', { class: 'az-main' },
           isApi ? apiSec() : null,
           sec('Pagamenti', pag.length, [btn('+ Acconto', () => prePag('Acconto'), ''), btn('+ Parziale', () => prePag('Pagamento parziale'), ''), btn('+ Saldo', () => prePag('Saldo', e.residuo), 'sm prx')], pagList),
-          sec('Contatti col cliente', con.length, [btn('📞 Contattato oggi', () => openForm('contatti', null, { pratica: id }), 'sm prx'), btn('+ Altra data', () => openForm('contatti', null, { pratica: id, data: '' }), '')], conList),
+          sec(p.stato === 'Consegnata' && pratEco(p).residuo > 0.004 ? '💶 Solleciti di pagamento · da incassare ' + L.eur(pratEco(p).residuo) : 'Contatti col cliente', con.length, [btn(p.stato === 'Consegnata' ? '📞 Sollecito fatto oggi' : '📞 Contattato oggi', () => openForm('contatti', null, p.stato === 'Consegnata' ? { pratica: id, nota: 'Sollecito pagamento', prossimo: L.addDays(L.today(), 15) } : { pratica: id }), 'sm prx'), btn('+ Altra data', () => openForm('contatti', null, { pratica: id, data: '' }), '')], conList),
           sec('Spese', spe.length, btn('+ Spesa', () => openForm('spesePratica', null, { pratica: id }), ''), speList),
           sec('Preventivi', prev.length, btn('+ Preventivo', () => openForm('preventivi', null, { pratica: id }), ''), preList),
           sec('Documenti e cartelle cloud', doc.length, [btn('📁 Collega cartella', () => openForm('documenti', null, { pratica: id, tipo: 'Cartella cloud' }), 'sm prx'), btn('+ Documento', () => openForm('documenti', null, { pratica: id, tipo: 'Documento' }), '')], docList)),
@@ -4740,7 +4744,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v258';
+  const APP_VERSION = 'v259';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

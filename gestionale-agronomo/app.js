@@ -2597,13 +2597,18 @@
       const G = (arr, ek, rec) => { arr.go = () => openForm(ek, rows(ek).find((x) => x.id === (rec && rec.id)) || rec); return arr; };
       const firma = () => h('div', { class: 'qp-sig' }, h('span', {}, 'DATA'), h('span', {}, 'FIRMA DEL TITOLARE'));
       const campi = (d.campi || []).slice().sort((a, b) => Q.collator.compare(a.idc, b.idc));
-      const out = [];
+      const out = [], GRP = [['doc', 'Documento'], ['voce', 'Elemento (campo/prodotto)'], ['azione', 'Cosa fare'], ['tutti', 'Nessuno']];
       const CH = Q.checks(d), nM = CH.filter((c) => c.t === 'm').length, nV = CH.filter((c) => c.t === 'v').length;
       /* 1 · dati da completare */
       out.push(sec('Dati da completare e verificare', 'chk', h('h3', {}, '⚠ Dati da completare e verificare – Campagna ' + anno),
         h('p', { class: 'note' }, nM + ' dati mancanti · ' + nV + ' da verificare. Come nella stampa, i punti da completare sono evidenziati in giallo. Tocca una voce per correggerla.'),
-        CH.length ? h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, ['Documento', 'Voce', 'Cosa fare'].map((x) => h('th', {}, x)))),
-          h('tbody', {}, CH.map((c) => h('tr', { class: c.ref ? 'go' : '', onclick: c.ref ? () => qcFix(c.ref) : null }, h('td', {}, c.doc), h('td', {}, (c.t === 'v' ? '[verificare] ' : '') + c.voce), h('td', {}, c.azione)))))) : h('p', { class: 'qp-ok' }, 'Nessun dato mancante: il quaderno è completo')));
+        CH.length ? h('div', {}, h('div', { class: 'chips' }, h('small', {}, 'Raggruppa per: '), ...GRP.map(([k, l]) => h('a', { class: 'chip' + ((ui.qcGrp || 'doc') === k ? ' on' : ''), href: 'javascript:void 0', onclick: () => { ui.qcGrp = k; draw(); } }, l))),
+          ...(() => { const gk = ui.qcGrp || 'doc', mp = new Map(); for (const c of CH) { const k = gk === 'doc' ? c.doc : gk === 'voce' ? String(c.voce).split(':')[0] : gk === 'azione' ? c.azione : ''; if (!mp.has(k)) mp.set(k, []); mp.get(k).push(c); }
+            const tb = (list) => h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, ['Documento', 'Voce', 'Cosa fare'].map((x) => h('th', {}, x)))),
+              h('tbody', {}, list.map((c) => h('tr', { class: c.ref ? 'go' : '', onclick: c.ref ? () => qcFix(c.ref) : null }, h('td', {}, c.doc), h('td', {}, (c.t === 'v' ? '[verificare] ' : '') + c.voce), h('td', {}, c.azione))))));
+            if (gk === 'tutti') return [tb(CH)];
+            return [...mp.entries()].sort((a, b) => Q.collator.compare(a[0], b[0])).map(([k, list]) => h('details', { class: 'qp-grp', open: true }, h('summary', {}, h('b', {}, k || '—'), h('span', { class: 'az-n' }, list.length)), tb(list))); })())
+          : h('p', { class: 'qp-ok' }, 'Nessun dato mancante: il quaderno è completo')));
       /* 2 · anagrafica */
       out.push(sec('Anagrafica', 'ana', h('h3', {}, 'Registri Aziendali delle Operazioni Colturali e di Magazzino'), h('p', { class: 'note' }, (az.disciplinare || 'PSR - Produzione Integrata') + ' · Campagna ' + anno),
         hd('Anagrafica'), kv([['Ragione sociale', az.ragione, !has(az.ragione)], ['CUAA', az.cuaa, !has(az.cuaa)], ['Partita IVA', az.piva, !has(az.piva)]]),
@@ -4747,7 +4752,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v263';
+  const APP_VERSION = 'v264';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

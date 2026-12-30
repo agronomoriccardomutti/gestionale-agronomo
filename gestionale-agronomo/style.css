@@ -902,3 +902,4 @@ input.prod-in{width:78px;padding:4px 5px;font-size:14px}
 @media (prefers-color-scheme:dark){.cl-s0{background:#4a3410;color:#ffd699}.cl-s1{background:#1b3358;color:#a9c8ff}.cl-s2{background:#463a0c;color:#ffe08a}.cl-s3{background:#35265a;color:#d4bcff}.cl-s4{background:#1b3f24;color:#a8e6b4}.cl-s5{background:#333;color:#bbb}.ps-1{background:#1b3f24;color:#a8e6b4}.ps-2{background:#463a0c;color:#ffe08a}.ps-3{background:#1b3358;color:#a9c8ff}.cl-ev.cl-late{background:#4a1f1c;color:#ff9c94}}
 .tile{transition:transform .15s,box-shadow .15s}.tile:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
 .qp-t tr.go:hover td{background:#eef4ee}.qp-t tr.go:focus{outline:2px solid #2e4a3b}
+.qp-grp{margin:.6rem 0}.qp-grp>summary{cursor:pointer;padding:.4rem .2rem;display:flex;gap:.5rem;align-items:center}

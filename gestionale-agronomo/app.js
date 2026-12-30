@@ -2218,7 +2218,7 @@
     const anno = ui.scAnno, inAnno = (d) => String(d || '').startsWith(anno);
     const sel = (v, opts, fn) => h('select', { onchange: (e) => fn(e.target.value) }, opts.map(([val, l]) => h('option', { value: val, selected: String(val) === String(v) }, l)));
     const vuoto = (v) => v === undefined || v === null || String(v).trim() === '';
-    const REQ_C = c.allev ? ['ha', 'fascicolo'] : c.nessunaRacc ? ['ha', 'fascicolo', 'fio1', 'fio2'] : ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
+    const REQ_C = c.allev ? ['ha', 'fascicolo'] : c.nessunaRacc ? ['ha', 'fascicolo'] : ['ha', 'fascicolo', 'fio1', 'fio2', 'racc'];
     const campo = (k, l, type, extra) => {
       const an = CA_K.includes(k), src = an ? (caDi(c.idc, anno) || {}) : c;
       const inp = h('input', Object.assign({ type, 'data-k': k, value: src[k] == null ? '' : src[k], class: vuoto(src[k]) && REQ_C.includes(k) ? 'sc-req' : '' }, extra || {}));
@@ -2406,7 +2406,7 @@
   const caDi = (idc, anno) => { if (!caMig && rows('qcCampi').some((c) => CA_K.some((k) => c[k] !== undefined))) { caMig = true; try { qcMigraCampiAnno(); } finally { caMig = false; } } return caDi0(idc, anno); };
   const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
-  const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || k === 'prodAttesa' || !c.allev) && !(k === 'racc' && c.nessunaRacc);
+  const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || k === 'prodAttesa' || !c.allev) && !((k === 'racc' || k === 'fio1' || k === 'fio2') && c.nessunaRacc);
   const caVuoto = (v) => v === undefined || v === null || v === '';
   /* copia le date di fioritura e raccolta dell'anno precedente (spostate di un anno) nella campagna mostrata; non sovrascrive le date già inserite */
   const caCopiaPrec = () => {
@@ -2622,7 +2622,7 @@
         h('div', { class: 'qp-pills' }, [c.tipologia, c.coltura, 'Campagna ' + anno].filter(has).map((t) => h('span', {}, t))),
         hd('Dati del campo'), kv([['Tipologia', c.tipologia, !has(c.tipologia)], ['Coltura', c.coltura, !has(c.coltura)], ['Comune – foglio – particella/e', Q.catasto(c.particelle), !has(c.particelle)], ['Superficie', has(c.ha) ? n(c.ha, 4) + ' ha' : '', !(+c.ha > 0)]]),
         hd('Fenologia e raccolta – campagna ' + anno),
-        kv(c.allev ? [['Stato impianto', 'In fase di allevamento: fioritura e raccolta non richieste']] : [['Inizio fioritura', fd(c.fio1), !has(c.fio1)], ['Fine fioritura', fd(c.fio2), !has(c.fio2)], c.nessunaRacc ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc), !has(c.racc)]]),
+        kv(c.allev ? [['Stato impianto', 'In fase di allevamento: fioritura e raccolta non richieste']] : [['Inizio fioritura', fd(c.fio1), !c.nessunaRacc && !has(c.fio1)], ['Fine fioritura', fd(c.fio2), !c.nessunaRacc && !has(c.fio2)], c.nessunaRacc ? ['Raccolta', 'Nessuna raccolta nella campagna ' + anno] : ['Data raccolta', fd(c.racc), !has(c.racc)]]),
         hd('Note'), h('div', { class: 'qp-note' + (has(c.verifica) ? ' miss' : '') }, c.note || '', has(c.verifica) ? h('b', {}, ' (!) ' + c.verifica) : null),
         h('button', { type: 'button', class: 'qp-ed', onclick: () => openForm('qcCampi', rows('qcCampi').find((x) => x.id === c.id) || c) }, '✏️ Modifica campo')));
       /* 5 · magazzino fitosanitari + registro trattamenti */
@@ -4744,7 +4744,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v259';
+  const APP_VERSION = 'v260';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

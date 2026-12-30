@@ -2591,8 +2591,9 @@
       const hd = (t) => h('h4', { class: 'qp-hd' }, t);
       const kv = (items, cols) => h('div', { class: 'qp-kv' + (cols ? ' c' + cols : '') }, items.map((it) => h('div', { class: 'qp-k' + (it[2] ? ' miss' : '') + (it[3] ? ' b' : '') }, h('small', {}, it[0]), h('span', {}, has(it[1]) ? it[1] : '—'))));
       const tab = (cols, rws) => h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.al ? 'al-' + c.al : '' }, c.h)))),
-        h('tbody', {}, rws.map((row) => { const cells = row.cells || row; return h('tr', { class: row.total ? 'tot' : '' }, cells.map((cell, i) => { const t = cell && typeof cell === 'object' ? cell.t : cell; return h('td', { class: (cols[i].al ? 'al-' + cols[i].al : '') + (cell && cell.miss ? ' miss' : '') + (row.bold ? ' b' : '') }, has(t) ? String(t) : ''); })); }))));
+        h('tbody', {}, rws.map((row) => { const cells = row.cells || row; return h('tr', { class: (row.total ? 'tot' : '') + (row.go ? ' go' : ''), tabindex: row.go ? '0' : null, title: row.go ? 'Tocca per aprire e modificare' : null, onclick: row.go || null }, cells.map((cell, i) => { const t = cell && typeof cell === 'object' ? cell.t : cell; return h('td', { class: (cols[i].al ? 'al-' + cols[i].al : '') + (cell && cell.miss ? ' miss' : '') + (row.bold ? ' b' : '') }, has(t) ? String(t) : ''); })); }))));
       const vuoto = (t) => h('p', { class: 'qp-nil' }, t);
+      const G = (arr, ek, rec) => { arr.go = () => openForm(ek, rows(ek).find((x) => x.id === (rec && rec.id)) || rec); return arr; };
       const firma = () => h('div', { class: 'qp-sig' }, h('span', {}, 'DATA'), h('span', {}, 'FIRMA DEL TITOLARE'));
       const campi = (d.campi || []).slice().sort((a, b) => Q.collator.compare(a.idc, b.idc));
       const out = [];
@@ -2607,7 +2608,8 @@
         hd('Anagrafica'), kv([['Ragione sociale', az.ragione, !has(az.ragione)], ['CUAA', az.cuaa, !has(az.cuaa)], ['Partita IVA', az.piva, !has(az.piva)]]),
         hd('Domicilio o sede legale'), kv([['Indirizzo e n. civico', az.indirizzo, !has(az.indirizzo)], ['Comune', az.comune, !has(az.comune)], ['Provincia', az.prov, !has(az.prov)]]),
         hd('Ubicazione azienda (se diversa dalla sede legale)'), kv([['Indirizzo', az.ubIndirizzo], ['Comune', az.ubComune], ['Provincia', az.ubProv]]),
-        hd('Rappresentante legale / titolare'), kv([['Cognome e nome', az.titolare, !has(az.titolare)], ['Data di nascita', fdn(az.nascita), !has(az.nascita)], ['Comune di nascita', az.nascitaComune, !has(az.nascitaComune)]])));
+        hd('Rappresentante legale / titolare'), kv([['Cognome e nome', az.titolare, !has(az.titolare)], ['Data di nascita', fdn(az.nascita), !has(az.nascita)], ['Comune di nascita', az.nascitaComune, !has(az.nascitaComune)]]),
+        h('button', { type: 'button', class: 'qp-ed', onclick: () => openForm('qcAzienda', rows('qcAzienda').find((x) => x.id === az.id) || az) }, '✏️ Modifica anagrafica')));
       /* 3 · autocertificazione */
       const parti = String(az.ragione || '').split(' di '), citta = String(az.comune || '').replace(/^\d+\s*-\s*/, '');
       const nome = String(az.titolare || '').trim().split(/\s+/), nomeEsteso = (nome.length > 1 ? nome.slice(1).join(' ') + ' ' + nome[0] : nome[0] || '').toUpperCase();
@@ -2632,29 +2634,29 @@
           kv([['Formulato commerciale', p.nome, false, 1], ['Tipologia', p.categoria, !has(p.categoria)], ['Sostanza attiva', p.sostanza, !has(p.sostanza)], ['N. di registrazione', Q.regTxt(p), !has(p.registrazione)], ['Giacenza iniziale', n(b.iniziale) + ' ' + u], ['Giacenza finale', n(b.finale) + ' ' + u, b.finale < -0.005, 1]], 2),
           hd('Acquisti'),
           b.acq.length ? tab([{ h: 'Data consegna (DDT)' }, { h: 'Quantità', al: 'r' }, { h: 'Numero fattura', al: 'c' }, { h: 'Data fattura', al: 'c' }, { h: 'DDT n.', al: 'c' }],
-            b.acq.map((a) => [fd(a.data), n(a.quantita) + ' ' + u, { t: a.fattura, miss: !has(a.fattura) }, fd(a.dataFattura), a.ddt || '']).concat([{ cells: ['Totale acquistato', n(b.acquistato) + ' ' + u, '', '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
+            b.acq.map((a) => G([fd(a.data), n(a.quantita) + ' ' + u, { t: a.fattura, miss: !has(a.fattura) }, fd(a.dataFattura), a.ddt || ''], 'qcAcquisti', a)).concat([{ cells: ['Totale acquistato', n(b.acquistato) + ' ' + u, '', '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
           hd('Registro dei trattamenti'),
           tab([{ h: 'Data' }, { h: 'ID campo' }, { h: 'Dose (kg-l/ha)', al: 'r' }, { h: 'Fase fenologica' }, { h: 'Patogeno' }, { h: 'Dose (kg/hl)', al: 'r' }, { h: 'Volume miscela (hl)', al: 'r' }, { h: 'Quantità tot. (kg-l)', al: 'r' }, { h: 'Note' }],
-            b.usi.slice().sort(Q.byDate).map((t) => [fd(t.data), t.campo, { t: n(t.doseHa), miss: !(+t.doseHa > 0) }, { t: t.fase, miss: !has(t.fase) }, { t: t.avversita, miss: !has(t.avversita) }, n(t.doseHl), n(t.volume), n(t.quantita), t.note || '—'])
+            b.usi.slice().sort(Q.byDate).map((t) => G([fd(t.data), t.campo, { t: n(t.doseHa), miss: !(+t.doseHa > 0) }, { t: t.fase, miss: !has(t.fase) }, { t: t.avversita, miss: !has(t.avversita) }, n(t.doseHl), n(t.volume), n(t.quantita), t.note || '—'], 'qcTrattamenti', t))
               .concat([{ cells: ['', 'Totale utilizzato', '', '', '', '', '', n(b.utilizzato) + ' ' + u, ''], bold: 1, total: 1 }])),
           firma()));
       }
       /* 6 · registro fertilizzanti */
       for (const p of Q.sem(d)) {
         const b = Q.bilancio(d, p), u = p.unita || 'kg', rr = []; let sHa = 0;
-        for (const sm of b.usi.slice().sort(Q.byDate)) for (const idc of Q.campiDi(sm.campi)) { const c = campi.find((x) => x.idc === idc), ha = c ? +c.ha : 0; sHa += ha; rr.push([fd(sm.data), idc, n(ha, 4), n(sm.doseHa), n(ha * (+sm.doseHa || 0))]); }
+        for (const sm of b.usi.slice().sort(Q.byDate)) for (const idc of Q.campiDi(sm.campi)) { const c = campi.find((x) => x.idc === idc), ha = c ? +c.ha : 0; sHa += ha; rr.push(G([fd(sm.data), idc, n(ha, 4), n(sm.doseHa), n(ha * (+sm.doseHa || 0))], 'qcSemine', sm)); }
         out.push(sec('Registro Fertilizzanti', 'z-' + p.id, h('h3', {}, p.nome + ' – sovescio'),
           kv([['Campagna', String(anno)], ['Formulato', p.formulato || ''], ['Sostanza attiva', p.sostanza, !has(p.sostanza)], ['Unità di misura', u], ['Giacenza iniziale', n(b.iniziale) + ' ' + u], ['Totale utilizzo', n(b.utilizzato) + ' ' + u], ["Acquistato nell'anno", n(b.acquistato) + ' ' + u], ['Giacenza finale', n(b.finale) + ' ' + u, b.finale < -0.005]], 2),
           hd('Acquisti'),
           b.acq.length ? tab([{ h: 'Data' }, { h: 'Quantità', al: 'r' }, { h: 'Unità di misura', al: 'c' }, { h: 'Fattura' }],
-            b.acq.map((a) => [fd(a.data), n(a.quantita), u, { t: (a.fattura || '') + (a.dataFattura ? ' del ' + fd(a.dataFattura) : ''), miss: !has(a.fattura) }]).concat([{ cells: ['Totale', n(b.acquistato), '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
+            b.acq.map((a) => G([fd(a.data), n(a.quantita), u, { t: (a.fattura || '') + (a.dataFattura ? ' del ' + fd(a.dataFattura) : ''), miss: !has(a.fattura) }], 'qcAcquisti', a)).concat([{ cells: ['Totale', n(b.acquistato), '', ''], bold: 1, total: 1 }])) : vuoto('Nessun acquisto registrato'),
           hd('Registro fertilizzazioni'),
           tab([{ h: 'Data' }, { h: 'ID campo' }, { h: 'Superficie (ha)', al: 'r' }, { h: 'Dose (kg/ha)', al: 'r' }, { h: 'Quantità (kg)', al: 'r' }], rr.concat(rr.length ? [{ cells: ['Totale', '', n(sHa, 4), '', n(b.utilizzato)], bold: 1, total: 1 }] : [])),
           firma()));
       }
       /* 7 · operazioni colturali */
       out.push(sec('Registro Operazioni Colturali', 'op', h('h3', {}, 'Registro Operazioni Colturali – Campagna ' + anno),
-        tab([{ h: 'Data' }, { h: 'Operazione' }, { h: 'ID campo' }, { h: 'Note' }], (d.operazioni || []).slice().sort((a, b) => Q.byDate(a, b) || Q.collator.compare(a.operazione, b.operazione)).map((o) => [fd(o.data), o.operazione, o.campi, o.note || ''])), firma()));
+        tab([{ h: 'Data' }, { h: 'Operazione' }, { h: 'ID campo' }, { h: 'Note' }], (d.operazioni || []).slice().sort((a, b) => Q.byDate(a, b) || Q.collator.compare(a.operazione, b.operazione)).map((o) => G([fd(o.data), o.operazione, o.campi, o.note || ''], 'qcOperazioni', o))), firma()));
       /* 8 · semine */
       const dSem = (d.semine || []).slice().sort(Q.byDate);
       if (dSem.length) {
@@ -2662,14 +2664,14 @@
         const cs = Object.entries(tot).sort((a, b) => Q.collator.compare(a[0], b[0]));
         out.push(sec('Registro Semine', 'sem', h('h3', {}, 'Registro Semine – Campagna ' + anno),
           kv([['Campagna', String(anno)], ['Data/e di semina', [...new Set(dSem.map((x) => x.data))].map(fd).join(', ')]], 2),
-          hd('Identificativo dei campi e delle colture'), tab([{ h: 'ID campo' }, { h: 'Coltura' }], [...new Set(dSem.flatMap((x) => Q.campiDi(x.campi)))].sort(Q.collator.compare).map((i) => [i, (campi.find((c) => c.idc === i) || {}).coltura || ''])),
+          hd('Identificativo dei campi e delle colture'), tab([{ h: 'ID campo' }, { h: 'Coltura' }], [...new Set(dSem.flatMap((x) => Q.campiDi(x.campi)))].sort(Q.collator.compare).map((i) => G([i, (campi.find((c) => c.idc === i) || {}).coltura || ''], 'qcCampi', campi.find((c) => c.idc === i) || {}))),
           hd('Sementi'), tab([{ h: 'Descrizione' }, { h: 'Quantità (kg)', al: 'r' }], cs.map(([k, q]) => [k, n(q) + ' kg']).concat([{ cells: ['Totale', n(cs.reduce((t, x) => t + x[1], 0)) + ' kg'], bold: 1, total: 1 }])), firma()));
       }
       /* 9 · stima asporti */
       const colt = [...new Set(campi.filter((c) => c.tipologia === 'Fruttifero' && ['asN', 'asP', 'asK'].every((k) => +c[k] > 0)).map((c) => c.coltura))].sort(Q.collator.compare);
       for (const col of colt) {
         const list = campi.filter((c) => c.coltura === col && c.tipologia === 'Fruttifero' && ['asN', 'asP', 'asK'].every((k) => +c[k] > 0)), tt = { ha: 0, N: 0, P: 0, K: 0 };
-        const rw = list.map((c) => { const pr = +c.prodAttesa || 0, ha = +c.ha || 0, aN = pr * c.asN, aP = pr * c.asP, aK = pr * c.asK; tt.ha += ha; tt.N += aN * ha; tt.P += aP * ha; tt.K += aK * ha; return [c.idc, n(ha, 4), { t: n(pr), miss: !(pr > 0) }, n(c.asN), n(c.asP), n(c.asK), n(aN), n(aP), n(aK), n(aN * ha), n(aP * ha), n(aK * ha)]; });
+        const rw = list.map((c) => { const pr = +c.prodAttesa || 0, ha = +c.ha || 0, aN = pr * c.asN, aP = pr * c.asP, aK = pr * c.asK; tt.ha += ha; tt.N += aN * ha; tt.P += aP * ha; tt.K += aK * ha; return G([c.idc, n(ha, 4), { t: n(pr), miss: !(pr > 0) }, n(c.asN), n(c.asP), n(c.asK), n(aN), n(aP), n(aK), n(aN * ha), n(aP * ha), n(aK * ha)], 'qcCampi', c); });
         rw.push({ cells: ['Totale coltura', n(tt.ha, 4), '', '', '', '', '', '', '', n(tt.N), n(tt.P), n(tt.K)], bold: 1, total: 1 });
         out.push(sec('Stima Asporti', 'as-' + col, h('h3', {}, 'Stima asporti – ' + col), kv([['Campagna', String(anno)], ['Tipologia di produzione', col]], 2),
           tab([{ h: 'ID campo' }, { h: 'Superficie (ha)', al: 'r' }, { h: 'Produzione attesa (q/ha)', al: 'r' }, { h: 'N unitario (kg/q)', al: 'r' }, { h: 'P₂O₅ unitario (kg/q)', al: 'r' }, { h: 'K₂O unitario (kg/q)', al: 'r' }, { h: 'N asporto (kg/ha)', al: 'r' }, { h: 'P₂O₅ asporto (kg/ha)', al: 'r' }, { h: 'K₂O asporto (kg/ha)', al: 'r' }, { h: 'N totale (kg)', al: 'r' }, { h: 'P₂O₅ totale (kg)', al: 'r' }, { h: 'K₂O totale (kg)', al: 'r' }], rw),
@@ -4744,7 +4746,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v260';
+  const APP_VERSION = 'v261';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);

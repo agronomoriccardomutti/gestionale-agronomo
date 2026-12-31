@@ -155,6 +155,7 @@
     ['Fitoregolatori (DPI 2026)', Object.keys(FITOREG)],
     ['Diserbo', ['Infestanti graminacee e dicotiledoni', 'Infestanti dicotiledoni', 'Infestanti graminacee']],
     ['Altro', ['Carenza nutrizionale (trattamento fogliare)', 'Altro (specificare nelle note)']]];
+  const FASI_SPECIE = ['Pesco e albicocco', 'Pesco', 'Albicocco', 'Nocciolo', 'Vite', 'Altro'];
   const FASI = [
     ['Fruttiferi (pesco, albicocco)', ['Riposo vegetativo - BBCH 00', 'Rigonfiamento gemme - BBCH 01-03', 'Gemme in schiusura - BBCH 07-09', 'Bottoni rosa - BBCH 55-57', 'Inizio fioritura - BBCH 60-61', 'Piena fioritura - BBCH 65', 'Caduta petali - BBCH 67-69', 'Allegagione - BBCH 71-72', 'Accrescimento frutto - BBCH 71-79', 'Indurimento nocciolo - BBCH 75-77', 'Invaiatura - BBCH 81-83', 'Maturazione - BBCH 85-89', 'Raccolta - BBCH 87-89', 'Post-raccolta - BBCH 91-92', 'Caduta foglie - BBCH 93-95']],
     ['Nocciolo', ['Riposo vegetativo - BBCH 00', 'Fioritura maschile (amenti) - BBCH 61-65', 'Fioritura femminile - BBCH 61-65', 'Sviluppo frutti - BBCH 71-79', 'Maturazione - BBCH 85-89', 'Caduta foglie - BBCH 93-95']],
@@ -324,7 +325,7 @@
         { k: 'ha', l: 'Superficie trattata (ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'prodotto', l: 'Prodotto', t: 'text', req: 1, listFn: () => rows('qcProdotti').filter((x) => (x.tipo || 'Fitosanitario') === 'Fitosanitario').map((x) => x.nome) },
         { k: 'avversita', l: 'Avversità / patogeno', t: 'select', groupsFn: () => AVVERSITA, hint: ' ' },
-        { k: 'fase', l: 'Fase fenologica', t: 'select', groupsFn: () => FASI },
+        { k: 'fase', l: 'Fase fenologica', t: 'select', groupsFn: () => fasiGroups() },
         { k: 'hlHa', l: 'Acqua impiegata (hl/ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'doseHa', l: 'Dose (kg-l/ha)', t: 'number', step: 'any', hint: ' ' },
         { k: 'doseHl', l: 'Dose (kg-l/hl) – calcolata', t: 'number', step: 'any' },
@@ -335,6 +336,11 @@
       live: (I, ev, rec) => trattLive(I, ev, rec),
       title: (r) => (r.prodotto || 'Trattamento') + ' – ' + (r.campo || ''), cols: ['data', 'avversita', 'quantita'],
       extra: (r) => (+r.carenza > 0 && r.data ? ['Raccolta consentita dal ' + L.fmtDate(L.addDays(r.data, +r.carenza))] : []),
+    },
+    qcFasi: {
+      label: 'Fasi fenologiche', one: 'fase fenologica', order: { k: 'fase', dir: 1 },
+      fields: [{ k: 'fase', l: 'Fase fenologica', t: 'text', req: 1 }, { k: 'specie', l: 'Specie', t: 'select', opts: FASI_SPECIE, def: 'Pesco e albicocco' }],
+      title: (r) => r.fase || 'Fase', cols: ['specie'],
     },
     qcSemine: {
       label: 'Semine / sovesci', one: 'semina', order: { k: 'data', dir: -1 },
@@ -972,7 +978,7 @@
 
   const MODS = [
     { id: 'oggi', label: 'Oggi', icon: '📅' },
-    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcVista', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
+    { id: 'campagna', label: 'Campagna', icon: '🌱', ents: ['schedaCampo', 'qcVista', 'qcControlli', 'tabRegCampo', 'tabFito', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcFasi', 'qcSemine', 'qcOperazioni', 'trattamenti', 'concimazioni', 'raccolte', 'parcelle', 'magazzino'] },
     { id: 'casa', label: 'Casa', icon: '🏠', ents: ['manutenzioni', 'dispensa', 'spesaArt', 'prodotti'] },
     { id: 'cascina', label: 'Cascina', icon: '🍑', ents: ['vasi', 'mezzi', 'interventi'] },
     { id: 'ispezioni', label: 'Ispezioni', icon: '📋', ents: ['periodi', 'aziende', 'ispezioni', 'noteSpese'] },
@@ -2404,6 +2410,9 @@
   const CA_K = ['fascicolo', 'prodAttesa', 'fio1', 'fio2', 'racc'];
   let caMig = false;
   const caDi = (idc, anno) => { if (!caMig && rows('qcCampi').some((c) => CA_K.some((k) => c[k] !== undefined))) { caMig = true; try { qcMigraCampiAnno(); } finally { caMig = false; } } return caDi0(idc, anno); };
+  const FASI_SEED = { 'Fruttiferi (pesco, albicocco)': 'Pesco e albicocco', Nocciolo: 'Nocciolo', Vite: 'Vite', Altro: 'Altro' };
+  const qcMigraFasi = () => { if (db.settings.fasiSeed || rows('qcFasi').length) { db.settings.fasiSeed = true; return; } db.settings.fasiSeed = true; for (const [g, lst] of FASI) for (const f of lst) rows('qcFasi').push({ id: uid(), fase: f, specie: FASI_SEED[g] || 'Altro', updated: NOW() }); };
+  const fasiGroups = () => { qcMigraFasi(); const mp = new Map(); for (const f of rows('qcFasi')) { const k = f.specie || 'Altro'; if (!mp.has(k)) mp.set(k, []); mp.get(k).push(f.fase); } const out = FASI_SPECIE.filter((k) => mp.has(k)).map((k) => [k, mp.get(k)]); return out.length ? out : FASI; };
   const caDi0 = (idc, anno) => rows('qcCampiAnno').find((x) => x.campo === idc && +x.anno === +anno) || null;
   const caY = () => +ui.qcAnno || +((rows('qcAzienda')[0] || {}).campagna) || new Date().getFullYear();
   const caReq = (c, k) => c.tipologia === 'Fruttifero' && (k === 'fascicolo' || k === 'prodAttesa' || !c.allev) && !((k === 'racc' || k === 'fio1' || k === 'fio2') && c.nessunaRacc);
@@ -2525,7 +2534,7 @@
         return h('article', { class: 'card go', tabindex: '0', role: 'button', onclick: go(x.list, p[4], p[5]), onkeydown: (ev) => { if (ev.key === 'Enter') go(x.list, p[4], p[5])(); } },
           h('b', {}, (x.ok ? '✅ ' : x.list.length ? '⚠️ ' : '⬜ ') + x.t), h('div', { class: 'note' }, x.ok ? 'Completo' : x.list.length ? x.list.length + ' da completare – tocca per correggere il primo: ' + x.list[0].voce : x.vuoto + ' – tocca per aggiungere')); })));
   }
-  const QC_KEYS = ['qcAzienda', 'qcAutocert', 'qcCampi', 'qcCampiAnno', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
+  const QC_KEYS = ['qcFasi', 'qcAzienda', 'qcAutocert', 'qcCampi', 'qcCampiAnno', 'qcAsporti', 'qcProdotti', 'qcAcquisti', 'qcTrattamenti', 'qcSemine', 'qcOperazioni'];
   async function qcPdf() {
     toast('Preparo il quaderno…');
     const need = (src, test) => test() ? 0 : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('file ' + src + ' non disponibile')); document.head.append(sc); });
@@ -2691,6 +2700,45 @@
     };
     if (window.Quaderno && window.Quaderno.fito) draw(); else { const sc = document.createElement('script'); sc.src = 'quaderno.js'; sc.onload = draw; sc.onerror = () => root.append(h('div', { class: 'empty' }, 'Quaderno non disponibile ora')); document.head.append(sc); }
     return root;
+  }
+
+
+  /* ---------- Fasi fenologiche: elenco a sinistra, a destra i trattamenti dell'anno collegati ---------- */
+  function viewFasi() {
+    qcMigraFasi();
+    const root = h('div', { class: 'fn' });
+    const yr = (x) => +String(x || '').slice(0, 4);
+    const draw = () => {
+      const az = rows('qcAzienda')[0] || {}, anno = +az.campagna || +year();
+      const colt = (t) => { const c = rows('qcCampi').find((x) => x.idc === t.campo); return c ? c.coltura : ''; };
+      const spOk = (sp, co) => !co || !sp || sp === 'Altro' || (sp === 'Pesco e albicocco' ? /pesc|albic/i.test(co) : String(co).toLowerCase().startsWith(String(sp).toLowerCase().slice(0, 4)));
+      const tAnno = rows('qcTrattamenti').filter((t) => yr(t.data) === anno);
+      const link = (f) => tAnno.filter((t) => t.fase === f.fase && spOk(f.specie, colt(t))).sort((a, b) => String(a.data).localeCompare(String(b.data)));
+      const lista = rows('qcFasi').slice().sort((a, b) => String(a.fase).localeCompare(String(b.fase), 'it'));
+      let sel = lista.find((f) => f.id === ui.fasiSel) || lista[0];
+      const nuova = () => { const f = { id: uid(), fase: 'Nuova fase', specie: (sel && sel.specie) || 'Pesco e albicocco', updated: NOW() }; rows('qcFasi').push(f); ui.fasiSel = f.id; save(); draw(); setTimeout(() => { const i = root.querySelector('.fn-nome'); if (i) { i.focus(); i.select(); } }, 60); };
+      const sx = h('div', { class: 'fn-l' }, h('table', { class: 'qp-t fn-t' }, h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Fase fenologica'), h('th', {}, 'Specie'), h('th', { class: 'al-r' }, 'Trattamenti ' + anno))),
+        h('tbody', {}, ...lista.map((f, i) => { const n = link(f).length; return h('tr', { class: 'go' + (sel && f.id === sel.id ? ' on' : ''), tabindex: '0', onclick: () => { ui.fasiSel = f.id; draw(); } }, h('td', {}, String(i + 1)), h('td', {}, f.fase), h('td', {}, f.specie), h('td', { class: 'al-r' }, n ? h('b', {}, String(n)) : '–')); }))),
+        h('button', { type: 'button', class: 'fn-add', onclick: nuova }, '＋ Aggiungi fase'));
+      let dx;
+      if (!sel) dx = h('div', { class: 'empty' }, 'Nessuna fase: aggiungine una con “＋ Aggiungi fase”.');
+      else {
+        const f = sel, tl = link(f), vecchie = f.fase;
+        const nome = h('input', { type: 'text', class: 'fn-nome', value: f.fase || '', onchange: (e) => { const nv = e.target.value.trim(); if (!nv) { e.target.value = f.fase; return; } const coll = rows('qcTrattamenti').filter((t) => t.fase === vecchie); if (coll.length && confirm('Aggiorno la fase anche in ' + coll.length + ' trattamenti già registrati?')) for (const t of coll) { t.fase = nv; t.updated = NOW(); } f.fase = nv; f.updated = NOW(); save(); draw(); } });
+        const spe = h('select', { onchange: (e) => { f.specie = e.target.value; f.updated = NOW(); save(); draw(); } }, ...FASI_SPECIE.map((x) => h('option', { value: x, selected: x === f.specie }, x)));
+        const altri = tAnno.filter((t) => t.fase !== f.fase && spOk(f.specie, colt(t)));
+        const aggiungi = () => { const dlg = document.getElementById('dlg'); dlg.replaceChildren(h('h3', {}, '🔍 Collega un trattamento ' + anno + ' a “' + f.fase + '”'), h('p', { class: 'note' }, altri.length ? 'Tocca il trattamento da collegare (la sua fase fenologica diventa questa).' : 'Nessun altro trattamento del ' + anno + ' disponibile.'),
+          h('div', {}, ...altri.slice().sort((a, b) => String(b.data).localeCompare(String(a.data))).map((t) => h('div', { class: 'row', tabindex: '0', onclick: () => { t.fase = f.fase; t.updated = NOW(); save(); dlg.close(); draw(); } }, h('span', { class: 'date' }, L.fmtDate(t.data)), h('span', { class: 't' }, (t.prodotto || '') + ' – ' + (t.campo || ''), h('div', { class: 'note' }, t.fase ? 'ora: ' + t.fase : 'senza fase'))))), h('div', { class: 'bar' }, btn('Chiudi', () => dlg.close(), ''))); dlg.showModal(); };
+        dx = h('div', { class: 'fn-d' }, h('div', { class: 'fn-f' }, h('label', { class: 'nf w2' }, h('small', {}, 'Fase fenologica'), nome), h('label', { class: 'nf' }, h('small', {}, 'Specie'), spe), delBtn('qcFasi', f, 'Eliminare la fase “' + f.fase + '”? I trattamenti già registrati restano com’è.')),
+          h('h4', { class: 'qp-hd' }, 'Registro dei trattamenti fitosanitari – campagna ' + anno),
+          tl.length ? h('div', { class: 'qp-tw' }, h('table', { class: 'qp-t' }, h('thead', {}, h('tr', {}, ['Data', 'Prodotto', 'ID campo', 'Avversità', 'Dose (kg-l/ha)'].map((x) => h('th', {}, x)))),
+            h('tbody', {}, ...tl.map((t) => h('tr', { class: 'go', tabindex: '0', onclick: () => openForm('qcTrattamenti', t) }, h('td', {}, L.fmtDate(t.data)), h('td', {}, t.prodotto || ''), h('td', {}, t.campo || ''), h('td', {}, t.avversita || ''), h('td', {}, t.doseHa != null ? String(t.doseHa) : '')))))) : h('p', { class: 'note' }, 'Nessun trattamento del ' + anno + ' collegato a questa fase.'),
+          h('div', { class: 'bar' }, btn('🔍 Collega trattamento esistente', aggiungi, ''), btn('＋ Nuovo trattamento', () => openForm('qcTrattamenti', null, { fase: f.fase }), 'pri')),
+          (() => { const orf = tAnno.filter((t) => !t.fase || !rows('qcFasi').some((x) => x.fase === t.fase)).length; return orf ? h('p', { class: 'note' }, '⚠ ' + orf + ' trattamenti del ' + anno + ' senza fase o con una fase non presente nell’elenco.') : null; })());
+      }
+      root.replaceChildren(h('div', { class: 'qv-bar' }, h('b', {}, '🌸 Fasi fenologiche · campagna ' + anno)), h('div', { class: 'fn-wrap' }, sx, dx));
+    };
+    draw(); return root;
   }
 
   /* ---------- Quaderno di campagna: schermata iniziale a riquadri ---------- */
@@ -2861,7 +2909,7 @@
     const T = [
       ['Quaderno (come la stampa)', '📖', go('qcVista'), 'qcVista'], ['Anagrafica', '📋', go('qcAzienda'), 'qcAzienda'], ['Campi e colture', '🌳', go('qcCampi'), 'qcCampi'], ['Trattamenti fitosanitari', '💧', go('qcTrattamenti'), 'qcTrattamenti'],
       ['Concimazioni e semine', '🌱', go('qcSemine'), 'qcSemine'], ['Operazioni colturali', '🚜', go('qcOperazioni'), 'qcOperazioni'], ['Prodotti (fitosanitari e fertilizzanti)', '🧴', go('qcProdotti'), 'qcProdotti'],
-      ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'], ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Fasi fenologiche', '🌸', go('schedaCampo'), 'schedaCampo'],
+      ['Acquisti', '🛒', go('qcAcquisti'), 'qcAcquisti'], ['Raccolte', '🧺', go('raccolte'), 'raccolte'], ['Asporti', '⚖️', go('qcAsporti'), 'qcAsporti'], ['Fasi fenologiche', '🌸', go('qcFasi'), 'qcFasi'], ['Fioriture per campo', '🌼', go('schedaCampo'), 'schedaCampo'],
       ['Controlli e PDF quaderno', '📘', go('qcControlli'), 'qcControlli'], ['Stampe', '🖨️', stampe], ['Importa / Esporta', '⇅', dati]];
     return { T, fi, anno, az };
   }
@@ -2884,7 +2932,7 @@
     if (mod.id === 'casa' && ['vasi', 'mezzi', 'interventi'].includes(ek)) { location.replace('#/cascina/' + ek); return h('div'); } // vecchi link
     if (mod.id === 'campagna' && (!ek || ek === 'home')) return viewCampagnaHome(mod);
     ek = mod.ents.includes(ek) ? ek : mod.ents[0];
-    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcControlli' ? viewQuaderno() : ek === 'qcVista' ? viewQuadernoVista() : mod.id === 'campagna' && GRID[ek] ? viewGrid(ek) : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
+    const body = ek === 'periodi' ? viewPeriodi() : ek === 'noteSpese' ? viewNoteSpese() : ek === 'versamenti' ? viewVersamenti() : ek === 'appunti' ? viewAppunti() : ek === 'riunioni' ? viewDipartimento() : ek === 'diario' ? viewDiario() : ek === 'qcControlli' ? viewQuaderno() : ek === 'qcVista' ? viewQuadernoVista() : ek === 'qcFasi' ? viewFasi() : mod.id === 'campagna' && GRID[ek] ? viewGrid(ek) : ek === 'calendario' ? viewCalendario() : ek === 'oreExtra' ? viewOreExtra() : ek === 'spesaArt' ? viewSpesaGlic() : ek === 'dispensa' ? viewDispensa() : ek === 'mezzi' ? viewMezzi() : ek === 'schedaCampo' ? viewSchedaCampo() : viewList(ek);
     const extra = mod.id === 'scuola' && ek === 'classi' && CLASSI_STD.some((n) => !rows('classi').some((c) => normCl(c.nome) === normCl(n)))
       ? h('div', { class: 'bar' }, btn('➕ Crea classi 3°A 3°B 4°A 4°B 5°A 5°B', creaClassi, 'pri')) : mod.id === 'scuola' && ek === 'verifiche' ? h('div', { class: 'bar' }, btn('📥 Importa verifica', () => openImportVerifica(), 'pri'))
         : mod.id === 'scuola' && ek === 'docAnnuali' ? h('div', { class: 'bar' }, btn('➕ Crea elenco ' + annoScol(), creaDocAnnuali, 'pri'), h('span', { class: 'note' }, 'PDP, Piani di lavoro, Relazioni finali e Documento 15 maggio (solo 5°) per ogni classe e materia. Le scadenze sono indicative: modificale con quelle della tua scuola.')) : mod.id === 'scuola' && ek === 'verbali' ? h('div', { class: 'bar' }, rows('classi').filter((c) => c.coordinatore).map((c) => btn('+ Verbale CdC ' + c.nome, () => newVerbale('Consiglio di classe', c.id), 'pri')), btn('+ Verbale Dipartimento', () => newVerbale('Dipartimento Scienze Agrarie'), ''), h('span', { class: 'note' }, 'Prima inserisci i docenti e le cattedre (schede “Docenti” e “Consigli di classe”). Spunta “Sono il coordinatore” nella tua classe.')) : null;
@@ -4752,7 +4800,7 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch (e) { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESS, JSON.stringify(s)); else localStorage.removeItem(SESS); };
   let syncing = false, again = false, syncT;
-  const APP_VERSION = 'v264';
+  const APP_VERSION = 'v265';
   try {
     if (RAW0 && localStorage.getItem('gestionale-ag:lastv') !== APP_VERSION) SNAP.put('u:' + new Date().toISOString(), RAW0, { k: 'prima di ' + APP_VERSION }).then(SNAP.prune).catch(() => {});
     localStorage.setItem('gestionale-ag:lastv', APP_VERSION);
